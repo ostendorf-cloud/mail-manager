@@ -13,6 +13,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
+	"fmt"
 	"mime"
 	"net"
 	"slices"
@@ -355,7 +356,7 @@ func (s *Session) Headers(uids []uint32) ([]Header, error) {
 			continue
 		}
 		h := Header{
-			UID: uint32(m.UID), MessageIDHash: idHash(m.Envelope), Subject: clean(m.Envelope.Subject, 500),
+			UID: uint32(m.UID), MessageIDHash: identity(m.Envelope), Subject: clean(m.Envelope.Subject, 500),
 			ReceivedAt: m.InternalDate.UTC(), Seen: slices.Contains(m.Flags, imap.FlagSeen),
 		}
 		if len(m.Envelope.From) > 0 {
@@ -369,18 +370,20 @@ func (s *Session) Headers(uids []uint32) ([]Header, error) {
 	return out, nil
 }
 
-// idHash identifies a mail across folders and UIDs.
-func idHash(e *imap.Envelope) []byte {
-	key := e.MessageID
-	if key == "" {
-		from := ""
-		if len(e.From) > 0 {
-			from = e.From[0].Addr()
-		}
-		key = "\x00" + e.Date.UTC().Format(time.RFC3339) + "\x00" + from + "\x00" + e.Subject
+// identity identifies a mail across folders and UIDs, by a hash of its Message-ID, sender, subject
+// and date. The sender of a mail chooses its Message-ID, and everyone who got a mail knows it, so
+// the ID alone would let a stranger's mail take the place of a stored one. Each value is preceded
+// by its length, so no value can pass for another.
+func identity(e *imap.Envelope) []byte {
+	values := []string{e.MessageID, e.Subject, e.Date.UTC().Format(time.RFC3339)}
+	for _, from := range e.From {
+		values = append(values, from.Name, from.Addr())
 	}
-	sum := sha256.Sum256([]byte(key))
-	return sum[:]
+	h := sha256.New()
+	for _, v := range values {
+		_, _ = fmt.Fprintf(h, "%d:%s", len(v), v)
+	}
+	return h.Sum(nil)
 }
 
 func uidSet(uids []uint32) imap.UIDSet {
