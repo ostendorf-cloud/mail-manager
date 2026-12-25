@@ -146,7 +146,7 @@ func TestActionAfterACrash(t *testing.T) {
 	c.confirm(c.messages()["One"].Action.Id)
 	e.drain()
 	// As if the process had died before it stored the end.
-	if _, err := e.admin.Exec(t.Context(), "UPDATE actions SET state = 'confirmed', lease_expires_at = now() - interval '1 hour' WHERE state = 'done'"); err != nil {
+	if _, err := e.admin.Exec(t.Context(), "UPDATE actions SET state = 'confirmed', lease_expires_at = $1 WHERE state = 'done'", e.clock.Now().Add(-time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	e.drain()
