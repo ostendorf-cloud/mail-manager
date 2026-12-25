@@ -27,6 +27,7 @@ type Topic string
 const (
 	Messages  Topic = "messages"
 	Mailboxes Topic = "mailboxes"
+	Cleanup   Topic = "cleanup"
 )
 
 // Publish announces a change. It reaches the listeners when the transaction of q commits.
@@ -90,7 +91,7 @@ func (b *Bus) send(match func(uuid.UUID) bool, topic Topic) {
 }
 
 // Run listens until ctx ends and then closes every subscription. After a lost connection every
-// subscriber is told that both topics changed, because an announcement may be lost.
+// subscriber is told that every topic changed, because an announcement may be lost.
 func (b *Bus) Run(ctx context.Context) {
 	defer func() {
 		b.mu.Lock()
@@ -126,6 +127,7 @@ func (b *Bus) listen(ctx context.Context) error {
 	all := func(uuid.UUID) bool { return true }
 	b.send(all, Messages)
 	b.send(all, Mailboxes)
+	b.send(all, Cleanup)
 	for {
 		n, err := conn.WaitForNotification(ctx)
 		if err != nil {

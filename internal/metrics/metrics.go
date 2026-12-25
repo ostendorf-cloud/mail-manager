@@ -16,11 +16,12 @@ var (
 	syncResults    = []string{"ok", "failed", "sign_in_failed"}
 	summaryResults = []string{"ok", "unusable", "provider_error"}
 	actionResults  = []string{"done", "failed", "obsolete"}
+	cleanupResults = []string{"done", "failed"}
 )
 
-// Metrics counts syncs, summaries and actions.
+// Metrics counts syncs, summaries, actions and cleanups.
 type Metrics struct {
-	syncs, messages, summaries, actions metric.Int64Counter
+	syncs, messages, summaries, actions, cleanups metric.Int64Counter
 }
 
 // New makes the counters and sets every series to 0.
@@ -35,6 +36,7 @@ func New(ctx context.Context, provider metric.MeterProvider) (*Metrics, error) {
 		{&m.messages, "mail_manager.messages", "Mails that were new.", "{message}"},
 		{&m.summaries, "mail_manager.summaries", "Requests to the model.", "{request}"},
 		{&m.actions, "mail_manager.actions", "Confirmed actions that ended.", "{action}"},
+		{&m.cleanups, "mail_manager.cleanups", "Cleanups that ended.", "{cleanup}"},
 	} {
 		counter, err := meter.Int64Counter(c.name, metric.WithDescription(c.description), metric.WithUnit(c.unit))
 		if err != nil {
@@ -42,7 +44,7 @@ func New(ctx context.Context, provider metric.MeterProvider) (*Metrics, error) {
 		}
 		*c.to = counter
 	}
-	for counter, results := range map[metric.Int64Counter][]string{m.syncs: syncResults, m.summaries: summaryResults, m.actions: actionResults} {
+	for counter, results := range map[metric.Int64Counter][]string{m.syncs: syncResults, m.summaries: summaryResults, m.actions: actionResults, m.cleanups: cleanupResults} {
 		for _, result := range results {
 			counter.Add(ctx, 0, label(result))
 		}
@@ -66,3 +68,6 @@ func (m *Metrics) Summary(ctx context.Context, result string) { m.summaries.Add(
 
 // Action counts one action that ended.
 func (m *Metrics) Action(ctx context.Context, result string) { m.actions.Add(ctx, 1, label(result)) }
+
+// Cleanup counts one cleanup that ended.
+func (m *Metrics) Cleanup(ctx context.Context, result string) { m.cleanups.Add(ctx, 1, label(result)) }
