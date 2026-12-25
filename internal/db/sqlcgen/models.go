@@ -135,6 +135,38 @@ type Message struct {
 	SummarizedAt   *time.Time
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
+	Recipients     []string
+	GithubKind     string
+	RuleID         *uuid.UUID
+}
+
+type RefusedSuggestion struct {
+	ID          uuid.UUID
+	UserID      uuid.UUID
+	MailboxID   uuid.UUID
+	Fingerprint []byte
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+type Rule struct {
+	ID               uuid.UUID
+	UserID           uuid.UUID
+	MailboxID        *uuid.UUID
+	Position         int32
+	Sender           *string
+	Recipient        *string
+	Subject          *string
+	ListID           *string
+	GithubOwner      *string
+	GithubRepository *string
+	GithubReason     *string
+	GithubKind       *string
+	Category         string
+	Action           string
+	TargetFolder     *string
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
 }
 
 type ScanMail struct {

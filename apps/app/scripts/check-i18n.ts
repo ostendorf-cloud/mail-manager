@@ -11,8 +11,11 @@ import {
   actionStates,
   cleanupKinds,
   cleanupStates,
+  gitHubKinds,
   groups,
   mailboxStates,
+  ruleActions,
+  rulePlaces,
   securities,
 } from '../../../packages/api-client/src/index.ts'
 import {
@@ -75,6 +78,9 @@ const findings: Finding[] = [
     { prefix: 'bulk.effect', values: actionKinds },
     { prefix: 'cleanup.kind', values: cleanupKinds },
     { prefix: 'cleanup.state', values: cleanupStates },
+    { prefix: 'rules.kind', values: gitHubKinds },
+    { prefix: 'rules.action', values: ruleActions },
+    { prefix: 'rules.place', values: rulePlaces },
   ]),
 ]
 const defined = new Set(sourceKeys)

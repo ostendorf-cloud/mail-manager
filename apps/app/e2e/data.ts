@@ -7,6 +7,8 @@ import type {
   Mailbox,
   MailboxScan,
   Message,
+  Rule,
+  RuleSuggestion,
   Sender,
 } from '../../../packages/api-client/src/index.ts'
 
@@ -46,6 +48,9 @@ export interface State {
   senders: Sender[]
   cleanups: Cleanup[]
   noTrash?: boolean
+  rules: Rule[]
+  suggestions: RuleSuggestion[]
+  folders: string[]
 }
 
 export const mailboxId = id(1)
@@ -90,6 +95,7 @@ export function seed(): State {
       received_at: new Date().toISOString(),
       seen: false,
       in_inbox: true,
+      recipients: [],
       state: values.list_id ? 'grouped' : 'summarized',
       group,
       ...(group === 'not_summarized' ? { state: 'failed' } : {}),
@@ -182,5 +188,83 @@ export function seed(): State {
       },
     ],
     messages,
+    rules: [],
+    suggestions: [],
+    folders: ['Archive', 'Drafts', 'Invoices', 'Travel', 'Trash'],
+  }
+}
+
+export const ownLists = ['site.acme.github.com', 'tool.acme.github.com']
+
+/** Two lists of own repositories whose mails a rule proposes to move, and a release that stays. */
+export function addGitHubLists(state: State) {
+  const base = state.messages.find((message) => message.group === 'automated' && !message.list_id)!
+  let number = 60_000
+  const add = (values: Partial<StoredMessage>) => {
+    number += 1
+    state.messages.push({
+      ...base,
+      id: id(number),
+      sender_address: 'notifications@github.com',
+      summary: undefined,
+      action: undefined,
+      ...values,
+    })
+  }
+  for (const list_id of ownLists) {
+    const [repository, owner] = list_id.split('.')
+    for (let n = 1; n <= 2; n++) {
+      add({
+        subject: `${repository} pull request ${n}`,
+        list_id,
+        github_owner: owner,
+        github_repository: repository,
+        github_kind: 'pull_request',
+        state: 'grouped',
+        action: {
+          id: id(number + 1001),
+          kind: 'move',
+          target_folder: 'Travel',
+          proposed_by: 'rule',
+          state: 'proposed',
+        },
+      })
+    }
+  }
+  add({
+    subject: 'tofu 1.0 is out',
+    list_id: 'tofu.other.github.com',
+    github_owner: 'other',
+    github_repository: 'tofu',
+    github_kind: 'release',
+    state: 'ruled',
+    category: 'info',
+    group: 'info',
+    rule_id: id(70_000),
+  })
+}
+
+/** A second mailbox, and a rule that moves mail for each of the two. */
+export function addSecondMailbox(state: State) {
+  const second = { ...state.mailboxes[0]!, id: id(3), name: 'Work' }
+  state.mailboxes.push(second)
+  state.rules = [
+    { id: id(70_001), mailbox_id: mailboxId, target_folder: 'Travel' },
+    { id: id(70_002), mailbox_id: second.id, target_folder: 'Invoices' },
+  ].map((rule) => ({ ...rule, subject: 'trip', category: 'info', action: 'move' }))
+}
+
+export function suggestion(state: State): RuleSuggestion {
+  return {
+    id: 'a'.repeat(64),
+    rule: { sender: 'jamie@example.com', category: 'newsletter', action: 'archive', place: 'first' },
+    decisions: state.messages.slice(0, 5).map((message) => ({
+      message_id: message.id,
+      sender_name: message.sender_name,
+      sender_address: message.sender_address,
+      subject: message.subject,
+      decided_at: message.received_at,
+      action: 'archive',
+    })),
   }
 }

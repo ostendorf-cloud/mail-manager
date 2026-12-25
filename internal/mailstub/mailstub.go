@@ -43,6 +43,8 @@ type Options struct {
 	NoTrash bool
 	// NoDrafts leaves out the folder of drafts.
 	NoDrafts bool
+	// NoArchive marks no folder as the archive.
+	NoArchive bool
 	// Addr is where the server listens, 127.0.0.1:0 when empty.
 	Addr string
 }
@@ -191,7 +193,7 @@ func Start(o Options) (*Server, error) {
 			return nil, err
 		}
 	}
-	caps := imap.CapSet{imap.CapIMAP4rev1: {}, imap.CapSpecialUse: {}, imap.CapListExtended: {}, imap.CapUIDPlus: {}}
+	caps := imap.CapSet{imap.CapIMAP4rev1: {}, imap.CapSpecialUse: {}, imap.CapListExtended: {}, imap.CapUIDPlus: {}, imap.CapNamespace: {}}
 	if !o.NoMove {
 		caps[imap.CapMove] = struct{}{}
 	}
@@ -326,6 +328,11 @@ func (s *session) Append(folder string, r imap.LiteralReader, options *imap.Appe
 	return data, err
 }
 
+// Create implements imapserver.Session. List answers from the folders of the stub.
+func (s *session) Create(name string, _ *imap.CreateOptions) error {
+	return s.stub.CreateFolder(name)
+}
+
 // Close implements imapserver.Session, also for a connection that never signed in.
 func (s *session) Close() error {
 	if s.UserSession == nil {
@@ -364,12 +371,12 @@ func (s *session) List(w *imapserver.ListWriter, _ string, patterns []string, _ 
 	defer s.stub.mu.Unlock()
 	for _, name := range s.stub.folders {
 		data := &imap.ListData{Mailbox: name, Delim: '/'}
-		switch name {
-		case Archive:
+		switch {
+		case name == Archive && !s.stub.options.NoArchive:
 			data.Attrs = []imap.MailboxAttr{imap.MailboxAttrArchive}
-		case Trash:
+		case name == Trash:
 			data.Attrs = []imap.MailboxAttr{imap.MailboxAttrTrash}
-		case Drafts:
+		case name == Drafts:
 			data.Attrs = []imap.MailboxAttr{imap.MailboxAttrDrafts}
 		}
 		if err := w.WriteList(data); err != nil {

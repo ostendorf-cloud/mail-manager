@@ -15,6 +15,7 @@ import (
 	"github.com/ostendorf-cloud/mail-manager/internal/db/sqlcgen"
 	"github.com/ostendorf-cloud/mail-manager/internal/events"
 	"github.com/ostendorf-cloud/mail-manager/internal/mailbox"
+	"github.com/ostendorf-cloud/mail-manager/internal/rules"
 	"github.com/ostendorf-cloud/mail-manager/internal/triage"
 )
 
@@ -135,14 +136,18 @@ func (w *Worker) unusable(ctx context.Context, userID, id uuid.UUID) error {
 }
 
 // save stores the summary and, when the answer names an action, a proposal. Nothing the model
-// returns confirms it.
+// returns confirms it. Of a mail that a rule decided, only the summary is stored.
 func (w *Worker) save(ctx context.Context, box sqlcgen.Mailbox, id uuid.UUID, v triage.Verdict) error {
 	now := w.Now()
 	return db.InUserTx(ctx, w.Pool, box.UserID, func(q *sqlcgen.Queries) error {
-		n, err := q.SaveSummary(ctx, sqlcgen.SaveSummaryParams{
+		// A change of the rules that runs now is done first, so the model never wins over it.
+		if err := q.LockUser(ctx, box.UserID); err != nil {
+			return err
+		}
+		saved, err := q.SaveSummary(ctx, sqlcgen.SaveSummaryParams{
 			UserID: box.UserID, ID: id, Category: &v.Category, Summary: v.Summary, Model: w.Triage.Model(), Now: &now,
 		})
-		if err != nil || n == 0 {
+		if err != nil || len(saved) == 0 || saved[0] != nil {
 			return err
 		}
 		// The mailbox may have been read since the run began.
@@ -162,22 +167,21 @@ func (w *Worker) save(ctx context.Context, box sqlcgen.Mailbox, id uuid.UUID, v 
 	})
 }
 
+// abilities are what a mailbox can carry out.
+func abilities(box sqlcgen.Mailbox) rules.Mailbox {
+	return rules.Mailbox{Move: box.MoveSupported, Archive: box.ArchiveFolder != nil}
+}
+
 // proposal turns a checked answer into what may be proposed for this mailbox.
 func proposal(v triage.Verdict, box sqlcgen.Mailbox) (kind string, folder *string) {
-	if v.Category == triage.NeedsYou {
+	if v.Category == triage.NeedsYou || v.Action == triage.ActionNone || rules.Missing(v.Action, abilities(box)) != "" {
 		return "", nil
 	}
-	switch v.Action {
-	case triage.ActionMarkRead:
-		return v.Action, nil
-	case triage.ActionArchive:
-		if box.MoveSupported && box.ArchiveFolder != nil {
-			return v.Action, nil
+	if v.Action == triage.ActionMove {
+		if !slices.Contains(box.ProposalFolders, v.Folder) {
+			return "", nil
 		}
-	case triage.ActionMove:
-		if box.MoveSupported && slices.Contains(box.ProposalFolders, v.Folder) {
-			return v.Action, &v.Folder
-		}
+		return v.Action, &v.Folder
 	}
-	return "", nil
+	return v.Action, nil
 }

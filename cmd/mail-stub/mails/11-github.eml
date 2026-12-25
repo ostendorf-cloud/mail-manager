@@ -1,12 +1,13 @@
-From: octocat <notifications@example.com>
-To: user@example.com
-Subject: [example/project] New release of a dependency
+From: octocat <notifications@github.com>
+To: example/project <project@noreply.github.com>
+Cc: Subscribed <subscribed@noreply.github.com>
+Subject: [example/project] Release v1.2.0
 Date: {{date}}
-Message-ID: <11-github@example.com>
+Message-ID: <example/project/releases/11@github.com>
 List-Id: example/project <project.example.github.com>
 Precedence: list
 X-GitHub-Reason: subscribed
 MIME-Version: 1.0
 Content-Type: text/plain; charset=utf-8
 
-A notification of the project.
+A notification of the repository.

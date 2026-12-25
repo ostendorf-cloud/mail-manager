@@ -17,7 +17,7 @@ export interface paths {
         post?: never;
         /**
          * Delete the account
-         * @description Deletes the person, the mailboxes, everything stored about them and every session. Nothing changes in a mailbox.
+         * @description Deletes the person, the mailboxes, everything stored about them, also the rules and refused suggestions, and every session. Nothing changes in a mailbox.
          */
         delete: operations["deleteMe"];
         options?: never;
@@ -75,7 +75,7 @@ export interface paths {
         post?: never;
         /**
          * Remove a mailbox
-         * @description Deletes what is stored about it. Nothing changes in the mailbox.
+         * @description Deletes what is stored about it, with the rules and refused suggestions of this mailbox. Nothing changes in the mailbox.
          */
         delete: operations["deleteMailbox"];
         options?: never;
@@ -132,7 +132,11 @@ export interface paths {
          */
         get: operations["listFolders"];
         put?: never;
-        post?: never;
+        /**
+         * Create a folder
+         * @description Creates a folder at the server and subscribes to it. A folder that exists already counts as created. No folder is renamed or deleted.
+         */
+        post: operations["createFolder"];
         delete?: never;
         options?: never;
         head?: never;
@@ -358,7 +362,7 @@ export interface paths {
         };
         /**
          * The messages of a day
-         * @description Newest first. With a category the messages of lists are left out. With a list_id only the messages of that list are returned.
+         * @description Newest first. With a category the messages of grouped lists are left out. With a list_id only the grouped messages of that list are returned.
          */
         get: operations["listMessages"];
         put?: never;
@@ -559,6 +563,152 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The rules
+         * @description In their order, the first that matches a mail decides. A person has at most 200 rules, so the list has no pages.
+         */
+        get: operations["listRules"];
+        put?: never;
+        /**
+         * Add a rule
+         * @description The rule also applies to the mail of the last 7 days that is still in the inbox and that you have not decided about. The trash is refused as the folder of a move.
+         */
+        post: operations["createRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rules/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What a rule would match
+         * @description Counts the mail of the last 7 days that is still in the inbox and not decided. Send a place for a new rule, or the rule_id of the rule you change. Nothing is stored.
+         */
+        post: operations["previewRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rules/{rule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The rule.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e72
+                 */
+                rule_id: components["parameters"]["RuleID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a rule
+         * @description Replaces the conditions, the category and the action. The place in the order stays. The trash is refused as the folder of a move.
+         */
+        put: operations["updateRule"];
+        post?: never;
+        /**
+         * Delete a rule
+         * @description Open proposals of the rule for mail of the last 7 days no longer apply. Proposals for older mail stay open. Nothing changes in a mailbox.
+         */
+        delete: operations["deleteRule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rules/{rule_id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The rule.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e72
+                 */
+                rule_id: components["parameters"]["RuleID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change the order
+         * @description Puts the rule at a place of the list.
+         */
+        post: operations["moveRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rule-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Suggested rules
+         * @description Worked out from your decisions when they are read. When the 5 latest decisions about similar mail are equal, a rule is suggested. At most 20, so the list has no pages.
+         */
+        get: operations["listRuleSuggestions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rule-suggestions/{suggestion_id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The id of the suggestion.
+                 * @example 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+                 */
+                suggestion_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Do not suggest a rule again
+         * @description Stores a hash of the conditions and the action.
+         */
+        post: operations["dismissRuleSuggestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/login": {
         parameters: {
             query?: never;
@@ -667,7 +817,7 @@ export interface components {
          * @example not_found
          * @enum {string}
          */
-        ProblemCode: "unauthenticated" | "forbidden" | "not_found" | "invalid_request" | "too_large" | "rate_limited" | "method_not_allowed" | "internal" | "unavailable" | "mailbox_limit" | "mailbox_exists" | "host_not_allowed" | "connect_failed" | "tls_failed" | "sign_in_failed" | "inbox_unavailable" | "mailbox_unavailable" | "message_gone" | "move_not_supported" | "archive_unknown" | "action_open" | "trash_unknown" | "scan_needed" | "recipient_unknown" | "sender_unknown" | "drafts_unknown" | "draft_unconfirmed" | "model_unavailable" | "model_unusable";
+        ProblemCode: "unauthenticated" | "forbidden" | "not_found" | "invalid_request" | "too_large" | "rate_limited" | "method_not_allowed" | "internal" | "unavailable" | "mailbox_limit" | "mailbox_exists" | "host_not_allowed" | "connect_failed" | "tls_failed" | "sign_in_failed" | "inbox_unavailable" | "mailbox_unavailable" | "message_gone" | "move_not_supported" | "archive_unknown" | "action_open" | "trash_unknown" | "scan_needed" | "recipient_unknown" | "sender_unknown" | "drafts_unknown" | "draft_unconfirmed" | "model_unavailable" | "model_unusable" | "rule_limit";
         /**
          * @description A language of mail-manager.
          * @example de-DE
@@ -910,7 +1060,7 @@ export interface components {
          * @enum {string}
          */
         Group: "needs_you" | "info" | "newsletter" | "automated" | "not_summarized";
-        /** @description How many messages each group has. The messages of lists count as automated. */
+        /** @description How many messages each group has. A message counts in its category. The messages of lists count as automated unless a rule says otherwise. */
         DayCounts: {
             /**
              * @description Messages that need you.
@@ -960,6 +1110,11 @@ export interface components {
              * @example 410
              */
             in_inbox: number;
+            /**
+             * @description Messages with a proposal that waits for a click.
+             * @example 400
+             */
+            open_proposals: number;
         };
         /** @description One day. */
         Day: {
@@ -1006,7 +1161,7 @@ export interface components {
              * @example model
              * @enum {string}
              */
-            proposed_by: "model" | "person";
+            proposed_by: "model" | "person" | "rule";
             state: components["schemas"]["ActionState"];
             /**
              * @description Why it failed.
@@ -1070,11 +1225,11 @@ export interface components {
             items: components["schemas"]["Result"][];
         };
         /**
-         * @description grouped is a message of a list, which gets no summary. The model sees it only when a person asks for a reply to it.
+         * @description grouped is a message of a list, which gets no summary. ruled is a message that a rule decided, which gets no summary either. The model sees both only when a person asks for a reply.
          * @example summarized
          * @enum {string}
          */
-        MessageState: "pending" | "summarized" | "failed" | "grouped";
+        MessageState: "pending" | "summarized" | "failed" | "grouped" | "ruled";
         /** @description What is stored about a mail. */
         Message: {
             /**
@@ -1138,10 +1293,34 @@ export interface components {
              */
             list_id?: string;
             /**
-             * @description Why GitHub sent it.
-             * @example ci_activity
+             * @description Why GitHub sent it. Several reasons are separated by spaces.
+             * @example mention subscribed
              */
             github_reason?: string;
+            github_kind?: components["schemas"]["GitHubKind"];
+            /**
+             * @description The owner of the repository, from the List-Id.
+             * @example example
+             */
+            github_owner?: string;
+            /**
+             * @description The repository, from the List-Id.
+             * @example project
+             */
+            github_repository?: string;
+            /**
+             * @description The addresses of To and Cc.
+             * @example [
+             *       "user@example.com"
+             *     ]
+             */
+            recipients: string[];
+            /**
+             * Format: uuid
+             * @description The rule that decided.
+             * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e72
+             */
+            rule_id?: string;
             action?: components["schemas"]["Action"];
         };
         /** @description A page of messages. */
@@ -1166,6 +1345,217 @@ export interface components {
              * @example false
              */
             truncated: boolean;
+        };
+        /** @description A new folder. */
+        FolderCreate: {
+            /**
+             * @description The name without the separator of the server.
+             * @example GitHub
+             */
+            name: string;
+            /**
+             * @description The folder it goes into.
+             * @example Archive
+             */
+            parent?: string;
+        };
+        /**
+         * @description What a mail of GitHub is about.
+         * @example release
+         * @enum {string}
+         */
+        GitHubKind: "issue" | "pull_request" | "release" | "ci";
+        /**
+         * @description What a rule proposes. keep leaves the mail in the inbox.
+         * @example keep
+         * @enum {string}
+         */
+        RuleAction: "keep" | "archive" | "move" | "mark_read";
+        /** @description The conditions of a rule, all of which must match, and what the rule says about the mail. At least one condition is set. Upper and lower case do not matter. */
+        RuleInput: {
+            /**
+             * Format: uuid
+             * @description Only this mailbox. Required for move.
+             * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f
+             */
+            mailbox_id?: string;
+            /**
+             * @description An address or a domain with its subdomains.
+             * @example notifications@github.com
+             */
+            sender?: string;
+            /**
+             * @description An address or a domain of To or Cc.
+             * @example team@example.com
+             */
+            recipient?: string;
+            /**
+             * @description Text the subject holds.
+             * @example Release
+             */
+            subject?: string;
+            /**
+             * @description The List-Id.
+             * @example project.example.github.com
+             */
+            list_id?: string;
+            /**
+             * @description The owner of the repository.
+             * @example example
+             */
+            github_owner?: string;
+            /**
+             * @description The repository. Needs its owner.
+             * @example project
+             */
+            github_repository?: string;
+            /**
+             * @description One reason GitHub names.
+             * @example mention
+             */
+            github_reason?: string;
+            github_kind?: components["schemas"]["GitHubKind"];
+            category: components["schemas"]["Category"];
+            action: components["schemas"]["RuleAction"];
+            /**
+             * @description Required for move and only for move.
+             * @example GitHub
+             */
+            target_folder?: string;
+        };
+        /**
+         * @description Where a new rule goes in the order.
+         * @example last
+         * @enum {string}
+         */
+        RulePlace: "first" | "last";
+        /** @description A new rule. */
+        RuleCreate: components["schemas"]["RuleInput"] & {
+            place: components["schemas"]["RulePlace"];
+        };
+        /** @description A rule to try. */
+        RulePreviewRequest: components["schemas"]["RuleInput"] & {
+            place?: components["schemas"]["RulePlace"];
+            /**
+             * Format: uuid
+             * @description The rule that is changed.
+             * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e72
+             */
+            rule_id?: string;
+        };
+        /** @description A rule. */
+        Rule: components["schemas"]["RuleInput"] & {
+            /**
+             * Format: uuid
+             * @description The id.
+             * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e72
+             */
+            id: string;
+        };
+        /** @description The rules in their order. */
+        RuleList: {
+            /** @description The rules. */
+            items: components["schemas"]["Rule"][];
+        };
+        /** @description The new place. */
+        RuleMove: {
+            /**
+             * @description The place in the list from 0.
+             * @example 0
+             */
+            index: number;
+        };
+        /** @description A mail a rule matches. */
+        PreviewMessage: {
+            /**
+             * Format: uuid
+             * @description The id.
+             * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e70
+             */
+            id: string;
+            /**
+             * @description The name of the sender.
+             * @example Jamie
+             */
+            sender_name: string;
+            /**
+             * @description The address of the sender.
+             * @example jamie@example.com
+             */
+            sender_address: string;
+            /**
+             * @description The subject.
+             * @example Invoice 42
+             */
+            subject: string;
+            /**
+             * Format: date-time
+             * @description When it arrived.
+             * @example 2026-12-25T08:00:00Z
+             */
+            received_at: string;
+        };
+        /** @description What a rule would match. */
+        RulePreview: {
+            /**
+             * @description Mails that match.
+             * @example 12
+             */
+            matches: number;
+            /**
+             * @description Those of them that an earlier rule decides.
+             * @example 2
+             */
+            decided_earlier: number;
+            /** @description The newest 5 matches. */
+            sample: components["schemas"]["PreviewMessage"][];
+        };
+        /** @description A decision a suggestion rests on. */
+        RuleDecision: {
+            /**
+             * Format: uuid
+             * @description The mail.
+             * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e70
+             */
+            message_id: string;
+            /**
+             * @description The name of the sender.
+             * @example Jamie
+             */
+            sender_name: string;
+            /**
+             * @description The address of the sender.
+             * @example jamie@example.com
+             */
+            sender_address: string;
+            /**
+             * @description The subject.
+             * @example Weekly news
+             */
+            subject: string;
+            /**
+             * Format: date-time
+             * @description When you decided.
+             * @example 2026-12-25T08:00:00Z
+             */
+            decided_at: string;
+            action: components["schemas"]["RuleAction"];
+        };
+        /** @description A rule the decisions point to. */
+        RuleSuggestion: {
+            /**
+             * @description The hash of the conditions and the action.
+             * @example 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+             */
+            id: string;
+            rule: components["schemas"]["RuleCreate"];
+            /** @description The 5 latest decisions, the newest first. */
+            decisions: components["schemas"]["RuleDecision"][];
+        };
+        /** @description The suggestions. */
+        RuleSuggestionList: {
+            /** @description The suggestions. */
+            items: components["schemas"]["RuleSuggestion"][];
         };
         /**
          * @description What a scan does.
@@ -1481,6 +1871,11 @@ export interface components {
          * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e73
          */
         CleanupID: string;
+        /**
+         * @description The rule.
+         * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e72
+         */
+        RuleID: string;
     };
     requestBodies: never;
     headers: never;
@@ -1729,6 +2124,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FolderList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createFolder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The mailbox.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f
+                 */
+                mailbox_id: components["parameters"]["MailboxID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FolderCreate"];
+            };
+        };
+        responses: {
+            /** @description The folder is there. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Folder"];
                 };
             };
             default: components["responses"]["Problem"];
@@ -2284,6 +2710,210 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ResultList"];
                 };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rules. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleCreate"];
+            };
+        };
+        responses: {
+            /** @description The rule. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rule"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    previewRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RulePreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description The numbers and the newest matches. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RulePreview"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The rule.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e72
+                 */
+                rule_id: components["parameters"]["RuleID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleInput"];
+            };
+        };
+        responses: {
+            /** @description The rule after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rule"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The rule.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e72
+                 */
+                rule_id: components["parameters"]["RuleID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    moveRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The rule.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e72
+                 */
+                rule_id: components["parameters"]["RuleID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleMove"];
+            };
+        };
+        responses: {
+            /** @description The rules in their new order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listRuleSuggestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The suggestions, the newest decision first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleSuggestionList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    dismissRuleSuggestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The id of the suggestion.
+                 * @example 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+                 */
+                suggestion_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rule is not suggested again. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Problem"];
         };

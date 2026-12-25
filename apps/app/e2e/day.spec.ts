@@ -38,7 +38,7 @@ test('the start opens today with the groups in their order', async ({ page }) =>
   const info = group(page, /^Good to know/)
   await expect(info).toContainText('This mail server cannot move mail.')
   await expect(info).toContainText('(done)')
-  await expect(info).toContainText('(obsolete, the mail has changed)')
+  await expect(info).toContainText('(no longer applies)')
   await expect(info).toContainText('(confirmed, not done yet)')
   await expectAccessible(page)
 })
@@ -47,7 +47,7 @@ test('HTML in a subject and in a summary appears as text, and addresses are no l
   await page.goto('/en-US')
   const needsYou = group(page, /^Needs you/)
   await expect(needsYou.getByRole('link', { name: htmlSubject })).toBeVisible()
-  // The server never proposes anything for this group, so it offers no "Confirm all".
+  // The model never proposes anything for this group, and it offers no "Confirm all" for a rule.
   await expect(needsYou.getByRole('button', { name: /^Confirm all/ })).toHaveCount(0)
   await expect(needsYou.getByText(htmlSummary)).toBeVisible()
   await expect(needsYou.locator('img, b')).toHaveCount(0)

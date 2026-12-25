@@ -1,12 +1,13 @@
-From: octocat <notifications@example.com>
-To: user@example.com
+From: octocat <notifications@github.com>
+To: example/project <project@noreply.github.com>
+Cc: Ci activity <ci_activity@noreply.github.com>
 Subject: [example/project] Run failed: check
 Date: {{date}}
-Message-ID: <10-github@example.com>
+Message-ID: <example/project/check-suites/CS_10@github.com>
 List-Id: example/project <project.example.github.com>
 Precedence: list
 X-GitHub-Reason: ci_activity
 MIME-Version: 1.0
 Content-Type: text/plain; charset=utf-8
 
-A notification of the project.
+A notification of the repository.

@@ -4,7 +4,7 @@ import { useQueryCache } from '@pinia/colada'
 
 /** The reads that an event of the stream makes stale, as prefixes of query keys. */
 export const staleKeys = {
-  messages: [['messages']],
+  messages: [['messages'], ['rules'], ['rule-suggestions']],
   mailboxes: [['mailboxes'], ['messages', 'day']],
   cleanup: [['cleanup']],
 } as const

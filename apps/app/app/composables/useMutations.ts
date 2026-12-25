@@ -138,6 +138,63 @@ export function useMutations() {
       ),
   })
 
+  // A change of the rules changes proposals and groups of stored mail.
+  const changedRules = () => refresh('rules', 'rule-suggestions', 'messages')
+
+  const createRule = useMutation({
+    mutation: async (input: Schemas['RuleCreate']) => body(await $api.POST('/v1/rules', { body: input })),
+    onSettled: changedRules,
+  })
+
+  const updateRule = useMutation({
+    mutation: async (input: { id: string; rule: Schemas['RuleInput'] }) =>
+      body(
+        await $api.PUT('/v1/rules/{rule_id}', {
+          params: { path: { rule_id: input.id } },
+          body: input.rule,
+        }),
+      ),
+    onSettled: changedRules,
+  })
+
+  const deleteRule = useMutation({
+    mutation: async (id: string) => {
+      await $api.DELETE('/v1/rules/{rule_id}', { params: { path: { rule_id: id } } })
+    },
+    onSettled: changedRules,
+  })
+
+  const moveRule = useMutation({
+    mutation: async (input: { id: string; index: number }) =>
+      body(
+        await $api.POST('/v1/rules/{rule_id}/move', {
+          params: { path: { rule_id: input.id } },
+          body: { index: input.index },
+        }),
+      ),
+    onSettled: changedRules,
+  })
+
+  const dismissSuggestion = useMutation({
+    mutation: async (id: string) => {
+      await $api.POST('/v1/rule-suggestions/{suggestion_id}/dismiss', {
+        params: { path: { suggestion_id: id } },
+      })
+    },
+    onSettled: () => refresh('rule-suggestions'),
+  })
+
+  const createFolder = useMutation({
+    mutation: async (input: { mailboxId: string; folder: Schemas['FolderCreate'] }) =>
+      body(
+        await $api.POST('/v1/mailboxes/{mailbox_id}/folders', {
+          params: { path: { mailbox_id: input.mailboxId } },
+          body: input.folder,
+        }),
+      ),
+    onSettled: () => refresh('folders'),
+  })
+
   return {
     refresh,
     startScan,
@@ -147,6 +204,12 @@ export function useMutations() {
     stopCleanup,
     proposeReply,
     createDraft,
+    createRule,
+    updateRule,
+    deleteRule,
+    moveRule,
+    dismissSuggestion,
+    createFolder,
     updateMe,
     deleteMe,
     createMailbox,

@@ -35,7 +35,7 @@ func (q *Queries) CountAsked(ctx context.Context, arg CountAskedParams) (CountAs
 }
 
 const countDay = `-- name: CountDay :many
-SELECT (CASE WHEN m.state IN ('pending', 'failed') THEN 'not_summarized' ELSE m.category END)::text AS category,
+SELECT coalesce(m.category, 'not_summarized')::text AS category,
        count(*) AS total
 FROM messages m
 WHERE m.user_id = $1 AND m.received_at >= $2 AND m.received_at < $3
@@ -53,6 +53,7 @@ type CountDayRow struct {
 	Total    int64
 }
 
+// A mail counts in its category when it has one, so a kept mail of a rule shows there before its summary.
 func (q *Queries) CountDay(ctx context.Context, arg CountDayParams) ([]CountDayRow, error) {
 	rows, err := q.db.Query(ctx, countDay, arg.UserID, arg.FromTime, arg.ToTime)
 	if err != nil {
@@ -75,9 +76,12 @@ func (q *Queries) CountDay(ctx context.Context, arg CountDayParams) ([]CountDayR
 
 const countDayLists = `-- name: CountDayLists :many
 SELECT list_id, count(*) AS total, count(*) FILTER (WHERE NOT seen) AS unread,
-       count(*) FILTER (WHERE in_inbox) AS in_inbox
+       count(*) FILTER (WHERE in_inbox) AS in_inbox,
+       count(*) FILTER (WHERE EXISTS (
+           SELECT 1 FROM actions a WHERE a.user_id = messages.user_id AND a.message_id = messages.id AND a.state = 'proposed'
+       )) AS open_proposals
 FROM messages
-WHERE user_id = $1 AND received_at >= $2 AND received_at < $3 AND state = 'grouped'
+WHERE messages.user_id = $1 AND received_at >= $2 AND received_at < $3 AND messages.state = 'grouped'
 GROUP BY list_id ORDER BY total DESC, list_id LIMIT 500
 `
 
@@ -88,10 +92,11 @@ type CountDayListsParams struct {
 }
 
 type CountDayListsRow struct {
-	ListID  string
-	Total   int64
-	Unread  int64
-	InInbox int64
+	ListID        string
+	Total         int64
+	Unread        int64
+	InInbox       int64
+	OpenProposals int64
 }
 
 func (q *Queries) CountDayLists(ctx context.Context, arg CountDayListsParams) ([]CountDayListsRow, error) {
@@ -108,6 +113,7 @@ func (q *Queries) CountDayLists(ctx context.Context, arg CountDayListsParams) ([
 			&i.Total,
 			&i.Unread,
 			&i.InInbox,
+			&i.OpenProposals,
 		); err != nil {
 			return nil, err
 		}
@@ -132,7 +138,8 @@ func (q *Queries) DeleteOldMessages(ctx context.Context, before time.Time) (int6
 
 const getMessage = `-- name: GetMessage :one
 SELECT m.id, m.mailbox_id, m.uid_validity, m.uid, m.message_id_hash, m.sender_name, m.sender_address, m.subject,
-       m.received_at, m.seen, m.in_inbox, m.list_id, m.github_reason, m.state, m.category, m.summary, m.model,
+       m.received_at, m.seen, m.in_inbox, m.list_id, m.github_reason, m.github_kind, m.recipients, m.rule_id,
+       m.state, m.category, m.summary, m.model,
        coalesce(a.id, '00000000-0000-0000-0000-000000000000'::uuid) AS action_id, coalesce(a.kind, '') AS action_kind, a.target_folder,
        coalesce(a.proposed_by, '') AS proposed_by, coalesce(a.state, '') AS action_state, a.error_code
 FROM messages m
@@ -163,6 +170,9 @@ type GetMessageRow struct {
 	InInbox       bool
 	ListID        string
 	GithubReason  string
+	GithubKind    string
+	Recipients    []string
+	RuleID        *uuid.UUID
 	State         string
 	Category      *string
 	Summary       string
@@ -192,6 +202,9 @@ func (q *Queries) GetMessage(ctx context.Context, arg GetMessageParams) (GetMess
 		&i.InInbox,
 		&i.ListID,
 		&i.GithubReason,
+		&i.GithubKind,
+		&i.Recipients,
+		&i.RuleID,
 		&i.State,
 		&i.Category,
 		&i.Summary,
@@ -209,9 +222,9 @@ func (q *Queries) GetMessage(ctx context.Context, arg GetMessageParams) (GetMess
 const insertMessage = `-- name: InsertMessage :execrows
 
 INSERT INTO messages (id, user_id, mailbox_id, uid_validity, uid, message_id_hash, sender_name, sender_address,
-    subject, received_at, seen, list_id, github_reason, automated, state, category, created_at)
+    subject, received_at, seen, list_id, github_reason, github_kind, recipients, automated, state, category, rule_id, created_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
-    $9, $10, $11, $12, $13, $14, $15, $16, $17)
+    $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
 ON CONFLICT (mailbox_id, uid_validity, uid) DO NOTHING
 `
 
@@ -229,9 +242,12 @@ type InsertMessageParams struct {
 	Seen          bool
 	ListID        string
 	GithubReason  string
+	GithubKind    string
+	Recipients    []string
 	Automated     bool
 	State         string
 	Category      *string
+	RuleID        *uuid.UUID
 	CreatedAt     time.Time
 }
 
@@ -251,9 +267,12 @@ func (q *Queries) InsertMessage(ctx context.Context, arg InsertMessageParams) (i
 		arg.Seen,
 		arg.ListID,
 		arg.GithubReason,
+		arg.GithubKind,
+		arg.Recipients,
 		arg.Automated,
 		arg.State,
 		arg.Category,
+		arg.RuleID,
 		arg.CreatedAt,
 	)
 	if err != nil {
@@ -309,7 +328,7 @@ func (q *Queries) ListInboxMessages(ctx context.Context, arg ListInboxMessagesPa
 
 const listMessages = `-- name: ListMessages :many
 SELECT m.id, m.mailbox_id, m.sender_name, m.sender_address, m.subject, m.received_at, m.seen, m.in_inbox,
-       m.list_id, m.github_reason, m.state, m.category, m.summary, m.model,
+       m.list_id, m.github_reason, m.github_kind, m.recipients, m.rule_id, m.state, m.category, m.summary, m.model,
        coalesce(a.id, '00000000-0000-0000-0000-000000000000'::uuid) AS action_id, coalesce(a.kind, '') AS action_kind, a.target_folder,
        coalesce(a.proposed_by, '') AS proposed_by, coalesce(a.state, '') AS action_state, a.error_code
 FROM messages m
@@ -322,8 +341,8 @@ WHERE m.user_id = $1 AND m.received_at >= $2 AND m.received_at < $3
   AND ($4::uuid IS NULL OR m.mailbox_id = $4)
   AND ($5::text IS NULL OR (m.list_id = $5 AND m.state = 'grouped'))
   AND ($6::text IS NULL
-       OR ($6 = 'not_summarized' AND m.state IN ('pending', 'failed'))
-       OR (m.category = $6 AND m.state = 'summarized'))
+       OR ($6 = 'not_summarized' AND m.category IS NULL)
+       OR (m.category = $6 AND m.state <> 'grouped'))
   AND (m.received_at, m.id) < ($7::timestamptz, $8::uuid)
 ORDER BY m.received_at DESC, m.id DESC
 LIMIT $9
@@ -352,6 +371,9 @@ type ListMessagesRow struct {
 	InInbox       bool
 	ListID        string
 	GithubReason  string
+	GithubKind    string
+	Recipients    []string
+	RuleID        *uuid.UUID
 	State         string
 	Category      *string
 	Summary       string
@@ -395,6 +417,9 @@ func (q *Queries) ListMessages(ctx context.Context, arg ListMessagesParams) ([]L
 			&i.InInbox,
 			&i.ListID,
 			&i.GithubReason,
+			&i.GithubKind,
+			&i.Recipients,
+			&i.RuleID,
 			&i.State,
 			&i.Category,
 			&i.Summary,
@@ -641,10 +666,11 @@ func (q *Queries) SaveProviderError(ctx context.Context, arg SaveProviderErrorPa
 	return err
 }
 
-const saveSummary = `-- name: SaveSummary :execrows
-UPDATE messages SET state = 'summarized', category = $1, summary = $2, model = $3,
+const saveSummary = `-- name: SaveSummary :many
+UPDATE messages SET state = 'summarized', category = CASE WHEN rule_id IS NULL THEN $1 ELSE category END, summary = $2, model = $3,
        summarized_at = $4, asked_at = $4, retry_at = NULL, attempts = attempts + 1, updated_at = now()
 WHERE user_id = $5 AND id = $6 AND state = 'pending'
+RETURNING rule_id
 `
 
 type SaveSummaryParams struct {
@@ -656,8 +682,9 @@ type SaveSummaryParams struct {
 	ID       uuid.UUID
 }
 
-func (q *Queries) SaveSummary(ctx context.Context, arg SaveSummaryParams) (int64, error) {
-	result, err := q.db.Exec(ctx, saveSummary,
+// The category of a rule stays.
+func (q *Queries) SaveSummary(ctx context.Context, arg SaveSummaryParams) ([]*uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, saveSummary,
 		arg.Category,
 		arg.Summary,
 		arg.Model,
@@ -666,9 +693,21 @@ func (q *Queries) SaveSummary(ctx context.Context, arg SaveSummaryParams) (int64
 		arg.ID,
 	)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	return result.RowsAffected(), nil
+	defer rows.Close()
+	items := []*uuid.UUID{}
+	for rows.Next() {
+		var rule_id *uuid.UUID
+		if err := rows.Scan(&rule_id); err != nil {
+			return nil, err
+		}
+		items = append(items, rule_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const saveUnusableAnswer = `-- name: SaveUnusableAnswer :exec

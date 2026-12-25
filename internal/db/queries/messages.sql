@@ -2,9 +2,9 @@
 
 -- name: InsertMessage :execrows
 INSERT INTO messages (id, user_id, mailbox_id, uid_validity, uid, message_id_hash, sender_name, sender_address,
-    subject, received_at, seen, list_id, github_reason, automated, state, category, created_at)
+    subject, received_at, seen, list_id, github_reason, github_kind, recipients, automated, state, category, rule_id, created_at)
 VALUES (@id, @user_id, @mailbox_id, @uid_validity, @uid, @message_id_hash, @sender_name, @sender_address,
-    @subject, @received_at, @seen, @list_id, @github_reason, @automated, @state, @category, @created_at)
+    @subject, @received_at, @seen, @list_id, @github_reason, @github_kind, @recipients, @automated, @state, @category, @rule_id, @created_at)
 ON CONFLICT (mailbox_id, uid_validity, uid) DO NOTHING;
 
 -- name: ListStoredUIDs :many
@@ -57,10 +57,12 @@ LIMIT @max_rows;
 SELECT count(*) AS total, count(*) FILTER (WHERE automated) AS automated
 FROM messages WHERE user_id = @user_id AND asked_at >= @since;
 
--- name: SaveSummary :execrows
-UPDATE messages SET state = 'summarized', category = @category, summary = @summary, model = @model,
+-- name: SaveSummary :many
+-- The category of a rule stays.
+UPDATE messages SET state = 'summarized', category = CASE WHEN rule_id IS NULL THEN @category ELSE category END, summary = @summary, model = @model,
        summarized_at = @now, asked_at = @now, retry_at = NULL, attempts = attempts + 1, updated_at = now()
-WHERE user_id = @user_id AND id = @id AND state = 'pending';
+WHERE user_id = @user_id AND id = @id AND state = 'pending'
+RETURNING rule_id;
 
 -- name: SaveUnusableAnswer :exec
 UPDATE messages SET attempts = attempts + 1, asked_at = @now,
@@ -72,7 +74,8 @@ UPDATE messages SET provider_errors = provider_errors + 1, retry_at = @retry_at,
 WHERE user_id = @user_id AND id = @id;
 
 -- name: CountDay :many
-SELECT (CASE WHEN m.state IN ('pending', 'failed') THEN 'not_summarized' ELSE m.category END)::text AS category,
+-- A mail counts in its category when it has one, so a kept mail of a rule shows there before its summary.
+SELECT coalesce(m.category, 'not_summarized')::text AS category,
        count(*) AS total
 FROM messages m
 WHERE m.user_id = @user_id AND m.received_at >= @from_time AND m.received_at < @to_time
@@ -80,15 +83,18 @@ GROUP BY 1;
 
 -- name: CountDayLists :many
 SELECT list_id, count(*) AS total, count(*) FILTER (WHERE NOT seen) AS unread,
-       count(*) FILTER (WHERE in_inbox) AS in_inbox
+       count(*) FILTER (WHERE in_inbox) AS in_inbox,
+       count(*) FILTER (WHERE EXISTS (
+           SELECT 1 FROM actions a WHERE a.user_id = messages.user_id AND a.message_id = messages.id AND a.state = 'proposed'
+       )) AS open_proposals
 FROM messages
-WHERE user_id = @user_id AND received_at >= @from_time AND received_at < @to_time AND state = 'grouped'
+WHERE messages.user_id = @user_id AND received_at >= @from_time AND received_at < @to_time AND messages.state = 'grouped'
 GROUP BY list_id ORDER BY total DESC, list_id LIMIT 500;
 
 -- name: ListMessages :many
 -- Newest first. Without list_id the messages of lists are left out of their category.
 SELECT m.id, m.mailbox_id, m.sender_name, m.sender_address, m.subject, m.received_at, m.seen, m.in_inbox,
-       m.list_id, m.github_reason, m.state, m.category, m.summary, m.model,
+       m.list_id, m.github_reason, m.github_kind, m.recipients, m.rule_id, m.state, m.category, m.summary, m.model,
        coalesce(a.id, '00000000-0000-0000-0000-000000000000'::uuid) AS action_id, coalesce(a.kind, '') AS action_kind, a.target_folder,
        coalesce(a.proposed_by, '') AS proposed_by, coalesce(a.state, '') AS action_state, a.error_code
 FROM messages m
@@ -101,15 +107,16 @@ WHERE m.user_id = @user_id AND m.received_at >= @from_time AND m.received_at < @
   AND (sqlc.narg('mailbox_id')::uuid IS NULL OR m.mailbox_id = sqlc.narg('mailbox_id'))
   AND (sqlc.narg('list_id')::text IS NULL OR (m.list_id = sqlc.narg('list_id') AND m.state = 'grouped'))
   AND (sqlc.narg('category')::text IS NULL
-       OR (sqlc.narg('category') = 'not_summarized' AND m.state IN ('pending', 'failed'))
-       OR (m.category = sqlc.narg('category') AND m.state = 'summarized'))
+       OR (sqlc.narg('category') = 'not_summarized' AND m.category IS NULL)
+       OR (m.category = sqlc.narg('category') AND m.state <> 'grouped'))
   AND (m.received_at, m.id) < (@before_time::timestamptz, @before_id::uuid)
 ORDER BY m.received_at DESC, m.id DESC
 LIMIT @max_rows;
 
 -- name: GetMessage :one
 SELECT m.id, m.mailbox_id, m.uid_validity, m.uid, m.message_id_hash, m.sender_name, m.sender_address, m.subject,
-       m.received_at, m.seen, m.in_inbox, m.list_id, m.github_reason, m.state, m.category, m.summary, m.model,
+       m.received_at, m.seen, m.in_inbox, m.list_id, m.github_reason, m.github_kind, m.recipients, m.rule_id,
+       m.state, m.category, m.summary, m.model,
        coalesce(a.id, '00000000-0000-0000-0000-000000000000'::uuid) AS action_id, coalesce(a.kind, '') AS action_kind, a.target_folder,
        coalesce(a.proposed_by, '') AS proposed_by, coalesce(a.state, '') AS action_state, a.error_code
 FROM messages m
