@@ -36,6 +36,10 @@ const mailbox = computed(() =>
     <dd class="font-medium break-all">
       <bdi>{{ action }}</bdi>
     </dd>
+    <template v-if="rule.notify">
+      <dt class="text-muted-foreground">{{ t('rules.notification') }}</dt>
+      <dd>{{ t('rules.form.notify') }}</dd>
+    </template>
     <dt class="text-muted-foreground">{{ t('message.group') }}</dt>
     <dd>{{ t(`group.${rule.category}`) }}</dd>
     <dt class="text-muted-foreground">{{ t('message.mailbox') }}</dt>

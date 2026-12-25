@@ -111,3 +111,11 @@ describe('walkGroup', () => {
     expect(await walkGroup(read, 'automated', 0, [])).toEqual([])
   })
 })
+
+describe('the switch of a notification', () => {
+  it('is sent only with keep', () => {
+    const form = { ...ruleForm({ category: 'info', action: 'keep', subject: 'Release', notify: true }) }
+    expect(ruleInput(form)).toEqual({ subject: 'Release', category: 'info', action: 'keep', notify: true })
+    expect(ruleInput({ ...form, action: 'archive' })).not.toHaveProperty('notify')
+  })
+})

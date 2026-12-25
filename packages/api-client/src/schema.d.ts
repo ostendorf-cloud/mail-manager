@@ -1478,11 +1478,10 @@ export interface components {
              */
             target_folder?: string;
             /**
-             * @description Notify by web push about a new mail that matches. Only for the action keep.
-             * @default false
+             * @description Notify by web push about a new mail that matches. Only for the action keep, off when left out.
              * @example false
              */
-            notify: boolean;
+            notify?: boolean;
         };
         /**
          * @description Where a new rule goes in the order.

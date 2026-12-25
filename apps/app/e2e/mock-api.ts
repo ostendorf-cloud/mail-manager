@@ -5,10 +5,12 @@
 // `POST /__mock/reset` puts the data back, `POST /__mock/empty` removes the mailboxes and messages,
 // `POST /__mock/sign-in-failed` breaks the mailbox, `POST /__mock/no-move` takes away moving,
 // `POST /__mock/arrive` reports a new message, `POST /__mock/no-trash` takes away the trash,
+// `POST /__mock/push` turns notifications on, `POST /__mock/other-browser` adds another browser,
 // `POST /__mock/no-model` takes the model away and `POST /__mock/second-mailbox` adds a mailbox.
 // A cleanup stays running until it is stopped. `POST /__mock/github` adds two lists with proposals of
 // a rule, `POST /__mock/suggest` adds a suggested rule and `POST /__mock/two-mailboxes` adds a
 // mailbox and a rule for each of the two. `GET /__mock/calls` lists the changing requests.
+import { createHash } from 'node:crypto'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import {
   addGitHubLists,
@@ -124,6 +126,16 @@ createServer(async (request, response) => {
       state.mailboxes.push({ ...state.mailboxes[0]!, id: id(counter++), name: 'Work' })
     }
     if (action === 'no-model') state.me.model_configured = false
+    // Any 65 bytes do: the browser of a test reaches no push service.
+    if (action === 'push') state.me.push_public_key = Buffer.alloc(65, 4).toString('base64url')
+    if (action === 'other-browser') {
+      state.browsers.push({
+        id: id(counter++),
+        label: 'Safari, iPhone',
+        fingerprint: '0'.repeat(64),
+        created_at: '2026-12-01T08:00:00Z',
+      })
+    }
     if (action === 'github') addGitHubLists(state)
     if (action === 'two-mailboxes') addSecondMailbox(state)
     if (action === 'suggest') state.suggestions = [suggestion(state)]
@@ -174,6 +186,22 @@ createServer(async (request, response) => {
     if (!item) return send(response, 200, { items: state.suggestions })
     state.suggestions = state.suggestions.filter((entry) => entry.id !== item)
     return send(response, 204)
+  }
+
+  if (resource === 'push-subscriptions') {
+    if (method === 'GET') return send(response, 200, { items: state.browsers })
+    if (method === 'DELETE') {
+      state.browsers = state.browsers.filter((browser) => browser.id !== item)
+      return send(response, 204)
+    }
+    const browser = {
+      id: id(counter++),
+      label: String(body.label),
+      fingerprint: createHash('sha256').update(String(body.endpoint)).digest('hex'),
+      created_at: new Date().toISOString(),
+    }
+    state.browsers.push(browser)
+    return send(response, 201, browser)
   }
 
   if (resource === 'rules') {

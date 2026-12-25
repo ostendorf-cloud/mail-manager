@@ -195,7 +195,24 @@ export function useMutations() {
     onSettled: () => refresh('folders'),
   })
 
+  const createPushSubscription = useMutation({
+    mutation: async (input: Schemas['PushSubscriptionCreate']) =>
+      body(await $api.POST('/v1/push-subscriptions', { body: input })),
+    onSettled: () => refresh('push'),
+  })
+
+  const deletePushSubscription = useMutation({
+    mutation: async (id: string) => {
+      await $api.DELETE('/v1/push-subscriptions/{subscription_id}', {
+        params: { path: { subscription_id: id } },
+      })
+    },
+    onSettled: () => refresh('push'),
+  })
+
   return {
+    createPushSubscription,
+    deletePushSubscription,
     refresh,
     startScan,
     stopScan,

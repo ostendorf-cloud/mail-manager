@@ -1250,7 +1250,7 @@ components:
         category: { $ref: "#/components/schemas/Category" }
         action: { $ref: "#/components/schemas/RuleAction" }
         target_folder: { type: string, maxLength: 500, description: Required for move and only for move., example: GitHub }
-        notify: { type: boolean, default: false, description: "Notify by web push about a new mail that matches. Only for the action keep.", example: false }
+        notify: { type: boolean, description: "Notify by web push about a new mail that matches. Only for the action keep, off when left out.", example: false }
     RulePlace:
       type: string
       description: Where a new rule goes in the order.

@@ -35,6 +35,8 @@ const byCode: Record<ErrorCode, string> = {
   model_unavailable: messageKey('errors.code.modelUnavailable'),
   model_unusable: messageKey('errors.code.modelUnusable'),
   rule_limit: messageKey('errors.code.ruleLimit'),
+  push_off: messageKey('errors.code.pushOff'),
+  push_subscription_limit: messageKey('errors.code.pushSubscriptionLimit'),
 }
 
 /**

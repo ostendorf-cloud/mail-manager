@@ -385,9 +385,37 @@
       "title": "Language and appearance",
       "text": "Choose the language of your account and the color mode of this browser. System follows the setting of your device."
     },
+    "notifications": {
+      "title": "Notifications",
+      "text": "Choose the browsers that get a notification with sender and subject when a new mail matches a rule with “Notify me”. A mail is noticed at the next look for new mail.",
+      "switch": "Notifications in this browser",
+      "state": {
+        "on": "On. This browser gets notifications.",
+        "off": "Off. This browser gets no notifications.",
+        "denied": "Blocked. Allow notifications for this page in the settings of your browser, then reload the page.",
+        "install": "Not on the home screen. On an iPhone or iPad, add the app to the home screen with the share menu, open it from there and switch on notifications.",
+        "unsupported": "Not possible. This browser cannot receive web push. Use a current browser."
+      },
+      "failed": "The browser could not be switched on. Check that it may use a push service, then try again.",
+      "done": {
+        "on": "This browser gets notifications now.",
+        "off": "This browser gets no notifications any more."
+      },
+      "list": "Browsers that get notifications",
+      "empty": "No browser gets notifications yet. Switch on this browser above.",
+      "this": "This browser",
+      "added": "Added {date}",
+      "remove": {
+        "action": "Remove",
+        "named": "Remove {label}",
+        "title": "Remove {label}?",
+        "text": "That browser gets no notification any more. To get them again, switch them on in that browser.",
+        "done": "The browser is removed."
+      }
+    },
     "delete": {
       "title": "Delete account",
-      "text": "mail-manager deletes your account, your mailboxes, your rules, the stored messages and every session. The mail at your provider stays as it is.",
+      "text": "mail-manager deletes your account, your mailboxes, your rules, the stored messages, the browsers that get notifications and every session. The mail at your provider stays as it is.",
       "action": "Delete account",
       "confirmTitle": "Delete your account for good?"
     }
@@ -437,7 +465,9 @@
       "draftUnconfirmed": "The connection ended while saving. Look into your drafts folder before you save again.",
       "modelUnavailable": "The model did not answer. Try again in a few minutes.",
       "modelUnusable": "The answer of the model cannot be used. Propose a reply again, or change your note.",
-      "ruleLimit": "You have 200 rules, which is the most. Delete one first."
+      "ruleLimit": "You have 200 rules, which is the most. Delete one first.",
+      "pushOff": "Notifications are off on this server.",
+      "pushSubscriptionLimit": "10 browsers get notifications already. Remove one under Settings first."
     }
   },
   "rules": {
@@ -508,7 +538,9 @@
       "noCondition": "Fill in at least one condition.",
       "noOwner": "Enter the owner of the repository too.",
       "noMailbox": "Choose a mailbox first, because a folder belongs to one.",
-      "noFolder": "Choose a folder."
+      "noFolder": "Choose a folder.",
+      "notify": "Notify me",
+      "notifyHint": "Get a notification with sender and subject when a new mail matches. It arrives in the browsers you switched on under Settings. Mail that is already read sends none."
     },
     "preview": {
       "title": "Matching mail",
@@ -546,6 +578,7 @@
       "tooMany": "Enter at most {max} account names.",
       "noMailbox": "Connect a mailbox first, under Mailboxes.",
       "noMove": "The server of this mailbox cannot move mail, because it lacks the IMAP command for it. These rules need it."
-    }
+    },
+    "notification": "Notification"
   }
 }

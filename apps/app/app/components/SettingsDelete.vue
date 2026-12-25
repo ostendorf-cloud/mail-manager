@@ -12,6 +12,7 @@ const asking = ref(false)
 async function remove() {
   try {
     await deleteMe.mutateAsync()
+    await endSubscription()
     session.clear()
     await navigateTo(localePath('/sign-in'))
   } catch (error) {

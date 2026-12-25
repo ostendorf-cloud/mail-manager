@@ -4,6 +4,7 @@ const { t } = useI18n()
 
 useFocusMainHeading()
 useLiveEvents()
+useForeignSubscriptionGuard()
 </script>
 
 <template>

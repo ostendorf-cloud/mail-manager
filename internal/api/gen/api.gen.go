@@ -1426,7 +1426,7 @@ type Rule struct {
 	// Example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f
 	MailboxId *openapi_types.UUID `json:"mailbox_id,omitempty"`
 
-	// Notify Notify by web push about a new mail that matches. Only for the action keep.
+	// Notify Notify by web push about a new mail that matches. Only for the action keep, off when left out.
 	//
 	// Example: false
 	Notify *bool `json:"notify,omitempty"`
@@ -1499,7 +1499,7 @@ type RuleCreate struct {
 	// Example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f
 	MailboxId *openapi_types.UUID `json:"mailbox_id,omitempty"`
 
-	// Notify Notify by web push about a new mail that matches. Only for the action keep.
+	// Notify Notify by web push about a new mail that matches. Only for the action keep, off when left out.
 	//
 	// Example: false
 	Notify *bool `json:"notify,omitempty"`
@@ -1605,7 +1605,7 @@ type RuleInput struct {
 	// Example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f
 	MailboxId *openapi_types.UUID `json:"mailbox_id,omitempty"`
 
-	// Notify Notify by web push about a new mail that matches. Only for the action keep.
+	// Notify Notify by web push about a new mail that matches. Only for the action keep, off when left out.
 	//
 	// Example: false
 	Notify *bool `json:"notify,omitempty"`
@@ -1708,7 +1708,7 @@ type RulePreviewRequest struct {
 	// Example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f
 	MailboxId *openapi_types.UUID `json:"mailbox_id,omitempty"`
 
-	// Notify Notify by web push about a new mail that matches. Only for the action keep.
+	// Notify Notify by web push about a new mail that matches. Only for the action keep, off when left out.
 	//
 	// Example: false
 	Notify *bool `json:"notify,omitempty"`

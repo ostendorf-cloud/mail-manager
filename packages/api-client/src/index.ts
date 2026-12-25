@@ -47,6 +47,9 @@ export type RuleAction = Schemas['RuleAction']
 export type RulePreview = Schemas['RulePreview']
 export type RulePreviewRequest = Schemas['RulePreviewRequest']
 export type RuleSuggestion = Schemas['RuleSuggestion']
+// Not named PushSubscription, which is the type of the browser.
+export type PushBrowser = Schemas['PushSubscription']
+export type PushSubscriptionCreate = Schemas['PushSubscriptionCreate']
 
 // The values of the enums of the contract. `satisfies` fails the type check when one is wrong.
 export const groups = [

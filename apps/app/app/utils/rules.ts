@@ -50,6 +50,7 @@ export interface RuleForm extends Record<ConditionName, string> {
   category: RuleInput['category']
   action: RuleInput['action']
   target_folder: string
+  notify: boolean
 }
 
 export function ruleForm(rule?: RuleInput): RuleForm {
@@ -66,10 +67,11 @@ export function ruleForm(rule?: RuleInput): RuleForm {
     category: rule?.category ?? 'info',
     action: rule?.action ?? 'keep',
     target_folder: rule?.target_folder ?? '',
+    notify: rule?.notify ?? false,
   }
 }
 
-/** The body of a request: only what is set, and a folder only for a move. */
+/** The body of a request: only what is set, a folder only for a move and a notification only for keep. */
 export function ruleInput(form: RuleForm): RuleInput {
   const input: RuleInput = { category: form.category, action: form.action }
   if (form.mailbox_id) input.mailbox_id = form.mailbox_id
@@ -80,6 +82,7 @@ export function ruleInput(form: RuleForm): RuleInput {
     else input[name] = value
   }
   if (form.action === 'move' && form.target_folder) input.target_folder = form.target_folder
+  if (form.action === 'keep' && form.notify) input.notify = true
   return input
 }
 
