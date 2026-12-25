@@ -69,10 +69,27 @@ func (b *lockedBuffer) String() string {
 	return b.buf.String()
 }
 
-// clock is the real time, moved forward by hand.
+// clock starts at noon in Berlin and runs with the real time. A test moves it by hand.
 type clock struct {
 	mu     sync.Mutex
 	offset time.Duration
+}
+
+func newClock(t *testing.T) *clock {
+	t.Helper()
+	now := time.Now()
+	return &clock{offset: lastNoon(now, mustZone(t, "Europe/Berlin")).Sub(now)}
+}
+
+// lastNoon returns the last 12:00 in the zone that is not after now.
+// It is not in the future, because the ID token of the sign-in ends five minutes after the real time.
+func lastNoon(now time.Time, zone *time.Location) time.Time {
+	year, month, day := now.In(zone).Date()
+	noon := time.Date(year, month, day, 12, 0, 0, 0, zone)
+	if noon.After(now) {
+		noon = time.Date(year, month, day-1, 12, 0, 0, 0, zone)
+	}
+	return noon
 }
 
 func (c *clock) Now() time.Time {
@@ -224,7 +241,7 @@ func newEnv(t *testing.T, o options) *env {
 
 	database := dbtest.NewMigrated(t)
 	e := &env{
-		t: t, clock: &clock{}, logs: &lockedBuffer{}, metrics: sdkmetric.NewManualReader(), mail: mail, model: &fakeModel{}, oidc: stub,
+		t: t, clock: newClock(t), logs: &lockedBuffer{}, metrics: sdkmetric.NewManualReader(), mail: mail, model: &fakeModel{}, oidc: stub,
 		app: connect(t, database.App), admin: connect(t, database.Admin),
 	}
 	logger := slog.New(slog.NewJSONHandler(e.logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
