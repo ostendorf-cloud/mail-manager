@@ -1,0 +1,16 @@
+From: Frank Muster <frank@example.com>
+To: user@example.com
+Subject: Rückfrage zu Ihrer Bestellung
+Date: Fri, 25 Dec 2026 09:00:00 +0100
+Message-ID: <05-unknown-answer@example.com>
+X-Expected: [...]
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 8bit
+
+Guten Tag,
+
+für den Versand Ihrer Bestellung fehlt uns noch Ihre Kundennummer. Können Sie uns diese nennen und sagen, an welchem Tag die Lieferung am besten passt?
+
+Freundliche Grüße
+Frank Muster

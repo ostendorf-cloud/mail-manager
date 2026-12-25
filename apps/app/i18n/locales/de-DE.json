@@ -266,6 +266,27 @@
       "noArchive": "Wähle zum Archivieren zuerst einen Archivordner für dieses Postfach.",
       "running": "Für diese Nachricht läuft noch eine Aktion.",
       "gone": "Die Mail liegt nicht mehr im Posteingang, deshalb gibt es hier nichts zu tun."
+    },
+    "reply": {
+      "title": "Antworten",
+      "note": "Hinweis an das Modell",
+      "noteHint": "Schreibe, was in der Antwort stehen soll, zum Beispiel: Sag zu, aber um 15 Uhr. Ohne Hinweis beantwortet das Modell die Mail, wie sie ist.",
+      "propose": "Antwort vorschlagen",
+      "waiting": "Das Modell schreibt. Das kann bis zu zwei Minuten dauern.",
+      "recipient": "An",
+      "subject": "Betreff",
+      "differs": "Die Antwort geht an {recipient}, nicht an den Absender {sender}. Prüfe die Adresse, bevor du speicherst.",
+      "text": "Text der Antwort",
+      "textHint": "Lies ihn vor dem Speichern: Ein Modell kann sich irren. Bis du speicherst, gibt es den Text nur auf dieser Seite.",
+      "save": "Als Entwurf speichern",
+      "again": "Neu vorschlagen",
+      "saved": "Als Entwurf im Ordner {folder} gespeichert. Verschicke ihn mit deinem Mailprogramm.",
+      "secondDraft": "Speicherst du einen geänderten Text, entsteht ein zweiter Entwurf.",
+      "replace": {
+        "title": "Deinen Text ersetzen?",
+        "text": "Ein neuer Vorschlag ersetzt den Text, den du bearbeitet hast.",
+        "button": "Text ersetzen"
+      }
     }
   },
   "mailboxState": {
@@ -329,6 +350,18 @@
       "title": "Postfach {name} entfernen?",
       "text": "mail-manager löscht die dazu gespeicherten Nachrichten, Zusammenfassungen und Aktionen. Die Mail bei deinem Anbieter bleibt, wie sie ist.",
       "done": "Das Postfach ist entfernt."
+    },
+    "senderAddress": "Absenderadresse",
+    "draftsFolder": "Entwurfsordner",
+    "replies": {
+      "action": "Antworten",
+      "title": "Antworten aus {name}",
+      "text": "Wähle, von welcher Adresse deine Entwürfe kommen und in welchem Ordner sie liegen.",
+      "addressHint": "Trage die Adresse ein, von der du antwortest. Ohne Eintrag gilt der Benutzername, wenn er eine Adresse ist.",
+      "invalidAddress": "Trage eine Mailadresse ohne Namen ein, zum Beispiel alex{'@'}example.com.",
+      "folderHint": "Wähle den Ordner für Entwürfe deines Mailprogramms. Ohne Ordner lässt sich kein Entwurf speichern.",
+      "save": "Einstellungen speichern",
+      "done": "Die Einstellungen für Antworten sind gespeichert."
     }
   },
   "settings": {
@@ -395,7 +428,13 @@
       "actionOpen": "Für diese Nachricht läuft noch eine Aktion. Warte, bis sie fertig ist.",
       "unavailable": "Der Server kann das gerade nicht. Versuche es in einem Moment erneut.",
       "trashUnknown": "Der Mailserver gibt keinen Ordner als Papierkorb an. Archiviere oder verschiebe die Mails stattdessen.",
-      "scanNeeded": "Im Posteingang liegt keine passende Mail, oder er hat sich geändert. Lies den Posteingang neu ein und versuche es dann noch einmal."
+      "scanNeeded": "Im Posteingang liegt keine passende Mail, oder er hat sich geändert. Lies den Posteingang neu ein und versuche es dann noch einmal.",
+      "recipientUnknown": "Diese Mail hat keine Adresse, an die eine Antwort gehen kann. Beantworte sie in deinem Mailprogramm.",
+      "senderUnknown": "Für dieses Postfach ist keine Absenderadresse gesetzt. Trage sie unter Postfächer bei Antworten ein.",
+      "draftsUnknown": "Es ist kein Entwurfsordner gewählt, oder es gibt ihn nicht mehr. Wähle ihn unter Postfächer bei Antworten.",
+      "draftUnconfirmed": "Die Verbindung endete beim Speichern. Sieh im Entwurfsordner nach, bevor du erneut speicherst.",
+      "modelUnavailable": "Das Modell hat nicht geantwortet. Versuche es in ein paar Minuten erneut.",
+      "modelUnusable": "Die Antwort des Modells ist nicht brauchbar. Lass neu vorschlagen oder ändere deinen Hinweis."
     }
   }
 }

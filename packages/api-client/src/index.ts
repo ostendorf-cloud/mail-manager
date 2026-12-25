@@ -35,6 +35,8 @@ export type CleanupCreate = Schemas['CleanupCreate']
 export type CleanupKind = Schemas['CleanupKind']
 export type CleanupState = Schemas['CleanupState']
 export type CleanupSample = Schemas['CleanupSample']
+export type ReplyProposal = Schemas['ReplyProposal']
+export type Draft = Schemas['Draft']
 
 // The values of the enums of the contract. `satisfies` fails the type check when one is wrong.
 export const groups = [

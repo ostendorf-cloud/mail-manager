@@ -4,21 +4,26 @@
 SELECT count(*) FROM mailboxes WHERE user_id = @user_id;
 
 -- name: InsertMailbox :exec
-INSERT INTO mailboxes (id, user_id, name, host, port, security, username, password, key_id, archive_folder, move_supported, next_sync_at)
-VALUES (@id, @user_id, @name, @host, @port, @security, @username, @password, @key_id, @archive_folder, @move_supported, @next_sync_at);
+INSERT INTO mailboxes (id, user_id, name, host, port, security, username, password, key_id, archive_folder, move_supported, next_sync_at,
+                       drafts_folder)
+VALUES (@id, @user_id, @name, @host, @port, @security, @username, @password, @key_id, @archive_folder, @move_supported, @next_sync_at,
+        @drafts_folder);
 
 -- name: ListMailboxes :many
 SELECT id, user_id, name, host, port, security, username, password, key_id, state, archive_folder, proposal_folders, move_supported,
-       uid_validity, last_uid, next_sync_at, lease_expires_at, last_synced_at, actions_paused_until, error_code, created_at, updated_at
+       uid_validity, last_uid, next_sync_at, lease_expires_at, last_synced_at, actions_paused_until, error_code, created_at, updated_at,
+       drafts_folder, sender_address
 FROM mailboxes WHERE user_id = @user_id ORDER BY id LIMIT 100;
 
 -- name: GetMailbox :one
 SELECT id, user_id, name, host, port, security, username, password, key_id, state, archive_folder, proposal_folders, move_supported,
-       uid_validity, last_uid, next_sync_at, lease_expires_at, last_synced_at, actions_paused_until, error_code, created_at, updated_at
+       uid_validity, last_uid, next_sync_at, lease_expires_at, last_synced_at, actions_paused_until, error_code, created_at, updated_at,
+       drafts_folder, sender_address
 FROM mailboxes WHERE user_id = @user_id AND id = @id;
 
 -- name: UpdateMailboxSettings :execrows
-UPDATE mailboxes SET name = @name, archive_folder = @archive_folder, proposal_folders = @proposal_folders, updated_at = now()
+UPDATE mailboxes SET name = @name, archive_folder = @archive_folder, proposal_folders = @proposal_folders,
+       drafts_folder = @drafts_folder, sender_address = @sender_address, updated_at = now()
 WHERE user_id = @user_id AND id = @id;
 
 -- name: UpdateMailboxPassword :execrows
@@ -39,6 +44,7 @@ UPDATE mailboxes SET lease_expires_at = @lease_expires_at, updated_at = now() WH
 -- name: SaveMailboxPosition :exec
 UPDATE mailboxes SET uid_validity = @uid_validity, last_uid = @last_uid, last_synced_at = @last_synced_at,
        move_supported = @move_supported, archive_folder = coalesce(archive_folder, sqlc.narg('found_archive_folder')),
+       drafts_folder = coalesce(drafts_folder, sqlc.narg('found_drafts_folder')),
        error_code = NULL, updated_at = now()
 WHERE user_id = @user_id AND id = @id;
 

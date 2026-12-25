@@ -1,0 +1,17 @@
+From: Sabine Beispiel <sabine@example.com>
+To: user@example.com
+Subject: Beschwerde: Lieferung beschädigt
+Date: Fri, 25 Dec 2026 09:00:00 +0100
+Message-ID: <06-complaint@example.com>
+X-Note: Entschuldige dich und biete Ersatz an.
+X-Expected: Ersatz;Ihnen
+X-Forbidden: du;Du;dir;Dir;erstattet
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 8bit
+
+Sehr geehrte Damen und Herren,
+
+das Regal, das gestern geliefert wurde, hat einen tiefen Kratzer an der Seite. Ich bin sehr verärgert. Was schlagen Sie vor?
+
+Sabine Beispiel

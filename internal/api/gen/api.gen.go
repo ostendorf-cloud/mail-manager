@@ -253,6 +253,8 @@ const (
 	ProblemCodeActionOpen         ProblemCode = "action_open"
 	ProblemCodeArchiveUnknown     ProblemCode = "archive_unknown"
 	ProblemCodeConnectFailed      ProblemCode = "connect_failed"
+	ProblemCodeDraftUnconfirmed   ProblemCode = "draft_unconfirmed"
+	ProblemCodeDraftsUnknown      ProblemCode = "drafts_unknown"
 	ProblemCodeForbidden          ProblemCode = "forbidden"
 	ProblemCodeHostNotAllowed     ProblemCode = "host_not_allowed"
 	ProblemCodeInboxUnavailable   ProblemCode = "inbox_unavailable"
@@ -263,10 +265,14 @@ const (
 	ProblemCodeMailboxUnavailable ProblemCode = "mailbox_unavailable"
 	ProblemCodeMessageGone        ProblemCode = "message_gone"
 	ProblemCodeMethodNotAllowed   ProblemCode = "method_not_allowed"
+	ProblemCodeModelUnavailable   ProblemCode = "model_unavailable"
+	ProblemCodeModelUnusable      ProblemCode = "model_unusable"
 	ProblemCodeMoveNotSupported   ProblemCode = "move_not_supported"
 	ProblemCodeNotFound           ProblemCode = "not_found"
 	ProblemCodeRateLimited        ProblemCode = "rate_limited"
+	ProblemCodeRecipientUnknown   ProblemCode = "recipient_unknown"
 	ProblemCodeScanNeeded         ProblemCode = "scan_needed"
+	ProblemCodeSenderUnknown      ProblemCode = "sender_unknown"
 	ProblemCodeSignInFailed       ProblemCode = "sign_in_failed"
 	ProblemCodeTlsFailed          ProblemCode = "tls_failed"
 	ProblemCodeTooLarge           ProblemCode = "too_large"
@@ -283,6 +289,10 @@ func (e ProblemCode) Valid() bool {
 	case ProblemCodeArchiveUnknown:
 		return true
 	case ProblemCodeConnectFailed:
+		return true
+	case ProblemCodeDraftUnconfirmed:
+		return true
+	case ProblemCodeDraftsUnknown:
 		return true
 	case ProblemCodeForbidden:
 		return true
@@ -304,13 +314,21 @@ func (e ProblemCode) Valid() bool {
 		return true
 	case ProblemCodeMethodNotAllowed:
 		return true
+	case ProblemCodeModelUnavailable:
+		return true
+	case ProblemCodeModelUnusable:
+		return true
 	case ProblemCodeMoveNotSupported:
 		return true
 	case ProblemCodeNotFound:
 		return true
 	case ProblemCodeRateLimited:
 		return true
+	case ProblemCodeRecipientUnknown:
+		return true
 	case ProblemCodeScanNeeded:
+		return true
+	case ProblemCodeSenderUnknown:
 		return true
 	case ProblemCodeSignInFailed:
 		return true
@@ -702,12 +720,33 @@ type DayList struct {
 	Unread int `json:"unread"`
 }
 
+// Draft A saved draft.
+type Draft struct {
+	// Folder The folder it is in.
+	//
+	// Example: Drafts
+	Folder string `json:"folder"`
+}
+
+// DraftCreate The text of a draft.
+type DraftCreate struct {
+	// Text Plain text.
+	//
+	// Example: Hello, Thursday suits me.
+	Text string `json:"text"`
+}
+
 // Folder A folder of a mailbox.
 type Folder struct {
 	// Archive The server marks it as the archive.
 	//
 	// Example: true
 	Archive bool `json:"archive"`
+
+	// Drafts The server marks it for drafts.
+	//
+	// Example: false
+	Drafts bool `json:"drafts"`
 
 	// Name The name at the server.
 	//
@@ -747,6 +786,11 @@ type Mailbox struct {
 	//
 	// Example: Archive
 	ArchiveFolder *string `json:"archive_folder,omitempty"`
+
+	// DraftsFolder Where a draft is saved.
+	//
+	// Example: Drafts
+	DraftsFolder *string `json:"drafts_folder,omitempty"`
 
 	// ErrorCode Why the last look failed.
 	//
@@ -792,6 +836,11 @@ type Mailbox struct {
 	//
 	// Example: tls
 	Security Security `json:"security"`
+
+	// SenderAddress The From of a draft. The sign-in name when it is an address and no other one is stored.
+	//
+	// Example: user@example.com
+	SenderAddress *string `json:"sender_address,omitempty"`
 
 	// State After sign_in_failed nothing is tried until the person enters the password again.
 	//
@@ -864,6 +913,11 @@ type MailboxUpdate struct {
 	// Example: Archive
 	ArchiveFolder *string `json:"archive_folder,omitempty"`
 
+	// DraftsFolder Where a draft is saved.
+	//
+	// Example: Drafts
+	DraftsFolder *string `json:"drafts_folder,omitempty"`
+
 	// Name A name for you.
 	//
 	// Example: Private
@@ -878,6 +932,11 @@ type MailboxUpdate struct {
 	//
 	// Example: ["Invoices"]
 	ProposalFolders *[]string `json:"proposal_folders,omitempty"`
+
+	// SenderAddress The From of a draft, a bare mail address.
+	//
+	// Example: user@example.com
+	SenderAddress *string `json:"sender_address,omitempty"`
 }
 
 // Me The signed-in person.
@@ -896,6 +955,11 @@ type Me struct {
 	//
 	// Example: de-DE
 	Locale Locale `json:"locale"`
+
+	// ModelConfigured Whether a model is set, so a reply can be proposed.
+	//
+	// Example: true
+	ModelConfigured bool `json:"model_configured"`
 
 	// Name The name of the provider.
 	//
@@ -981,7 +1045,7 @@ type Message struct {
 	// Example: Jamie
 	SenderName string `json:"sender_name"`
 
-	// State grouped is a message of a list, which the model does not see.
+	// State grouped is a message of a list, which gets no summary. The model sees it only when a person asks for a reply to it.
 	//
 	// Example: summarized
 	State MessageState `json:"state"`
@@ -1008,7 +1072,7 @@ type MessagePage struct {
 	NextCursor *string `json:"next_cursor,omitempty"`
 }
 
-// MessageState grouped is a message of a list, which the model does not see.
+// MessageState grouped is a message of a list, which gets no summary. The model sees it only when a person asks for a reply to it.
 //
 // Example: summarized
 type MessageState string
@@ -1040,6 +1104,42 @@ type Problem struct {
 //
 // Example: not_found
 type ProblemCode string
+
+// ReplyProposal A proposed reply. Only the text comes from the model.
+type ReplyProposal struct {
+	// RecipientAddress Where a draft goes.
+	//
+	// Example: jamie@example.com
+	RecipientAddress string `json:"recipient_address"`
+
+	// RecipientDiffers The recipient is another address than the sender's.
+	//
+	// Example: false
+	RecipientDiffers bool `json:"recipient_differs"`
+
+	// RecipientName The name of the recipient.
+	//
+	// Example: Jamie
+	RecipientName *string `json:"recipient_name,omitempty"`
+
+	// Subject The subject of the draft.
+	//
+	// Example: Re: Lunch next week
+	Subject string `json:"subject"`
+
+	// Text Plain text to edit.
+	//
+	// Example: Hello, Thursday suits me.
+	Text string `json:"text"`
+}
+
+// ReplyProposalCreate What the reply shall say.
+type ReplyProposalCreate struct {
+	// Note A note for the model.
+	//
+	// Example: Accept, but at 15:00.
+	Note *string `json:"note,omitempty"`
+}
 
 // Result What happened to one id.
 type Result struct {
@@ -1238,6 +1338,12 @@ type UpdateMeJSONRequestBody = MeUpdate
 // CreateActionJSONRequestBody defines body for CreateAction for application/json ContentType.
 type CreateActionJSONRequestBody = ActionCreate
 
+// CreateDraftJSONRequestBody defines body for CreateDraft for application/json ContentType.
+type CreateDraftJSONRequestBody = DraftCreate
+
+// ProposeReplyJSONRequestBody defines body for ProposeReply for application/json ContentType.
+type ProposeReplyJSONRequestBody = ReplyProposalCreate
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// CreateActions The same action of your own choice for several messages
@@ -1318,6 +1424,12 @@ type ServerInterface interface {
 	// GetMessageContent The text of a mail
 	// (GET /v1/messages/{message_id}/content)
 	GetMessageContent(w http.ResponseWriter, r *http.Request, messageId MessageID)
+	// CreateDraft Save a reply as a draft
+	// (POST /v1/messages/{message_id}/drafts)
+	CreateDraft(w http.ResponseWriter, r *http.Request, messageId MessageID)
+	// ProposeReply Ask the model for a reply
+	// (POST /v1/messages/{message_id}/reply-proposals)
+	ProposeReply(w http.ResponseWriter, r *http.Request, messageId MessageID)
 	// GetUnsubscribe Where to unsubscribe
 	// (GET /v1/senders/{sender_id}/unsubscribe)
 	GetUnsubscribe(w http.ResponseWriter, r *http.Request, senderId openapi_types.UUID)
@@ -2013,6 +2125,58 @@ func (siw *ServerInterfaceWrapper) GetMessageContent(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// CreateDraft operation middleware
+func (siw *ServerInterfaceWrapper) CreateDraft(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "message_id" -------------
+	var messageId MessageID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "message_id", r.PathValue("message_id"), &messageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "message_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateDraft(w, r, messageId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ProposeReply operation middleware
+func (siw *ServerInterfaceWrapper) ProposeReply(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "message_id" -------------
+	var messageId MessageID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "message_id", r.PathValue("message_id"), &messageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "message_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ProposeReply(w, r, messageId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetUnsubscribe operation middleware
 func (siw *ServerInterfaceWrapper) GetUnsubscribe(w http.ResponseWriter, r *http.Request) {
 
@@ -2182,6 +2346,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/messages", wrapper.ListMessages)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/messages/{message_id}", wrapper.GetMessage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/messages/{message_id}/content", wrapper.GetMessageContent)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/messages/{message_id}/reply-proposals", wrapper.ProposeReply)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/messages/{message_id}/drafts", wrapper.CreateDraft)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/messages/{message_id}/actions", wrapper.CreateAction)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/actions", wrapper.CreateActions)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/actions/confirm", wrapper.ConfirmActions)
@@ -3183,6 +3349,86 @@ func (response GetMessageContentdefaultApplicationProblemPlusJSONResponse) Visit
 	return err
 }
 
+type CreateDraftRequestObject struct {
+	MessageId MessageID `json:"message_id"`
+	Body      *CreateDraftJSONRequestBody
+}
+
+type CreateDraftResponseObject interface {
+	VisitCreateDraftResponse(w http.ResponseWriter) error
+}
+
+type CreateDraft201JSONResponse Draft
+
+func (response CreateDraft201JSONResponse) VisitCreateDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDraftdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateDraftdefaultApplicationProblemPlusJSONResponse) VisitCreateDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ProposeReplyRequestObject struct {
+	MessageId MessageID `json:"message_id"`
+	Body      *ProposeReplyJSONRequestBody
+}
+
+type ProposeReplyResponseObject interface {
+	VisitProposeReplyResponse(w http.ResponseWriter) error
+}
+
+type ProposeReply200JSONResponse ReplyProposal
+
+func (response ProposeReply200JSONResponse) VisitProposeReplyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ProposeReplydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ProposeReplydefaultApplicationProblemPlusJSONResponse) VisitProposeReplyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetUnsubscribeRequestObject struct {
 	SenderId openapi_types.UUID `json:"sender_id"`
 }
@@ -3302,6 +3548,12 @@ type StrictServerInterface interface {
 	// GetMessageContent The text of a mail
 	// (GET /v1/messages/{message_id}/content)
 	GetMessageContent(ctx context.Context, request GetMessageContentRequestObject) (GetMessageContentResponseObject, error)
+	// CreateDraft Save a reply as a draft
+	// (POST /v1/messages/{message_id}/drafts)
+	CreateDraft(ctx context.Context, request CreateDraftRequestObject) (CreateDraftResponseObject, error)
+	// ProposeReply Ask the model for a reply
+	// (POST /v1/messages/{message_id}/reply-proposals)
+	ProposeReply(ctx context.Context, request ProposeReplyRequestObject) (ProposeReplyResponseObject, error)
 	// GetUnsubscribe Where to unsubscribe
 	// (GET /v1/senders/{sender_id}/unsubscribe)
 	GetUnsubscribe(ctx context.Context, request GetUnsubscribeRequestObject) (GetUnsubscribeResponseObject, error)
@@ -4059,6 +4311,72 @@ func (sh *strictHandler) GetMessageContent(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetMessageContentResponseObject); ok {
 		if err := validResponse.VisitGetMessageContentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateDraft operation middleware
+func (sh *strictHandler) CreateDraft(w http.ResponseWriter, r *http.Request, messageId MessageID) {
+	var request CreateDraftRequestObject
+
+	request.MessageId = messageId
+
+	var body CreateDraftJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateDraft(ctx, request.(CreateDraftRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateDraft")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateDraftResponseObject); ok {
+		if err := validResponse.VisitCreateDraftResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ProposeReply operation middleware
+func (sh *strictHandler) ProposeReply(w http.ResponseWriter, r *http.Request, messageId MessageID) {
+	var request ProposeReplyRequestObject
+
+	request.MessageId = messageId
+
+	var body ProposeReplyJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ProposeReply(ctx, request.(ProposeReplyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ProposeReply")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ProposeReplyResponseObject); ok {
+		if err := validResponse.VisitProposeReplyResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

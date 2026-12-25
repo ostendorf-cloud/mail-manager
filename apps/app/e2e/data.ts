@@ -27,10 +27,19 @@ export const shortList = 'announce.lists.example.org'
 
 export interface StoredMessage extends Message {
   group: Group
+  /** A Reply-To that is another address than the sender's. */
+  reply_to?: string
 }
 
 export interface State {
-  me: { id: string; email: string; name: string; locale: 'en-US' | 'de-DE'; time_zone: string }
+  me: {
+    id: string
+    email: string
+    name: string
+    locale: 'en-US' | 'de-DE'
+    time_zone: string
+    model_configured: boolean
+  }
   mailboxes: Mailbox[]
   messages: StoredMessage[]
   scan: MailboxScan
@@ -104,7 +113,12 @@ export function seed(): State {
     model: 'llama3.2:3b',
     action: propose('move'),
   })
-  add('needs_you', { subject: htmlSubject, summary: htmlSummary, action: propose('archive') })
+  add('needs_you', {
+    subject: htmlSubject,
+    summary: htmlSummary,
+    action: propose('archive'),
+    reply_to: 'replies@example.org',
+  })
   add('info', {
     subject: 'Your parcel arrived',
     summary: 'The parcel is at the door.',
@@ -142,7 +156,14 @@ export function seed(): State {
     scan: {},
     senders: [],
     cleanups: [],
-    me: { id: id(2), email: 'alex@example.com', name: 'Alex Example', locale: 'en-US', time_zone: timeZone },
+    me: {
+      id: id(2),
+      email: 'alex@example.com',
+      name: 'Alex Example',
+      locale: 'en-US',
+      time_zone: timeZone,
+      model_configured: true,
+    },
     mailboxes: [
       {
         id: mailboxId,
@@ -155,6 +176,8 @@ export function seed(): State {
         archive_folder: 'Archive',
         proposal_folders: ['Invoices'],
         move_supported: true,
+        drafts_folder: 'Drafts',
+        sender_address: 'alex@example.com',
         last_synced_at: new Date().toISOString(),
       },
     ],

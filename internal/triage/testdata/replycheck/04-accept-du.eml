@@ -1,0 +1,18 @@
+From: Mira <mira@example.org>
+To: user@example.com
+Subject: Kino am Freitag
+Date: Fri, 25 Dec 2026 09:00:00 +0100
+Message-ID: <04-accept-du@example.com>
+X-Note: Ja, gern. Ich reserviere die Karten.
+X-Expected: Freitag;Karten
+X-Forbidden: Sie;Ihnen
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 8bit
+
+Hallo du,
+
+kommst du am Freitag um 20 Uhr mit ins Kino? Wenn ja: wer holt die Karten?
+
+Liebe Grüße
+Mira

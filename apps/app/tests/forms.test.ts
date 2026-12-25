@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Elastic-2.0
 
 import { describe, expect, it } from 'vitest'
-import { folderNames } from '../app/utils/folders'
-import { checkMailbox, mailboxRequest } from '../app/utils/mailbox-form'
+import { draftsFolderNames, folderNames } from '../app/utils/folders'
+import { checkMailbox, checkSenderAddress, mailboxRequest } from '../app/utils/mailbox-form'
 import { guardTarget } from '../app/utils/session-guard'
 
 const form = {
@@ -32,10 +32,27 @@ describe('the form of a mailbox', () => {
   })
 })
 
+describe('the drafts folder', () => {
+  it('keeps a chosen one that the server no longer lists', () => {
+    const folders = [{ name: 'Drafts', archive: false, trash: false, drafts: true }]
+    expect(draftsFolderNames(folders, { drafts_folder: 'Old' } as never)).toEqual(['Drafts', 'Old'])
+    expect(draftsFolderNames(folders, {} as never)).toEqual(['Drafts'])
+  })
+})
+
+describe('the sender address', () => {
+  it('is a bare address or nothing', () => {
+    for (const value of ['', ' a@example.com ']) expect(checkSenderAddress(value)).toBeUndefined()
+    for (const value of ['alex', 'Alex <a@example.com>', 'a@example.com, b@example.com']) {
+      expect(checkSenderAddress(value)).toBe('mailboxes.replies.invalidAddress')
+    }
+  })
+})
+
 describe('folderNames', () => {
   it('keeps a chosen folder that the server no longer lists', () => {
     const mailbox = { proposal_folders: ['Old'], archive_folder: 'Archive' }
-    const folders = [{ name: 'Archive', archive: true, trash: false }]
+    const folders = [{ name: 'Archive', archive: true, trash: false, drafts: false }]
     expect(folderNames(folders, mailbox as never)).toEqual(['Archive', 'Old'])
   })
 })

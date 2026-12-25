@@ -114,6 +114,7 @@ const back = computed(() =>
 
         <MessageActions :key="`actions-${message.id}`" :message="message" :mailbox="mailbox" />
         <MessageContent :key="`content-${message.id}`" :message-id="message.id" />
+        <MessageReply :key="`reply-${message.id}`" :message="message" />
       </template>
       <UiAlert v-if="mailboxes.error.value" variant="destructive" role="alert">
         <CircleAlert />

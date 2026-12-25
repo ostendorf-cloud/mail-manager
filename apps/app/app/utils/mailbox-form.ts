@@ -28,6 +28,16 @@ export function checkMailbox(form: MailboxForm): MailboxErrors {
   return errors
 }
 
+/**
+ * The message key when the sender address is no bare address. An empty field is one: it forgets the
+ * choice. The server checks more strictly.
+ */
+export function checkSenderAddress(value: string): string | undefined {
+  const address = value.trim()
+  if (address === '' || /^[^\s<>,;]+@[^\s<>,;]+$/.test(address)) return undefined
+  return messageKey('mailboxes.replies.invalidAddress')
+}
+
 /** The request. A password keeps its spaces, the other fields do not. */
 export function mailboxRequest(form: MailboxForm): Schemas['MailboxCreate'] {
   return {

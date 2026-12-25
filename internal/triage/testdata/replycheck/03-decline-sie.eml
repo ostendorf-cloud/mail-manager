@@ -1,0 +1,17 @@
+From: Praxis Dr. Muster <praxis@example.com>
+To: user@example.com
+Subject: Ihr Termin am 14. Januar
+Date: Fri, 25 Dec 2026 09:00:00 +0100
+Message-ID: <03-decline-sie@example.com>
+X-Note: Ich kann nicht. Bitte um einen neuen Termin in der Woche danach.
+X-Expected: Termin;leider
+X-Forbidden: du;Du;dir;Dir;dich;Dich
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 8bit
+
+Sehr geehrte Damen und Herren,
+
+wir erinnern Sie an Ihren Termin am Donnerstag, 14. Januar, um 8:30 Uhr. Bitte bestätigen Sie ihn oder sagen Sie rechtzeitig ab.
+
+Ihre Praxis Dr. Muster

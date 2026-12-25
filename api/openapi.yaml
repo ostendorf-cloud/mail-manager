@@ -127,7 +127,7 @@ paths:
       summary: Change a mailbox
       description: >-
         A new password is tried at the server first. A field that is left out stays. An empty
-        archive folder forgets the choice.
+        archive folder, drafts folder or sender address forgets the choice.
       requestBody:
         required: true
         content:
@@ -433,6 +433,53 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Content" }
         default: { $ref: "#/components/responses/Problem" }
+  /v1/messages/{message_id}/reply-proposals:
+    parameters:
+      - $ref: "#/components/parameters/MessageID"
+    post:
+      tags: [messages]
+      operationId: proposeReply
+      summary: Ask the model for a reply
+      description: >-
+        Reads the mail from the mailbox, asks the model and returns a proposed text with the
+        recipient and the subject that a draft would get. Nothing is stored. The answer can take two
+        minutes, so a proxy in front of the API has to wait at least 155 seconds. At most 10
+        proposals in 10 minutes for one person.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReplyProposalCreate" }
+      responses:
+        "200":
+          description: The proposal.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReplyProposal" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/messages/{message_id}/drafts:
+    parameters:
+      - $ref: "#/components/parameters/MessageID"
+    post:
+      tags: [messages]
+      operationId: createDraft
+      summary: Save a reply as a draft
+      description: >-
+        Writes a draft with the text into the drafts folder of the mailbox. The recipient, the
+        subject and every header are read from the mail. Nothing is sent. After 502
+        draft_unconfirmed the draft may or may not be in the folder.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DraftCreate" }
+      responses:
+        "201":
+          description: The draft is in the folder.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Draft" }
+        default: { $ref: "#/components/responses/Problem" }
   /v1/messages/{message_id}/actions:
     parameters:
       - $ref: "#/components/parameters/MessageID"
@@ -645,6 +692,12 @@ components:
         - action_open
         - trash_unknown
         - scan_needed
+        - recipient_unknown
+        - sender_unknown
+        - drafts_unknown
+        - draft_unconfirmed
+        - model_unavailable
+        - model_unusable
     Locale:
       type: string
       description: A language of mail-manager.
@@ -653,13 +706,14 @@ components:
     Me:
       type: object
       description: The signed-in person.
-      required: [id, email, name, locale, time_zone]
+      required: [id, email, name, locale, time_zone, model_configured]
       properties:
         id: { type: string, format: uuid, description: The id., example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f }
         email: { type: string, description: The verified address., example: user@example.com }
         name: { type: string, description: The name of the provider., example: Alex }
         locale: { $ref: "#/components/schemas/Locale" }
         time_zone: { type: string, description: An IANA time zone., example: Europe/Berlin }
+        model_configured: { type: boolean, description: "Whether a model is set, so a reply can be proposed.", example: true }
     MeUpdate:
       type: object
       description: The settings to change.
@@ -689,6 +743,11 @@ components:
         username: { type: string, description: The sign-in name., example: user@example.com }
         state: { $ref: "#/components/schemas/MailboxState" }
         archive_folder: { type: string, description: Where archive moves a mail., example: Archive }
+        drafts_folder: { type: string, description: Where a draft is saved., example: Drafts }
+        sender_address:
+          type: string
+          description: The From of a draft. The sign-in name when it is an address and no other one is stored.
+          example: user@example.com
         proposal_folders:
           type: array
           description: The folders the model may propose.
@@ -724,6 +783,8 @@ components:
         name: { type: string, minLength: 1, maxLength: 100, description: A name for you., example: Private }
         password: { type: string, minLength: 1, maxLength: 1024, format: password, description: The new password., example: secret }
         archive_folder: { type: string, maxLength: 500, description: Where archive moves a mail., example: Archive }
+        drafts_folder: { type: string, maxLength: 500, description: Where a draft is saved., example: Drafts }
+        sender_address: { type: string, maxLength: 320, description: "The From of a draft, a bare mail address.", example: user@example.com }
         proposal_folders:
           type: array
           description: The folders the model may propose.
@@ -733,11 +794,12 @@ components:
     Folder:
       type: object
       description: A folder of a mailbox.
-      required: [name, archive, trash]
+      required: [name, archive, trash, drafts]
       properties:
         name: { type: string, description: The name at the server., example: Archive }
         archive: { type: boolean, description: The server marks it as the archive., example: true }
         trash: { type: boolean, description: The server marks it as the trash., example: false }
+        drafts: { type: boolean, description: The server marks it for drafts., example: false }
     FolderList:
       type: object
       description: The folders without the inbox.
@@ -868,7 +930,9 @@ components:
           items: { $ref: "#/components/schemas/Result" }
     MessageState:
       type: string
-      description: grouped is a message of a list, which the model does not see.
+      description: >-
+        grouped is a message of a list, which gets no summary. The model sees it only when a person
+        asks for a reply to it.
       enum: [pending, summarized, failed, grouped]
       example: summarized
     Message:
@@ -1023,3 +1087,30 @@ components:
           type: array
           description: The cleanups, the newest first.
           items: { $ref: "#/components/schemas/Cleanup" }
+    ReplyProposalCreate:
+      type: object
+      description: What the reply shall say.
+      properties:
+        note: { type: string, maxLength: 1000, description: A note for the model., example: "Accept, but at 15:00." }
+    ReplyProposal:
+      type: object
+      description: A proposed reply. Only the text comes from the model.
+      required: [text, recipient_address, recipient_differs, subject]
+      properties:
+        text: { type: string, description: Plain text to edit., example: "Hello, Thursday suits me." }
+        recipient_name: { type: string, description: The name of the recipient., example: Jamie }
+        recipient_address: { type: string, description: Where a draft goes., example: jamie@example.com }
+        recipient_differs: { type: boolean, description: The recipient is another address than the sender's., example: false }
+        subject: { type: string, description: The subject of the draft., example: "Re: Lunch next week" }
+    DraftCreate:
+      type: object
+      description: The text of a draft.
+      required: [text]
+      properties:
+        text: { type: string, minLength: 1, maxLength: 20000, description: Plain text., example: "Hello, Thursday suits me." }
+    Draft:
+      type: object
+      description: A saved draft.
+      required: [folder]
+      properties:
+        folder: { type: string, description: The folder it is in., example: Drafts }

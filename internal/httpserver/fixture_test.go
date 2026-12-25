@@ -91,12 +91,21 @@ type fakeModel struct {
 	mu       sync.Mutex
 	down     bool
 	content  string
+	delay    time.Duration
 	requests []ai.Request
 }
 
 func (f *fakeModel) Model() string { return "fake" }
 
-func (f *fakeModel) Complete(_ context.Context, req ai.Request) (string, error) {
+func (f *fakeModel) Complete(ctx context.Context, req ai.Request) (string, error) {
+	f.mu.Lock()
+	delay := f.delay
+	f.mu.Unlock()
+	select {
+	case <-time.After(delay):
+	case <-ctx.Done():
+		return "", &ai.ProviderError{Err: ctx.Err()}
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.requests = append(f.requests, req)
@@ -105,6 +114,9 @@ func (f *fakeModel) Complete(_ context.Context, req ai.Request) (string, error) 
 	}
 	if f.content != "" {
 		return f.content, nil
+	}
+	if strings.Contains(string(req.Schema), `"reply"`) {
+		return `{"reply":"` + proposed + `"}`, nil
 	}
 	answer := map[string]any{"category": "info", "summary": "A summary.", "action": "archive", "folder": 0}
 	switch {
@@ -152,6 +164,7 @@ type options struct {
 	daily   int
 	allowed []string
 	mail    mailstub.Options
+	noModel bool
 }
 
 func connect(t *testing.T, url string) *pgxpool.Pool {
@@ -219,13 +232,17 @@ func newEnv(t *testing.T, o options) *env {
 		Pool: e.app, Issuer: issuer.URL, ClientID: "mail-manager", ClientSecret: "browser-secret",
 		AllowedEmails: o.allowed, PublicURL: apiURL, SessionTTL: 10000 * time.Hour, Now: e.clock.Now,
 	})
+	var model *triage.Triage
+	if !o.noModel {
+		model = triage.New(e.model)
+	}
 	e.worker = worker.New(worker.Options{
-		Pool: e.app, Cipher: cipher, Dialer: dialer, Triage: triage.New(e.model), Logger: logger, Metrics: counters,
+		Pool: e.app, Cipher: cipher, Dialer: dialer, Triage: model, Logger: logger, Metrics: counters,
 		Now: e.clock.Now, SyncInterval: 15 * time.Minute, DailyMessages: o.daily,
 	})
 	e.handler = httpserver.New(httpserver.Options{
 		Logger: logger, MeterProvider: provider, Pool: e.app, Auth: signIn, Cipher: cipher, Dialer: dialer,
-		Events: e.bus, KeepAlive: 50 * time.Millisecond, Now: e.clock.Now, AppURL: appURL, AllowedHosts: []string{"api.example.com"},
+		Triage: model, Metrics: counters, Events: e.bus, KeepAlive: 50 * time.Millisecond, Now: e.clock.Now, AppURL: appURL, AllowedHosts: []string{"api.example.com"},
 	})
 	return e
 }

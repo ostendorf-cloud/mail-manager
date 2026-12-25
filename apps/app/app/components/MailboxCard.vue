@@ -1,10 +1,10 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
-import { CircleAlert, CircleCheck, Folder, KeyRound, RefreshCw, Trash2 } from '@lucide/vue'
+import { CircleAlert, CircleCheck, Folder, KeyRound, RefreshCw, Reply, Trash2 } from '@lucide/vue'
 import type { Mailbox } from '@mail-manager/api-client'
 
 const props = defineProps<{ mailbox: Mailbox; busy?: boolean }>()
-const emit = defineEmits<{ password: []; folders: []; sync: []; remove: [] }>()
+const emit = defineEmits<{ password: []; folders: []; replies: []; sync: []; remove: [] }>()
 const { t } = useI18n()
 const { dateTime } = useFormat()
 const failed = computed(() => props.mailbox.state === 'sign_in_failed')
@@ -50,6 +50,14 @@ const failed = computed(() => props.mailbox.state === 'sign_in_failed')
           <dd class="break-all">
             <bdi>{{ mailbox.proposal_folders.join(', ') || t('mailboxes.noFolder') }}</bdi>
           </dd>
+          <dt class="text-muted-foreground">{{ t('mailboxes.senderAddress') }}</dt>
+          <dd class="break-all">
+            <bdi>{{ mailbox.sender_address || t('mailboxes.noFolder') }}</bdi>
+          </dd>
+          <dt class="text-muted-foreground">{{ t('mailboxes.draftsFolder') }}</dt>
+          <dd class="break-all">
+            <bdi>{{ mailbox.drafts_folder || t('mailboxes.noFolder') }}</bdi>
+          </dd>
         </dl>
         <p v-if="!mailbox.move_supported" class="text-sm text-muted-foreground">
           {{ t('message.actions.noMove') }}
@@ -69,6 +77,11 @@ const failed = computed(() => props.mailbox.state === 'sign_in_failed')
           <UiButton variant="outline" size="sm" class="max-md:h-11" @click="emit('folders')">
             <Folder aria-hidden="true" />
             {{ t('mailboxes.folders.action') }}
+            <span class="sr-only">{{ mailbox.name }}</span>
+          </UiButton>
+          <UiButton variant="outline" size="sm" class="max-md:h-11" @click="emit('replies')">
+            <Reply aria-hidden="true" />
+            {{ t('mailboxes.replies.action') }}
             <span class="sr-only">{{ mailbox.name }}</span>
           </UiButton>
           <UiButton

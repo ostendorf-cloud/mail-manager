@@ -25,11 +25,13 @@ const selected = ref<Mailbox | null>(null)
 const changingPassword = ref(false)
 const choosingFolders = ref(false)
 const removing = ref(false)
+const settingReplies = ref(false)
 
-function select(mailbox: Mailbox, dialog: 'password' | 'folders' | 'remove') {
+function select(mailbox: Mailbox, dialog: 'password' | 'folders' | 'replies' | 'remove') {
   selected.value = mailbox
   if (dialog === 'password') changingPassword.value = true
   if (dialog === 'folders') choosingFolders.value = true
+  if (dialog === 'replies') settingReplies.value = true
   if (dialog === 'remove') removing.value = true
 }
 
@@ -84,6 +86,7 @@ async function remove() {
           :busy="syncMailbox.isLoading.value"
           @password="select(mailbox, 'password')"
           @folders="select(mailbox, 'folders')"
+          @replies="select(mailbox, 'replies')"
           @remove="select(mailbox, 'remove')"
           @sync="sync(mailbox)"
         />
@@ -92,6 +95,7 @@ async function remove() {
         <MailboxConnectDialog v-model:open="connecting" />
         <MailboxPasswordDialog v-model:open="changingPassword" :mailbox="selected" />
         <MailboxFoldersDialog v-model:open="choosingFolders" :mailbox="selected" />
+        <MailboxRepliesDialog v-model:open="settingReplies" :mailbox="selected" />
         <ConfirmDialog
           v-model:open="removing"
           :title="t('mailboxes.remove.title', { name: selected?.name ?? '' })"

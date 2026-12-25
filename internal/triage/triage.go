@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Elastic-2.0
 
-// Package triage asks the model about one mail: what it is, what it says and what could be done
-// with it. The model sees one mail per request, so one mail cannot change what is said about
-// another. What it returns is checked field by field and is only ever a proposal.
+// Package triage asks the model about one mail: what it is, what it says, what could be done with it
+// and, on request, how a reply could read. The model sees one mail per request, so one mail cannot
+// change what is said about another. What it returns is checked field by field and is only ever a
+// proposal.
 package triage
 
 import (
@@ -88,12 +89,36 @@ type Model interface {
 // answers one request at a time.
 type Triage struct {
 	model Model
-	turn  chan struct{}
+	// turn holds one token while nobody asks. urgent has no buffer: only a waiting reply takes
+	// from it.
+	turn, urgent chan struct{}
 }
 
 // New builds a Triage.
 func New(model Model) *Triage {
-	return &Triage{model: model, turn: make(chan struct{}, 1)}
+	t := &Triage{model: model, turn: make(chan struct{}, 1), urgent: make(chan struct{})}
+	t.turn <- struct{}{}
+	return t
+}
+
+// wait takes the turn. A summary passes a nil channel for urgent.
+func (t *Triage) wait(ctx context.Context, urgent <-chan struct{}) error {
+	select {
+	case <-urgent:
+	case <-t.turn:
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	return nil
+}
+
+// release hands the turn to a waiting reply, or puts it back.
+func (t *Triage) release() {
+	select {
+	case t.urgent <- struct{}{}:
+	default:
+		t.turn <- struct{}{}
+	}
 }
 
 // Model is the name of the model.
@@ -102,12 +127,10 @@ func (t *Triage) Model() string { return t.model.Model() }
 // Ask sends one mail to the model. The error is ai.ErrProvider when no answer came and
 // ai.ErrAnswer when the answer cannot be used.
 func (t *Triage) Ask(ctx context.Context, m Mail) (Verdict, error) {
-	select {
-	case t.turn <- struct{}{}:
-	case <-ctx.Done():
-		return Verdict{}, ctx.Err()
+	if err := t.wait(ctx, nil); err != nil {
+		return Verdict{}, err
 	}
-	defer func() { <-t.turn }()
+	defer t.release()
 	text, err := t.model.Complete(ctx, Request(m))
 	if err != nil {
 		return Verdict{}, err
@@ -162,21 +185,25 @@ func Request(m Mail) ai.Request {
 	return ai.Request{System: system, User: b.String(), MaxTokens: maxAnswerTokens, Schema: schema}
 }
 
-// parse checks every field, also when the provider ignored the schema.
-func parse(text string, m Mail) (Verdict, error) {
+// unfence removes the code block that small models like to wrap the object in.
+func unfence(text string) string {
 	text = strings.TrimSpace(text)
-	// Small models like to wrap the object in a code block.
 	if rest, ok := strings.CutPrefix(text, "```"); ok {
 		rest = strings.TrimPrefix(rest, "json")
 		text = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(rest), "```"))
 	}
+	return text
+}
+
+// parse checks every field, also when the provider ignored the schema.
+func parse(text string, m Mail) (Verdict, error) {
 	var answer struct {
 		Category string `json:"category"`
 		Summary  string `json:"summary"`
 		Action   string `json:"action"`
 		Folder   int    `json:"folder"`
 	}
-	if err := json.Unmarshal([]byte(text), &answer); err != nil {
+	if err := json.Unmarshal([]byte(unfence(text)), &answer); err != nil {
 		return Verdict{}, fmt.Errorf("%w: it is not the JSON object", ai.ErrAnswer)
 	}
 	v := Verdict{Category: answer.Category, Action: answer.Action}

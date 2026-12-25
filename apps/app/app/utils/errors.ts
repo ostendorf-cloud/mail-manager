@@ -28,6 +28,12 @@ const byCode: Record<ErrorCode, string> = {
   action_open: messageKey('errors.code.actionOpen'),
   trash_unknown: messageKey('errors.code.trashUnknown'),
   scan_needed: messageKey('errors.code.scanNeeded'),
+  recipient_unknown: messageKey('errors.code.recipientUnknown'),
+  sender_unknown: messageKey('errors.code.senderUnknown'),
+  drafts_unknown: messageKey('errors.code.draftsUnknown'),
+  draft_unconfirmed: messageKey('errors.code.draftUnconfirmed'),
+  model_unavailable: messageKey('errors.code.modelUnavailable'),
+  model_unusable: messageKey('errors.code.modelUnusable'),
 }
 
 /**

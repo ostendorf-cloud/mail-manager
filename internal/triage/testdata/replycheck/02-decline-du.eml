@@ -1,0 +1,18 @@
+From: Jonas Beispiel <jonas@example.com>
+To: user@example.com
+Subject: Grillen am Samstag?
+Date: Fri, 25 Dec 2026 09:00:00 +0100
+Message-ID: <02-decline-du@example.com>
+X-Note: Sag ab, ich bin an dem Wochenende nicht da.
+X-Expected: Samstag;leider
+X-Forbidden: Sie;Ihnen
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 8bit
+
+Hi,
+
+wir wollen am Samstag ab 17 Uhr bei uns grillen. Hast du Lust und Zeit? Sag mir kurz Bescheid.
+
+Viele Grüße
+Jonas

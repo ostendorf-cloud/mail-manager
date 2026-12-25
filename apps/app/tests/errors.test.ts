@@ -12,6 +12,9 @@ describe('error texts', () => {
     expect(errorMessageKey(toApiError(409, { title: 'Gone', status: 409, code: 'message_gone' }))).toBe(
       'errors.code.messageGone',
     )
+    expect(errorMessageKey(toApiError(409, { title: 'No', status: 409, code: 'drafts_unknown' }))).toBe(
+      'errors.code.draftsUnknown',
+    )
     expect(errorMessageKey(toApiError(502, '<html>'))).toBe('errors.code.server')
     expect(errorMessageKey(new TypeError('offline'))).toBe('errors.network')
   })

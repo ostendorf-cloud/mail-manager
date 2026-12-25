@@ -4,8 +4,9 @@
 // app and keeps the changes in memory. It is not a server.
 // `POST /__mock/reset` puts the data back, `POST /__mock/empty` removes the mailboxes and messages,
 // `POST /__mock/sign-in-failed` breaks the mailbox, `POST /__mock/no-move` takes away moving,
-// `POST /__mock/arrive` reports a new message, `POST /__mock/no-trash` takes away the trash and
-// `POST /__mock/second-mailbox` adds a mailbox. A cleanup stays running until it is stopped. `GET /__mock/calls` lists the changing requests.
+// `POST /__mock/arrive` reports a new message, `POST /__mock/no-trash` takes away the trash,
+// `POST /__mock/no-model` takes the model away and `POST /__mock/second-mailbox` adds a mailbox.
+// A cleanup stays running until it is stopped. `GET /__mock/calls` lists the changing requests.
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { id, mailboxId, seed, senders, today, type State, type StoredMessage } from './data.ts'
 
@@ -41,7 +42,7 @@ async function read(request: IncomingMessage): Promise<Record<string, unknown>> 
   return text ? JSON.parse(text) : {}
 }
 
-const view = ({ group: _group, ...message }: StoredMessage) => message
+const view = ({ group: _group, reply_to: _replyTo, ...message }: StoredMessage) => message
 
 function ofDay(date: string) {
   return date === today() ? state.messages : []
@@ -107,6 +108,7 @@ createServer(async (request, response) => {
     if (action === 'second-mailbox') {
       state.mailboxes.push({ ...state.mailboxes[0]!, id: id(counter++), name: 'Work' })
     }
+    if (action === 'no-model') state.me.model_configured = false
     if (action === 'arrive') {
       const first = state.messages[0]!
       state.messages.unshift({ ...first, id: id(counter++), subject: 'Just arrived', action: undefined })
@@ -178,6 +180,17 @@ createServer(async (request, response) => {
         truncated: true,
       })
     }
+    if (action === 'reply-proposals') {
+      const note = (body.note as string | undefined) ?? ''
+      return send(response, 200, {
+        text: `Hello,\n\nThursday suits me. ${note}`.trim(),
+        recipient_name: message.sender_name,
+        recipient_address: message.reply_to ?? message.sender_address,
+        recipient_differs: message.reply_to !== undefined,
+        subject: `Re: ${message.subject}`,
+      })
+    }
+    if (action === 'drafts') return send(response, 201, { folder: 'Drafts' })
     if (action === 'actions') {
       const created = { id: id(counter++), proposed_by: 'person', state: 'confirmed', ...body }
       message.action = created as StoredMessage['action']
@@ -306,11 +319,14 @@ createServer(async (request, response) => {
     }
     if (action === 'folders') {
       return send(response, 200, {
-        items: ['Archive', 'Invoices', 'Travel', ...(state.noTrash ? [] : ['Trash'])].map((name) => ({
-          name,
-          archive: name === 'Archive',
-          trash: name === 'Trash',
-        })),
+        items: ['Archive', 'Drafts', 'Invoices', 'Travel', ...(state.noTrash ? [] : ['Trash'])].map(
+          (name) => ({
+            name,
+            archive: name === 'Archive',
+            trash: name === 'Trash',
+            drafts: name === 'Drafts',
+          }),
+        ),
         move_supported: mailbox.move_supported,
       })
     }

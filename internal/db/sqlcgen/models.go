@@ -104,6 +104,8 @@ type Mailbox struct {
 	ErrorCode          *string
 	CreatedAt          time.Time
 	UpdatedAt          time.Time
+	DraftsFolder       *string
+	SenderAddress      *string
 }
 
 type Message struct {

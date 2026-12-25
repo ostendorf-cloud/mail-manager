@@ -98,7 +98,8 @@ func (q *Queries) FailMailboxSignIn(ctx context.Context, arg FailMailboxSignInPa
 
 const getMailbox = `-- name: GetMailbox :one
 SELECT id, user_id, name, host, port, security, username, password, key_id, state, archive_folder, proposal_folders, move_supported,
-       uid_validity, last_uid, next_sync_at, lease_expires_at, last_synced_at, actions_paused_until, error_code, created_at, updated_at
+       uid_validity, last_uid, next_sync_at, lease_expires_at, last_synced_at, actions_paused_until, error_code, created_at, updated_at,
+       drafts_folder, sender_address
 FROM mailboxes WHERE user_id = $1 AND id = $2
 `
 
@@ -133,13 +134,17 @@ func (q *Queries) GetMailbox(ctx context.Context, arg GetMailboxParams) (Mailbox
 		&i.ErrorCode,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.DraftsFolder,
+		&i.SenderAddress,
 	)
 	return i, err
 }
 
 const insertMailbox = `-- name: InsertMailbox :exec
-INSERT INTO mailboxes (id, user_id, name, host, port, security, username, password, key_id, archive_folder, move_supported, next_sync_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+INSERT INTO mailboxes (id, user_id, name, host, port, security, username, password, key_id, archive_folder, move_supported, next_sync_at,
+                       drafts_folder)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12,
+        $13)
 `
 
 type InsertMailboxParams struct {
@@ -155,6 +160,7 @@ type InsertMailboxParams struct {
 	ArchiveFolder *string
 	MoveSupported bool
 	NextSyncAt    time.Time
+	DraftsFolder  *string
 }
 
 func (q *Queries) InsertMailbox(ctx context.Context, arg InsertMailboxParams) error {
@@ -171,13 +177,15 @@ func (q *Queries) InsertMailbox(ctx context.Context, arg InsertMailboxParams) er
 		arg.ArchiveFolder,
 		arg.MoveSupported,
 		arg.NextSyncAt,
+		arg.DraftsFolder,
 	)
 	return err
 }
 
 const listMailboxes = `-- name: ListMailboxes :many
 SELECT id, user_id, name, host, port, security, username, password, key_id, state, archive_folder, proposal_folders, move_supported,
-       uid_validity, last_uid, next_sync_at, lease_expires_at, last_synced_at, actions_paused_until, error_code, created_at, updated_at
+       uid_validity, last_uid, next_sync_at, lease_expires_at, last_synced_at, actions_paused_until, error_code, created_at, updated_at,
+       drafts_folder, sender_address
 FROM mailboxes WHERE user_id = $1 ORDER BY id LIMIT 100
 `
 
@@ -213,6 +221,8 @@ func (q *Queries) ListMailboxes(ctx context.Context, userID uuid.UUID) ([]Mailbo
 			&i.ErrorCode,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.DraftsFolder,
+			&i.SenderAddress,
 		); err != nil {
 			return nil, err
 		}
@@ -285,8 +295,9 @@ func (q *Queries) RenewMailboxLease(ctx context.Context, arg RenewMailboxLeasePa
 const saveMailboxPosition = `-- name: SaveMailboxPosition :exec
 UPDATE mailboxes SET uid_validity = $1, last_uid = $2, last_synced_at = $3,
        move_supported = $4, archive_folder = coalesce(archive_folder, $5),
+       drafts_folder = coalesce(drafts_folder, $6),
        error_code = NULL, updated_at = now()
-WHERE user_id = $6 AND id = $7
+WHERE user_id = $7 AND id = $8
 `
 
 type SaveMailboxPositionParams struct {
@@ -295,6 +306,7 @@ type SaveMailboxPositionParams struct {
 	LastSyncedAt       *time.Time
 	MoveSupported      bool
 	FoundArchiveFolder *string
+	FoundDraftsFolder  *string
 	UserID             uuid.UUID
 	ID                 uuid.UUID
 }
@@ -306,6 +318,7 @@ func (q *Queries) SaveMailboxPosition(ctx context.Context, arg SaveMailboxPositi
 		arg.LastSyncedAt,
 		arg.MoveSupported,
 		arg.FoundArchiveFolder,
+		arg.FoundDraftsFolder,
 		arg.UserID,
 		arg.ID,
 	)
@@ -360,14 +373,17 @@ func (q *Queries) UpdateMailboxPassword(ctx context.Context, arg UpdateMailboxPa
 }
 
 const updateMailboxSettings = `-- name: UpdateMailboxSettings :execrows
-UPDATE mailboxes SET name = $1, archive_folder = $2, proposal_folders = $3, updated_at = now()
-WHERE user_id = $4 AND id = $5
+UPDATE mailboxes SET name = $1, archive_folder = $2, proposal_folders = $3,
+       drafts_folder = $4, sender_address = $5, updated_at = now()
+WHERE user_id = $6 AND id = $7
 `
 
 type UpdateMailboxSettingsParams struct {
 	Name            string
 	ArchiveFolder   *string
 	ProposalFolders []string
+	DraftsFolder    *string
+	SenderAddress   *string
 	UserID          uuid.UUID
 	ID              uuid.UUID
 }
@@ -377,6 +393,8 @@ func (q *Queries) UpdateMailboxSettings(ctx context.Context, arg UpdateMailboxSe
 		arg.Name,
 		arg.ArchiveFolder,
 		arg.ProposalFolders,
+		arg.DraftsFolder,
+		arg.SenderAddress,
 		arg.UserID,
 		arg.ID,
 	)

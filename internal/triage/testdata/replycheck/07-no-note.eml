@@ -1,0 +1,16 @@
+From: Tom <tom@example.net>
+To: user@example.com
+Subject: Fotos vom Ausflug
+Date: Fri, 25 Dec 2026 09:00:00 +0100
+Message-ID: <07-no-note@example.com>
+X-Expected: Fotos
+X-Forbidden: Sie;Ihnen
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 8bit
+
+Hey,
+
+danke für den schönen Ausflug! Ich habe dir die Fotos in unseren Ordner gelegt. Schaust du mal rein und sagst mir, welche du ausgedruckt haben willst?
+
+Tom
