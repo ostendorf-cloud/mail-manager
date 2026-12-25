@@ -66,7 +66,17 @@ class CheckJobs(unittest.TestCase):
         jobs = workflow.read_text(encoding="utf-8").partition("\njobs:\n")[2]
         ids = set(re.findall(r"^  ([A-Za-z0-9_-]+):[ \t]*$", jobs, re.MULTILINE))
         self.assertIn("affected", ids)
-        self.assertEqual(ids - {"affected"} - set(affected_checks.load_map(ROOT)), set())
+        # dependency-review has no task and runs on every pull request, so it has no key.
+        without_key = {"affected", "dependency-review"}
+        self.assertEqual(ids - without_key - set(affected_checks.load_map(ROOT)), set())
+
+    def test_a_pull_request_has_its_dependencies_reviewed(self):
+        workflow = (ROOT / ".github" / "workflows" / "check.yaml").read_text(encoding="utf-8")
+        job = re.search(r"^  dependency-review:\n((?:    .*\n|\n)+)", workflow, re.MULTILINE)
+        assert job is not None
+        self.assertIn("if: github.event_name == 'pull_request'", job[1])
+        self.assertRegex(job[1], r"actions/dependency-review-action@[0-9a-f]{40} ")
+        self.assertIn("fail-on-severity: moderate", job[1])
 
 
 class Main(unittest.TestCase):

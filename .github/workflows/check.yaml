@@ -6,6 +6,8 @@
 # of this repository, runs every check. A push to the default branch runs every check, and so does
 # every run in which the first job does not succeed.
 #
+# The job dependency-review runs no task. It runs on every pull request.
+#
 # Variables and secrets: none. The jobs use only the token of the run.
 name: check
 
@@ -127,6 +129,19 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
+
+  # The one job without a task: see the skill code-scanning.
+  dependency-review:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: moderate
+          license-check: false
 
   gitignore:
     needs: affected
