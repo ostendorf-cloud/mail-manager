@@ -31,10 +31,29 @@ type guardedMux struct {
 }
 
 func (g *guardedMux) HandleFunc(pattern string, h func(http.ResponseWriter, *http.Request)) {
+	if pattern == slowRoute {
+		h = patient(h)
+	}
 	g.mux.HandleFunc(pattern, g.server.guard(pattern, h))
 }
 
 func (g *guardedMux) ServeHTTP(w http.ResponseWriter, r *http.Request) { g.mux.ServeHTTP(w, r) }
+
+// slowRoute waits for the model, longer than the timeouts of the server.
+const slowRoute = "POST /v1/messages/{message_id}/reply-proposals"
+
+// patient moves both deadlines of the connection for one request. The read deadline counts too: when
+// it passes, the server takes the client for gone.
+func patient(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		rc := http.NewResponseController(w)
+		deadline := time.Now().Add(slowDeadline)
+		// Only a writer without a connection, as in a test, has no deadline.
+		_ = rc.SetReadDeadline(deadline)
+		_ = rc.SetWriteDeadline(deadline)
+		next(w, r)
+	}
+}
 
 type userKey struct{}
 
@@ -91,13 +110,14 @@ func writeRateLimited(w http.ResponseWriter, retry time.Duration) {
 
 // limits are the rate limits of the process.
 type limits struct {
-	signIn, connect *auth.Limiter
+	signIn, connect, reply *auth.Limiter
 }
 
 func newLimits(now func() time.Time) limits {
 	return limits{
 		signIn:  auth.NewLimiter(20, time.Minute, now),
 		connect: auth.NewLimiter(5, 10*time.Minute, now),
+		reply:   auth.NewLimiter(10, 10*time.Minute, now),
 	}
 }
 

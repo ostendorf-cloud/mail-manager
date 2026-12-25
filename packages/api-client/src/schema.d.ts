@@ -82,7 +82,7 @@ export interface paths {
         head?: never;
         /**
          * Change a mailbox
-         * @description A new password is tried at the server first. A field that is left out stays. An empty archive folder forgets the choice.
+         * @description A new password is tried at the server first. A field that is left out stays. An empty archive folder, drafts folder or sender address forgets the choice.
          */
         patch: operations["updateMailbox"];
         trace?: never;
@@ -421,6 +421,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/messages/{message_id}/reply-proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The message.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e70
+                 */
+                message_id: components["parameters"]["MessageID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask the model for a reply
+         * @description Reads the mail from the mailbox, asks the model and returns a proposed text with the recipient and the subject that a draft would get. Nothing is stored. The answer can take two minutes, so a proxy in front of the API has to wait at least 155 seconds. At most 10 proposals in 10 minutes for one person.
+         */
+        post: operations["proposeReply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/messages/{message_id}/drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The message.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e70
+                 */
+                message_id: components["parameters"]["MessageID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save a reply as a draft
+         * @description Writes a draft with the text into the drafts folder of the mailbox. The recipient, the subject and every header are read from the mail. Nothing is sent. After 502 draft_unconfirmed the draft may or may not be in the folder.
+         */
+        post: operations["createDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/messages/{message_id}/actions": {
         parameters: {
             query?: never;
@@ -615,7 +667,7 @@ export interface components {
          * @example not_found
          * @enum {string}
          */
-        ProblemCode: "unauthenticated" | "forbidden" | "not_found" | "invalid_request" | "too_large" | "rate_limited" | "method_not_allowed" | "internal" | "unavailable" | "mailbox_limit" | "mailbox_exists" | "host_not_allowed" | "connect_failed" | "tls_failed" | "sign_in_failed" | "inbox_unavailable" | "mailbox_unavailable" | "message_gone" | "move_not_supported" | "archive_unknown" | "action_open" | "trash_unknown" | "scan_needed";
+        ProblemCode: "unauthenticated" | "forbidden" | "not_found" | "invalid_request" | "too_large" | "rate_limited" | "method_not_allowed" | "internal" | "unavailable" | "mailbox_limit" | "mailbox_exists" | "host_not_allowed" | "connect_failed" | "tls_failed" | "sign_in_failed" | "inbox_unavailable" | "mailbox_unavailable" | "message_gone" | "move_not_supported" | "archive_unknown" | "action_open" | "trash_unknown" | "scan_needed" | "recipient_unknown" | "sender_unknown" | "drafts_unknown" | "draft_unconfirmed" | "model_unavailable" | "model_unusable";
         /**
          * @description A language of mail-manager.
          * @example de-DE
@@ -646,6 +698,11 @@ export interface components {
              * @example Europe/Berlin
              */
             time_zone: string;
+            /**
+             * @description Whether a model is set, so a reply can be proposed.
+             * @example true
+             */
+            model_configured: boolean;
         };
         /** @description The settings to change. */
         MeUpdate: {
@@ -703,6 +760,16 @@ export interface components {
              * @example Archive
              */
             archive_folder?: string;
+            /**
+             * @description Where a draft is saved.
+             * @example Drafts
+             */
+            drafts_folder?: string;
+            /**
+             * @description The From of a draft. The sign-in name when it is an address and no other one is stored.
+             * @example user@example.com
+             */
+            sender_address?: string;
             /**
              * @description The folders the model may propose.
              * @example [
@@ -781,6 +848,16 @@ export interface components {
              */
             archive_folder?: string;
             /**
+             * @description Where a draft is saved.
+             * @example Drafts
+             */
+            drafts_folder?: string;
+            /**
+             * @description The From of a draft, a bare mail address.
+             * @example user@example.com
+             */
+            sender_address?: string;
+            /**
              * @description The folders the model may propose.
              * @example [
              *       "Invoices"
@@ -805,6 +882,11 @@ export interface components {
              * @example false
              */
             trash: boolean;
+            /**
+             * @description The server marks it for drafts.
+             * @example false
+             */
+            drafts: boolean;
         };
         /** @description The folders without the inbox. */
         FolderList: {
@@ -988,7 +1070,7 @@ export interface components {
             items: components["schemas"]["Result"][];
         };
         /**
-         * @description grouped is a message of a list, which the model does not see.
+         * @description grouped is a message of a list, which gets no summary. The model sees it only when a person asks for a reply to it.
          * @example summarized
          * @enum {string}
          */
@@ -1318,6 +1400,58 @@ export interface components {
         CleanupList: {
             /** @description The cleanups, the newest first. */
             items: components["schemas"]["Cleanup"][];
+        };
+        /** @description What the reply shall say. */
+        ReplyProposalCreate: {
+            /**
+             * @description A note for the model.
+             * @example Accept, but at 15:00.
+             */
+            note?: string;
+        };
+        /** @description A proposed reply. Only the text comes from the model. */
+        ReplyProposal: {
+            /**
+             * @description Plain text to edit.
+             * @example Hello, Thursday suits me.
+             */
+            text: string;
+            /**
+             * @description The name of the recipient.
+             * @example Jamie
+             */
+            recipient_name?: string;
+            /**
+             * @description Where a draft goes.
+             * @example jamie@example.com
+             */
+            recipient_address: string;
+            /**
+             * @description Reply-To is another address than the sender's.
+             * @example false
+             */
+            recipient_differs: boolean;
+            /**
+             * @description The subject of the draft.
+             * @example Re: Lunch next week
+             */
+            subject: string;
+        };
+        /** @description The text of a draft. */
+        DraftCreate: {
+            /**
+             * @description Plain text.
+             * @example Hello, Thursday suits me.
+             */
+            text: string;
+        };
+        /** @description A saved draft. */
+        Draft: {
+            /**
+             * @description The folder it is in.
+             * @example Drafts
+             */
+            folder: string;
         };
     };
     responses: {
@@ -1981,6 +2115,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Content"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    proposeReply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The message.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e70
+                 */
+                message_id: components["parameters"]["MessageID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplyProposalCreate"];
+            };
+        };
+        responses: {
+            /** @description The proposal. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReplyProposal"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The message.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e70
+                 */
+                message_id: components["parameters"]["MessageID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftCreate"];
+            };
+        };
+        responses: {
+            /** @description The draft is in the folder. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Draft"];
                 };
             };
             default: components["responses"]["Problem"];

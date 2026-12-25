@@ -145,18 +145,14 @@ func (w *Worker) read(ctx context.Context, session *mailbox.Session, box sqlcgen
 		return err
 	}
 	moves := session.MoveSupported()
-	var archive *string
-	if box.ArchiveFolder == nil {
+	// The special folders that the mailbox has no choice for yet.
+	var archive, drafts *string
+	if box.ArchiveFolder == nil || box.DraftsFolder == nil {
 		folders, err := session.Folders()
 		if err != nil {
 			return err
 		}
-		for _, f := range folders {
-			if f.Archive {
-				archive = &f.Name
-				break
-			}
-		}
+		archive, drafts = mailbox.Special(folders)
 	}
 
 	var uids []uint32
@@ -231,7 +227,7 @@ func (w *Worker) read(ctx context.Context, session *mailbox.Session, box sqlcgen
 		}
 		return q.SaveMailboxPosition(ctx, sqlcgen.SaveMailboxPositionParams{
 			UserID: box.UserID, ID: box.ID, UidValidity: int64(inbox.UIDValidity), LastUid: last,
-			LastSyncedAt: &now, MoveSupported: moves, FoundArchiveFolder: archive,
+			LastSyncedAt: &now, MoveSupported: moves, FoundArchiveFolder: archive, FoundDraftsFolder: drafts,
 		})
 	})
 }

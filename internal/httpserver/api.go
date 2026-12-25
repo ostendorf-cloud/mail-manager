@@ -62,7 +62,7 @@ func invalid(detail string) error {
 func mailError(err error) error {
 	code := gen.ProblemCode(mailbox.Code(err))
 	switch {
-	case errors.Is(err, mailbox.ErrGone), errors.Is(err, mailbox.ErrMoveMissing):
+	case errors.Is(err, mailbox.ErrGone), errors.Is(err, mailbox.ErrMoveMissing), errors.Is(err, mailbox.ErrNoDrafts):
 		return refuse(http.StatusConflict, code, "The mailbox does not allow this")
 	case errors.Is(err, mailbox.ErrHostNotAllowed), errors.Is(err, mailbox.ErrSignIn),
 		errors.Is(err, mailbox.ErrTLS), errors.Is(err, mailbox.ErrInbox):
@@ -104,7 +104,10 @@ func (a *api) me(ctx context.Context) (gen.Me, error) {
 	if err != nil {
 		return gen.Me{}, found(err)
 	}
-	return gen.Me{Id: u.ID, Email: u.Email, Name: u.Name, Locale: gen.Locale(u.Locale), TimeZone: u.TimeZone}, nil
+	return gen.Me{
+		Id: u.ID, Email: u.Email, Name: u.Name, Locale: gen.Locale(u.Locale), TimeZone: u.TimeZone,
+		ModelConfigured: a.s.Triage != nil,
+	}, nil
 }
 
 // GetMe implements gen.StrictServerInterface.
@@ -159,12 +162,24 @@ func (a *api) DeleteMe(ctx context.Context, _ gen.DeleteMeRequestObject) (gen.De
 	return gen.DeleteMe204Response{}, nil
 }
 
+// senderAddress is the From of a draft: the stored one, else the sign-in name when it is an address.
+func senderAddress(m sqlcgen.Mailbox) string {
+	if m.SenderAddress != nil {
+		return *m.SenderAddress
+	}
+	if mailbox.ValidAddress(m.Username) {
+		return m.Username
+	}
+	return ""
+}
+
 func toMailbox(m sqlcgen.Mailbox) gen.Mailbox {
 	return gen.Mailbox{
 		Id: m.ID, Name: m.Name, Host: m.Host, Port: int(m.Port), Security: gen.Security(m.Security),
 		Username: m.Username, State: gen.MailboxState(m.State), ArchiveFolder: m.ArchiveFolder,
 		ProposalFolders: append([]string{}, m.ProposalFolders...), MoveSupported: m.MoveSupported,
 		LastSyncedAt: m.LastSyncedAt, ErrorCode: m.ErrorCode,
+		DraftsFolder: m.DraftsFolder, SenderAddress: optional(senderAddress(m)),
 	}
 }
 
@@ -218,8 +233,8 @@ func (a *api) connectLimit(ctx context.Context) error {
 
 // probed is what a successful sign-in with a new password found.
 type probed struct {
-	moves   bool
-	archive *string
+	moves           bool
+	archive, drafts *string
 }
 
 // probe signs in and opens the inbox, before anything is stored.
@@ -239,12 +254,7 @@ func (a *api) probe(ctx context.Context, l mailbox.Login) (probed, error) {
 	if err != nil {
 		return probed{}, mailError(err)
 	}
-	for _, f := range folders {
-		if f.Archive {
-			out.archive = &f.Name
-			break
-		}
-	}
+	out.archive, out.drafts = mailbox.Special(folders)
 	return out, nil
 }
 
@@ -308,6 +318,7 @@ func (a *api) CreateMailbox(ctx context.Context, r gen.CreateMailboxRequestObjec
 		if err := q.InsertMailbox(ctx, sqlcgen.InsertMailboxParams{
 			ID: id, UserID: user, Name: name, Host: host, Port: int32(b.Port), Security: string(b.Security), //nolint:gosec // 143 or 993.
 			Username: username, Password: sealed, KeyID: keyID, ArchiveFolder: p.archive, MoveSupported: p.moves, NextSyncAt: a.s.Now(),
+			DraftsFolder: p.drafts,
 		}); err != nil {
 			return err
 		}
@@ -342,6 +353,19 @@ func (a *api) UpdateMailbox(ctx context.Context, r gen.UpdateMailboxRequestObjec
 			return nil, invalid("The archive folder cannot be used.")
 		}
 		box.ArchiveFolder = optional(*b.ArchiveFolder)
+	}
+	if b.DraftsFolder != nil {
+		if len([]rune(*b.DraftsFolder)) > 500 || strings.EqualFold(*b.DraftsFolder, "INBOX") {
+			return nil, invalid("The drafts folder cannot be used.")
+		}
+		box.DraftsFolder = optional(*b.DraftsFolder)
+	}
+	if b.SenderAddress != nil {
+		address := strings.TrimSpace(*b.SenderAddress)
+		if address != "" && !mailbox.ValidAddress(address) {
+			return nil, invalid("The sender address is a mail address without a name.")
+		}
+		box.SenderAddress = optional(address)
 	}
 	if b.ProposalFolders != nil {
 		folders := []string{}
@@ -379,6 +403,7 @@ func (a *api) UpdateMailbox(ctx context.Context, r gen.UpdateMailboxRequestObjec
 	err = a.tx(ctx, func(q *sqlcgen.Queries) error {
 		if _, err := q.UpdateMailboxSettings(ctx, sqlcgen.UpdateMailboxSettingsParams{
 			UserID: user, ID: box.ID, Name: box.Name, ArchiveFolder: box.ArchiveFolder, ProposalFolders: box.ProposalFolders,
+			DraftsFolder: box.DraftsFolder, SenderAddress: box.SenderAddress,
 		}); err != nil {
 			return err
 		}
@@ -483,7 +508,7 @@ func (a *api) ListFolders(ctx context.Context, r gen.ListFoldersRequestObject) (
 	}
 	out := gen.ListFolders200JSONResponse{Items: []gen.Folder{}, MoveSupported: session.MoveSupported()}
 	for _, f := range folders {
-		out.Items = append(out.Items, gen.Folder{Name: f.Name, Archive: f.Archive, Trash: f.Trash})
+		out.Items = append(out.Items, gen.Folder{Name: f.Name, Archive: f.Archive, Trash: f.Trash, Drafts: f.Drafts})
 	}
 	return out, nil
 }
@@ -655,39 +680,55 @@ func (a *api) GetMessage(ctx context.Context, r gen.GetMessageRequestObject) (ge
 	return gen.GetMessage200JSONResponse(toMessage(m)), nil
 }
 
+// stored is a message that is still in the inbox, with its mailbox.
+func (a *api) stored(ctx context.Context, id uuid.UUID) (sqlcgen.GetMessageRow, sqlcgen.Mailbox, error) {
+	m, err := a.message(ctx, id)
+	if err != nil {
+		return m, sqlcgen.Mailbox{}, err
+	}
+	box, err := a.mailbox(ctx, m.MailboxID)
+	if err == nil && !m.InInbox {
+		err = mailError(mailbox.ErrGone)
+	}
+	return m, box, err
+}
+
+// openMail signs in, opens the inbox read-only and checks that the mail of the message is still
+// there. The caller closes the session.
+func (a *api) openMail(ctx context.Context, m sqlcgen.GetMessageRow, box sqlcgen.Mailbox) (*mailbox.Session, uint32, error) {
+	session, err := a.live(ctx, box)
+	if err != nil {
+		return nil, 0, err
+	}
+	uid := uint32(m.Uid) //nolint:gosec // A UID is 32 bits.
+	inbox, err := session.SelectInbox(true)
+	if err == nil && int64(inbox.UIDValidity) != m.UidValidity {
+		err = mailbox.ErrGone
+	}
+	if err == nil {
+		err = session.Verify(uid, m.MessageIDHash)
+	}
+	if err != nil {
+		session.Close()
+		return nil, 0, mailError(err)
+	}
+	return session, uid, nil
+}
+
 // GetMessageContent implements gen.StrictServerInterface. The text is read from the mailbox and
 // stored nowhere. Every answer of the API says Cache-Control: no-store.
 func (a *api) GetMessageContent(ctx context.Context, r gen.GetMessageContentRequestObject) (gen.GetMessageContentResponseObject, error) {
-	m, err := a.message(ctx, r.MessageId)
+	m, box, err := a.stored(ctx, r.MessageId)
 	if err != nil {
 		return nil, err
-	}
-	box, err := a.mailbox(ctx, m.MailboxID)
-	if err != nil {
-		return nil, err
-	}
-	gone := mailError(mailbox.ErrGone)
-	if !m.InInbox {
-		return nil, gone
 	}
 	ctx, cancel := context.WithTimeout(ctx, liveTimeout)
 	defer cancel()
-	session, err := a.live(ctx, box)
+	session, uid, err := a.openMail(ctx, m, box)
 	if err != nil {
 		return nil, err
 	}
 	defer session.Close()
-	inbox, err := session.SelectInbox(true)
-	if err != nil {
-		return nil, mailError(err)
-	}
-	if int64(inbox.UIDValidity) != m.UidValidity {
-		return nil, gone
-	}
-	uid := uint32(m.Uid) //nolint:gosec // A UID is 32 bits.
-	if err := session.Verify(uid, m.MessageIDHash); err != nil {
-		return nil, mailError(err)
-	}
 	text, truncated, err := session.Text(uid)
 	if err != nil {
 		return nil, mailError(err)

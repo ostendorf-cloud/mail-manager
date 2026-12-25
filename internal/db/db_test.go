@@ -316,6 +316,10 @@ func TestMigrationsUpDownUp(t *testing.T) {
 		if diff := cmp.Diff(up, snapshot(t, p)); diff != "" {
 			t.Errorf("up again %d differs:\n%s", source.Version, diff)
 		}
+		// The first migration took its rows with it. The later ones run over these.
+		if i == 0 {
+			seed(t, p, "kept")
+		}
 	}
 	if err := db.Migrate(t.Context(), database.Owner, slog.New(slog.DiscardHandler)); err != nil {
 		t.Fatal(err)

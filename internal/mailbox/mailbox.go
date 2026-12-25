@@ -276,6 +276,20 @@ func (s *Session) Folders() ([]Folder, error) {
 	return folders, nil
 }
 
+// Special returns the names of the first folders that are marked as the archive and for drafts,
+// nil without one.
+func Special(folders []Folder) (archive, drafts *string) {
+	for _, f := range folders {
+		if f.Archive && archive == nil {
+			archive = &f.Name
+		}
+		if f.Drafts && drafts == nil {
+			drafts = &f.Name
+		}
+	}
+	return archive, drafts
+}
+
 // Inbox is the state of the inbox when it was opened.
 type Inbox struct {
 	UIDValidity uint32

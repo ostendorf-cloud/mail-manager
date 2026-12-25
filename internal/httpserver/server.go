@@ -20,7 +20,9 @@ import (
 	"github.com/ostendorf-cloud/mail-manager/internal/auth"
 	"github.com/ostendorf-cloud/mail-manager/internal/events"
 	"github.com/ostendorf-cloud/mail-manager/internal/mailbox"
+	"github.com/ostendorf-cloud/mail-manager/internal/metrics"
 	"github.com/ostendorf-cloud/mail-manager/internal/seal"
+	"github.com/ostendorf-cloud/mail-manager/internal/triage"
 )
 
 const (
@@ -28,6 +30,9 @@ const (
 	idleTimeout       = 2 * time.Minute
 	readTimeout       = 30 * time.Second
 	writeTimeout      = 30 * time.Second
+	// slowDeadline is the time of the one request that waits for the model: reading the mail and
+	// modelTimeout, with room for the answer.
+	slowDeadline = 155 * time.Second
 	// maxBodyBytes is the largest request body the server reads.
 	maxBodyBytes = 1 << 20
 )
@@ -53,6 +58,10 @@ type Options struct {
 	Dialer *mailbox.Dialer
 	// Events feeds the event stream.
 	Events *events.Bus
+	// Triage asks the model for replies. It is nil without a model.
+	Triage *triage.Triage
+	// Metrics counts the requests to the model. It is needed with Triage.
+	Metrics *metrics.Metrics
 	// Now is the clock, time.Now when nil.
 	Now func() time.Time
 
