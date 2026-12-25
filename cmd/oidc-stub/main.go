@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Elastic-2.0
 
-// Command oidc-stub is the OpenID provider of Compose and of the chart test. It signs in one
+// Command oidc-stub is the OpenID provider of Compose. It signs in one
 // configured person without asking, so it never runs where a real person signs in.
 package main
 

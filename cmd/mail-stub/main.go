@@ -113,6 +113,15 @@ func run() error {
 		}
 		return resp.Body.Close()
 	}
+	// The task dev reads the certificate of a running stub with this, the image has no shell.
+	if len(os.Args) > 1 && os.Args[1] == "ca" {
+		pem, err := os.ReadFile(os.Getenv("STUB_CA_FILE"))
+		if err != nil {
+			return err
+		}
+		_, err = os.Stdout.Write(pem)
+		return err
+	}
 	server, err := mailstub.Start(mailstub.Options{
 		Username: env("STUB_USERNAME", "user@example.com"), Password: env("STUB_PASSWORD", "mail-stub-password"),
 		Addr: env("STUB_IMAP_ADDR", ":993"), Hosts: strings.Split(env("STUB_HOSTS", "mail-stub,localhost,127.0.0.1"), ","),
