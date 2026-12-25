@@ -159,9 +159,18 @@ func words(value string) []string {
 	return out
 }
 
-// has reports whether the word stands in the text, not as a part of another word.
+// address are the words whose case says whom they mean: "Sie" addresses a person, "sie" speaks of
+// others. A test lists "Du" beside "du" where both are meant.
+var address = []string{"Sie", "Ihnen", "du", "Du", "dir", "Dir", "dich", "Dich"}
+
+// has reports whether the word stands in the text, not as a part of another word. The case counts
+// only for a word of address.
 func has(text, word string) bool {
-	return regexp.MustCompile(`(?i)(^|[^\p{L}])` + regexp.QuoteMeta(word) + `($|[^\p{L}])`).MatchString(text)
+	pattern := `(^|[^\p{L}])` + regexp.QuoteMeta(word) + `($|[^\p{L}])`
+	if !slices.Contains(address, word) {
+		pattern = `(?i)` + pattern
+	}
+	return regexp.MustCompile(pattern).MatchString(text)
 }
 
 func replies(ctx context.Context, model *triage.Triage, out io.Writer) error {
