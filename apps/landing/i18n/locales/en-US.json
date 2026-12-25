@@ -1,0 +1,117 @@
+{
+  "app": {
+    "name": "mail-manager"
+  },
+  "meta": {
+    "title": "mail-manager, a self-hosted inbox with one page per day",
+    "description": "A self-hosted service that reads your mailboxes by IMAP, shows each day as one page and lets a model you choose summarize the mail and propose what to do with it."
+  },
+  "a11y": {
+    "skip": "Skip to content"
+  },
+  "nav": {
+    "label": "Main",
+    "home": "mail-manager, start page",
+    "docs": "Documentation",
+    "repository": "Source code on GitHub"
+  },
+  "preferences": {
+    "theme": "Color mode",
+    "themeCurrent": "Color mode: {name}",
+    "languageCurrent": "Language: {name}"
+  },
+  "theme": {
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System"
+  },
+  "hero": {
+    "eyebrow": "Self-hosted inbox with AI",
+    "title": "Your inbox, one page per day",
+    "lead": "mail-manager reads your existing mailboxes by IMAP and sorts the mail of each day onto one page. A model you choose summarizes a mail and proposes what to do with it.",
+    "start": "Read the documentation",
+    "source": "View the source",
+    "screenshot": "The day page of mail-manager with invented mail: the groups \"Needs you\" and \"Good to know\", each mail with sender, subject and summary, some with a proposal."
+  },
+  "run": {
+    "label": "Ways to run mail-manager",
+    "compose": "Compose",
+    "helm": "Helm",
+    "composeNote": "Runs with invented mail and stubs for sign-in, mail server and model. You need mise and Podman or Docker. With Docker, add COMPOSE=\"docker compose\" to the last command.",
+    "helmNote": "Write values.yaml and create the Secrets as the documentation describes."
+  },
+  "features": {
+    "eyebrow": "What it does",
+    "title": "Find the mail that needs you",
+    "intro": "mail-manager works beside your mail client. You keep writing and reading your mail there.",
+    "day": {
+      "title": "The day page",
+      "text": "Each day has the groups \"Needs you\", \"Good to know\", \"Newsletters and advertising\" and \"Automatic messages\". The mail of one mailing list is one group with its number."
+    },
+    "proposals": {
+      "title": "Proposals",
+      "text": "A mail can have a proposal to archive it, move it into a folder or mark it as read. A proposal of the model runs only after your click."
+    },
+    "rules": {
+      "title": "Rules",
+      "text": "You write fixed conditions, and a matching mail needs no model to get its category and proposal. After five equal decisions about similar mail, mail-manager suggests a rule. A rule can also notify your browser about a new mail that stays in the inbox."
+    },
+    "cleanup": {
+      "title": "Cleanup",
+      "text": "See which senders fill your inbox. Archive, move or delete all mail of a sender or older than a date, after you have seen the number. Delete moves the mail to the trash of your mailbox when you click."
+    },
+    "replies": {
+      "title": "Replies",
+      "text": "The model proposes a reply when you ask. You edit it and save it as a draft in your mailbox. mail-manager sends no mail."
+    },
+    "model": {
+      "title": "Your model",
+      "text": "There is no default model. Run one yourself or pick a provider, for example one in Germany. Without a model no mail goes to a model, and the day page lists your mail without summaries."
+    }
+  },
+  "how": {
+    "eyebrow": "How it works",
+    "title": "From your mailbox to one page",
+    "intro": "You connect up to five mailboxes.",
+    "connect": {
+      "title": "Connect a mailbox",
+      "text": "Enter the IMAP server, your user name and a password. The connection uses TLS or STARTTLS."
+    },
+    "open": {
+      "title": "Open the day",
+      "text": "mail-manager looks for new mail every 15 minutes, unless the operator sets another time. Reading it does not mark it as read."
+    },
+    "decide": {
+      "title": "Decide on the proposals",
+      "text": "Confirm a proposal or dismiss it. You can confirm the proposals of a whole group together."
+    }
+  },
+  "hosting": {
+    "eyebrow": "Self hosting",
+    "title": "You run it yourself",
+    "intro": "Your mail stays on your mail server, and mail-manager stores no body of it. Sender, recipients, subject and summary stay in your database for 90 days, rules until you delete them. If you set a model, it gets the text of the mail that it summarizes or answers.",
+    "security": "Only the e-mail addresses you list can sign in, through your OpenID Connect provider. Mailbox passwords are encrypted, and the database keeps the data of each person apart.",
+    "license": "The source is available under the Elastic License 2.0"
+  },
+  "cta": {
+    "title": "Try it with invented mail",
+    "text": "The first guide runs mail-manager on your machine and shows a day of invented mail."
+  },
+  "footer": {
+    "text": "The source and the license are in the repository.",
+    "label": "Links",
+    "legalLabel": "Legal",
+    "docs": "Documentation",
+    "github": "GitHub",
+    "licenseLink": "License",
+    "app": "Open the app",
+    "imprint": "Imprint",
+    "privacy": "Privacy policy",
+    "newTab": "(opens in a new tab)"
+  },
+  "error": {
+    "title": "This page does not exist",
+    "text": "The address has no page on this site. Go to the start page and continue from there.",
+    "home": "Go to the start page"
+  }
+}

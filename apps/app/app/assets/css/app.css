@@ -2,8 +2,10 @@
 /*
  * The brand of mail-manager is calm neutral grays and one restrained accent in teal. The accent is
  * the role `primary`: it marks the main action, the focus ring and the brand mark, and nothing else.
- * The tokens override those of the UI library. This file is the only place of the app with color
- * values.
+ * The tokens override those of the UI library. The web app, the landing page and the documentation
+ * use the same values: apps/app/app/assets/css/app.css, apps/landing/app/assets/css/landing.css and
+ * apps/docs/app/assets/css/main.css. Keep the three files in step.
+ * This file is the only place of its app with color values.
  */
 :root {
   --radius: 0.5rem;

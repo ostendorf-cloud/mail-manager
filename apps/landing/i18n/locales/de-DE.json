@@ -1,0 +1,117 @@
+{
+  "app": {
+    "name": "mail-manager"
+  },
+  "meta": {
+    "title": "mail-manager, der selbst gehostete Posteingang mit einer Seite pro Tag",
+    "description": "Ein selbst gehosteter Dienst, der deine Postfächer über IMAP liest, jeden Tag auf einer Seite zeigt und ein Modell deiner Wahl die Mail zusammenfassen lässt."
+  },
+  "a11y": {
+    "skip": "Zum Inhalt springen"
+  },
+  "nav": {
+    "label": "Hauptnavigation",
+    "home": "mail-manager, Startseite",
+    "docs": "Dokumentation",
+    "repository": "Quellcode auf GitHub"
+  },
+  "preferences": {
+    "theme": "Farbmodus",
+    "themeCurrent": "Farbmodus: {name}",
+    "languageCurrent": "Sprache: {name}"
+  },
+  "theme": {
+    "light": "Hell",
+    "dark": "Dunkel",
+    "system": "System"
+  },
+  "hero": {
+    "eyebrow": "Selbst gehosteter Posteingang mit KI",
+    "title": "Dein Posteingang, eine Seite pro Tag",
+    "lead": "mail-manager liest deine vorhandenen Postfächer über IMAP und sortiert die Mail jedes Tages auf eine Seite. Ein Modell, das du wählst, fasst eine Mail zusammen und schlägt vor, was du mit ihr machst.",
+    "start": "Dokumentation lesen",
+    "source": "Quellcode ansehen",
+    "screenshot": "Die Tagesseite von mail-manager mit erfundener Mail: die Gruppen „Braucht dich“ und „Gut zu wissen“, jede Mail mit Absender, Betreff und Zusammenfassung, manche mit einem Vorschlag."
+  },
+  "run": {
+    "label": "Wege, mail-manager zu starten",
+    "compose": "Compose",
+    "helm": "Helm",
+    "composeNote": "Startet mit erfundener Mail und mit Stubs für Anmeldung, Mailserver und Modell. Du brauchst mise und Podman oder Docker. Mit Docker hängst du COMPOSE=\"docker compose\" an den letzten Befehl an.",
+    "helmNote": "Schreibe values.yaml und lege die Secrets an, wie die Dokumentation es beschreibt."
+  },
+  "features": {
+    "eyebrow": "Funktionen",
+    "title": "Die Mail finden, die dich braucht",
+    "intro": "mail-manager arbeitet neben deinem Mailprogramm, in dem du weiterhin liest und schreibst.",
+    "day": {
+      "title": "Die Tagesseite",
+      "text": "Jeder Tag hat die Gruppen „Braucht dich“, „Gut zu wissen“, „Newsletter und Werbung“ und „Automatische Nachrichten“. Die Mail einer Mailingliste steht als eine Gruppe mit ihrer Anzahl da."
+    },
+    "proposals": {
+      "title": "Vorschläge",
+      "text": "Zu einer Mail kann es den Vorschlag geben, sie zu archivieren, in einen Ordner zu verschieben oder als gelesen zu markieren. Ein Vorschlag des Modells wird erst nach deinem Klick ausgeführt."
+    },
+    "rules": {
+      "title": "Regeln",
+      "text": "Du schreibst Regeln mit festen Bedingungen, und eine passende Mail bekommt Kategorie und Vorschlag ohne Modell. Nach fünf gleichen Entscheidungen zu ähnlicher Mail schlägt mail-manager dir eine Regel vor. Eine Regel kann dich auch im Browser über eine neue Mail benachrichtigen, die im Posteingang bleibt."
+    },
+    "cleanup": {
+      "title": "Aufräumen",
+      "text": "Du siehst, welche Absender deinen Posteingang füllen. Alle Mails eines Absenders oder alle vor einem Datum kannst du archivieren, verschieben oder löschen, nachdem du ihre Anzahl gesehen hast. Gelöschte Mail landet nach deinem Klick im Papierkorb deines Postfachs."
+    },
+    "replies": {
+      "title": "Antworten",
+      "text": "Auf Wunsch schlägt das Modell eine Antwort vor. Du bearbeitest sie und speicherst sie als Entwurf in deinem Postfach. mail-manager versendet keine Mail."
+    },
+    "model": {
+      "title": "Dein Modell",
+      "text": "Es gibt kein voreingestelltes Modell. Betreibe selbst eines oder wähle einen Anbieter, zum Beispiel einen in Deutschland. Ohne Modell geht keine Mail an ein Modell, und die Tagesseite listet deine Mail ohne Zusammenfassungen."
+    }
+  },
+  "how": {
+    "eyebrow": "So funktioniert es",
+    "title": "Vom Postfach zur Tagesseite",
+    "intro": "Du kannst bis zu fünf Postfächer verbinden.",
+    "connect": {
+      "title": "Postfach verbinden",
+      "text": "Du gibst den IMAP-Server, deinen Benutzernamen und ein Passwort ein. Die Verbindung nutzt TLS oder STARTTLS."
+    },
+    "open": {
+      "title": "Tag öffnen",
+      "text": "mail-manager sucht alle 15 Minuten nach neuer Mail, wenn der Betreiber nichts anderes einstellt. Dabei wird keine Mail als gelesen markiert."
+    },
+    "decide": {
+      "title": "Über Vorschläge entscheiden",
+      "text": "Du bestätigst einen Vorschlag oder verwirfst ihn. Die Vorschläge einer ganzen Gruppe kannst du zusammen bestätigen."
+    }
+  },
+  "hosting": {
+    "eyebrow": "Selbst betreiben",
+    "title": "Du betreibst es selbst",
+    "intro": "Deine Mail bleibt auf deinem Mailserver, und mail-manager speichert keinen Mailtext. Absender, Empfänger, Betreff und Zusammenfassung stehen 90 Tage in deiner Datenbank, Regeln so lange, bis du sie löschst. Wenn du ein Modell einstellst, bekommt es den Text der Mail, die es zusammenfasst oder beantwortet.",
+    "security": "Anmelden können sich nur die E-Mail-Adressen, die du einträgst, und zwar über deinen OpenID-Connect-Anbieter. Die Passwörter der Postfächer sind verschlüsselt, und die Datenbank trennt die Daten der einzelnen Personen.",
+    "license": "Der Quellcode ist unter der Elastic License 2.0 verfügbar"
+  },
+  "cta": {
+    "title": "Mit erfundener Mail ausprobieren",
+    "text": "Mit der ersten Anleitung startest du mail-manager auf deinem Rechner und siehst einen Tag mit erfundener Mail."
+  },
+  "footer": {
+    "text": "Quellcode und Lizenz liegen im Repository.",
+    "label": "Links",
+    "legalLabel": "Rechtliches",
+    "docs": "Dokumentation",
+    "github": "GitHub",
+    "licenseLink": "Lizenz",
+    "app": "App öffnen",
+    "imprint": "Impressum",
+    "privacy": "Datenschutz",
+    "newTab": "(öffnet in neuem Tab)"
+  },
+  "error": {
+    "title": "Diese Seite gibt es nicht",
+    "text": "Unter dieser Adresse hat die Website keine Seite. Gehe zur Startseite und mache von dort weiter.",
+    "home": "Zur Startseite"
+  }
+}

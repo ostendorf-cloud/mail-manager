@@ -2,7 +2,7 @@
 #
 # release-me opens and updates the release pull request. The merge of that pull request is the
 # approval: this workflow then tags the commit and creates the release as a draft. It builds, signs
-# and publishes the api, web and docs images with their SBOM and provenance, and the
+# and publishes the api, web, docs and landing images with their SBOM and provenance, and the
 # chart. Only when all of them are there does it make the release public. Nobody runs a release by
 # hand.
 #
@@ -21,8 +21,8 @@
 # and issues. Set them on the organization, or on this repository to override the organization.
 # Without the variable the job release is skipped, not failed. The publish jobs use GITHUB_TOKEN.
 #
-# After the first release the packages mail-manager-api, mail-manager-web, mail-manager-docs
-# and charts/mail-manager must be made public in the settings of GitHub, so
+# After the first release the packages mail-manager-api, mail-manager-web, mail-manager-docs,
+# mail-manager-landing and charts/mail-manager must be made public in the settings of GitHub, so
 # that the images and the chart can be pulled without a pull secret.
 name: release
 
@@ -160,7 +160,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        name: [api, web, docs]
+        name: [api, web, docs, landing]
         arch: [amd64, arm64]
         include:
           - { arch: amd64, platform: linux/amd64, runner: ubuntu-latest }
@@ -193,7 +193,7 @@ jobs:
       - name: Take the build recipe from the commit of the run
         run: |
           git fetch --depth=1 origin "$GITHUB_SHA"
-          git checkout "$GITHUB_SHA" -- build/api build/app build/docs
+          git checkout "$GITHUB_SHA" -- build/api build/app build/docs build/landing
       - run: task release:image-platform NAME=${{ matrix.name }} PLATFORM=${{ matrix.platform }}
         env:
           GH_TOKEN: ${{ github.token }}
@@ -217,7 +217,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        name: [api, web, docs]
+        name: [api, web, docs, landing]
     permissions:
       contents: read
       packages: write
