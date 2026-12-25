@@ -25,6 +25,12 @@ helm install mail-manager oci://ghcr.io/ostendorf-cloud/charts/mail-manager --ve
 helm test mail-manager --namespace my-namespace
 ```
 
+Notifications by web push are off until a Secret holds a VAPID key. Create it, then set `api.vapidPrivateKeySecretName` and `api.vapidSubject`:
+
+```sh
+kubectl --namespace my-namespace create secret generic mail-manager-vapid --from-literal=privateKey="$(openssl rand -base64 32)"
+```
+
 The file `ci/minimal-values.yaml` in the source of the chart shows the values an install needs. The API answers on port 8080 and serves its metrics on port 9090, which the Service does not expose. Set `networkPolicyMetricsFrom` to let a scraper reach them through the NetworkPolicy.
 
 The value `api.extraEnv` takes the `OTEL_*` variables of OpenTelemetry, for example `OTEL_EXPORTER_OTLP_ENDPOINT` to send the metrics over OTLP. With the NetworkPolicy on, the collector also needs a rule in `networkPolicyExtraEgress`.
@@ -101,6 +107,9 @@ Kubernetes: `>=1.30.0-0`
 | api.tolerations | list | `[]` | Tolerations of the pod. |
 | api.topologySpreadConstraints | list | `[]` | Topology spread constraints of the pod. |
 | api.trustedProxyHeader | string | `""` | Header a trusted proxy sets to the client address, for example `CF-Connecting-IP` (`MAIL_MANAGER_TRUSTED_PROXY_HEADER`). Empty uses the address of the connection. |
+| api.vapidPrivateKeySecretKey | string | `"privateKey"` | Key in that Secret. |
+| api.vapidPrivateKeySecretName | string | `""` | Name of the existing Secret with the VAPID private key (`MAIL_MANAGER_VAPID_PRIVATE_KEY`), 32 random bytes in base64. It switches on notifications by web push. Empty leaves them off. |
+| api.vapidSubject | string | `""` | Contact for the push services, a `mailto:` or `https://` address (`MAIL_MANAGER_VAPID_SUBJECT`). Required with `api.vapidPrivateKeySecretName`. |
 | app.affinity | object | `{}` | Affinity of the pod. |
 | app.behindTlsProxy | bool | `true` | A proxy in front of the web app ends TLS (`STATIC_SERVER_BEHIND_TLS_PROXY`). |
 | app.enabled | bool | `true` | Install the web app. |
@@ -158,4 +167,5 @@ Kubernetes: `>=1.30.0-0`
 | networkPolicyMailTo | list | `[{"ipBlock":{"cidr":"0.0.0.0/0","except":["10.0.0.0/8","172.16.0.0/12","192.168.0.0/16","100.64.0.0/10","127.0.0.0/8","169.254.0.0/16","224.0.0.0/4"]}},{"ipBlock":{"cidr":"2000::/3"}}]` | Peers of the mail servers on the ports 993 and 143. The default is every public address. A mail server in `api.privateMailHosts` also needs an entry here. Empty allows every destination. |
 | networkPolicyMetricsFrom | list | `[]` | Peers that may reach the metrics port of the API, in the form of `NetworkPolicy` `from` entries. Empty creates no rule for the port, so no source may reach it. |
 | networkPolicyOidcTo | list | `[]` | Peers of the sign-in provider on the port of `api.oidcIssuer`. Empty allows every destination. |
+| networkPolicyPushTo | list | `[{"ipBlock":{"cidr":"0.0.0.0/0","except":["10.0.0.0/8","172.16.0.0/12","192.168.0.0/16","100.64.0.0/10","127.0.0.0/8","169.254.0.0/16","224.0.0.0/4"]}},{"ipBlock":{"cidr":"2000::/3"}}]` | Peers of the egress rule to the push services of the browser vendors, port 443. The rule exists only with `api.vapidPrivateKeySecretName`. The default is every public address. |
 | publicUrl | string | `""` | Address of the API as browsers reach it (`MAIL_MANAGER_PUBLIC_URL`), with `https`. Empty means `https://` plus `api.ingressHost`. |

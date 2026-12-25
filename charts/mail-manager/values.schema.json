@@ -68,6 +68,12 @@
         "type": "object"
       }
     },
+    "networkPolicyPushTo": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
     "networkPolicyOidcTo": {
       "type": "array",
       "items": {
@@ -333,6 +339,17 @@
         "aiApiKeySecretKey": {
           "type": "string",
           "minLength": 1
+        },
+        "vapidPrivateKeySecretName": {
+          "type": "string"
+        },
+        "vapidPrivateKeySecretKey": {
+          "type": "string",
+          "minLength": 1
+        },
+        "vapidSubject": {
+          "type": "string",
+          "pattern": "^$|^mailto:.+@.+|^https://.+"
         }
       }
     },
