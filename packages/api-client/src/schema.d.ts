@@ -623,13 +623,13 @@ export interface paths {
         get?: never;
         /**
          * Change a rule
-         * @description Replaces the conditions, the category and the action. The place in the order stays. The trash is refused as the folder of a move.
+         * @description Replaces the conditions, the category and the action. The place in the order stays. The trash is refused as the folder of a move. A rule that acts by itself is switched off.
          */
         put: operations["updateRule"];
         post?: never;
         /**
          * Delete a rule
-         * @description Open proposals of the rule for mail of the last 7 days no longer apply. Proposals for older mail stay open. Nothing changes in a mailbox.
+         * @description Open proposals of the rule for mail of the last 7 days no longer apply. Proposals for older mail stay open. What the rule did not do yet is not done. Nothing changes in a mailbox.
          */
         delete: operations["deleteRule"];
         options?: never;
@@ -657,6 +657,110 @@ export interface paths {
          * @description Puts the rule at a place of the list.
          */
         post: operations["moveRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rules/{rule_id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The rule.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e72
+                 */
+                rule_id: components["parameters"]["RuleID"];
+            };
+            cookie?: never;
+        };
+        /**
+         * What a rule would have done
+         * @description The mail stored in the last 7 days that this rule decides in the current order, also mail that left the inbox or was decided. Read it before you switch the rule on.
+         */
+        get: operations["previewRuleSwitch"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rules/{rule_id}/switch-on": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The rule.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e72
+                 */
+                rule_id: components["parameters"]["RuleID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Let a rule act by itself
+         * @description From now on the rule archives, moves or marks as read the mail that is stored afterwards, without a click. Refused for keep, and with folder_not_allowed when the target is marked as the trash or for junk.
+         */
+        post: operations["switchRuleOn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rules/{rule_id}/switch-off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The rule.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e72
+                 */
+                rule_id: components["parameters"]["RuleID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop a rule from acting by itself
+         * @description What waits stays as a proposal, also of a held rule.
+         */
+        post: operations["switchRuleOff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rules/{rule_id}/continue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The rule.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e72
+                 */
+                rule_id: components["parameters"]["RuleID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Carry out what a held rule waits with
+         * @description Carries out all mail that waits and ends the hold. A rule that is not held is returned unchanged.
+         */
+        post: operations["continueRule"];
         delete?: never;
         options?: never;
         head?: never;
@@ -867,7 +971,7 @@ export interface components {
          * @example not_found
          * @enum {string}
          */
-        ProblemCode: "unauthenticated" | "forbidden" | "not_found" | "invalid_request" | "too_large" | "rate_limited" | "method_not_allowed" | "internal" | "unavailable" | "mailbox_limit" | "mailbox_exists" | "host_not_allowed" | "connect_failed" | "tls_failed" | "sign_in_failed" | "inbox_unavailable" | "mailbox_unavailable" | "message_gone" | "move_not_supported" | "archive_unknown" | "action_open" | "trash_unknown" | "scan_needed" | "recipient_unknown" | "sender_unknown" | "drafts_unknown" | "draft_unconfirmed" | "model_unavailable" | "model_unusable" | "rule_limit" | "push_off" | "push_subscription_limit";
+        ProblemCode: "unauthenticated" | "forbidden" | "not_found" | "invalid_request" | "too_large" | "rate_limited" | "method_not_allowed" | "internal" | "unavailable" | "mailbox_limit" | "mailbox_exists" | "host_not_allowed" | "connect_failed" | "tls_failed" | "sign_in_failed" | "inbox_unavailable" | "mailbox_unavailable" | "message_gone" | "move_not_supported" | "archive_unknown" | "action_open" | "trash_unknown" | "scan_needed" | "recipient_unknown" | "sender_unknown" | "drafts_unknown" | "draft_unconfirmed" | "model_unavailable" | "model_unusable" | "rule_limit" | "push_off" | "push_subscription_limit" | "folder_not_allowed";
         /**
          * @description A language of mail-manager.
          * @example de-DE
@@ -1482,6 +1586,11 @@ export interface components {
              * @example false
              */
             notify?: boolean;
+            /**
+             * @description Only for archive and move: also mark the mail as read. Left out means no.
+             * @example false
+             */
+            also_mark_read?: boolean;
         };
         /**
          * @description Where a new rule goes in the order.
@@ -1511,6 +1620,26 @@ export interface components {
              * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e72
              */
             id: string;
+            /**
+             * @description The rule acts without a click.
+             * @example false
+             */
+            automatic: boolean;
+            /**
+             * @description Only while the rule is held: the mails that wait for your answer.
+             * @example 1200
+             */
+            held_count?: number;
+        };
+        /** @description What a rule would have done in the last 7 days. */
+        RuleEffect: {
+            /**
+             * @description Mails the rule decides.
+             * @example 120
+             */
+            matches: number;
+            /** @description The newest 100 of them. */
+            items: components["schemas"]["PreviewMessage"][];
         };
         /** @description A browser that gets notifications. */
         PushSubscription: {
@@ -2980,6 +3109,114 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RuleList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    previewRuleSwitch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The rule.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e72
+                 */
+                rule_id: components["parameters"]["RuleID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The number and the newest mails. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleEffect"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    switchRuleOn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The rule.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e72
+                 */
+                rule_id: components["parameters"]["RuleID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rule. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rule"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    switchRuleOff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The rule.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e72
+                 */
+                rule_id: components["parameters"]["RuleID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rule. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rule"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    continueRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The rule.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e72
+                 */
+                rule_id: components["parameters"]["RuleID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rule. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rule"];
                 };
             };
             default: components["responses"]["Problem"];

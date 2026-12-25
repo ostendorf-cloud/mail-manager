@@ -285,6 +285,7 @@ const (
 	ProblemCodeConnectFailed         ProblemCode = "connect_failed"
 	ProblemCodeDraftUnconfirmed      ProblemCode = "draft_unconfirmed"
 	ProblemCodeDraftsUnknown         ProblemCode = "drafts_unknown"
+	ProblemCodeFolderNotAllowed      ProblemCode = "folder_not_allowed"
 	ProblemCodeForbidden             ProblemCode = "forbidden"
 	ProblemCodeHostNotAllowed        ProblemCode = "host_not_allowed"
 	ProblemCodeInboxUnavailable      ProblemCode = "inbox_unavailable"
@@ -326,6 +327,8 @@ func (e ProblemCode) Valid() bool {
 	case ProblemCodeDraftUnconfirmed:
 		return true
 	case ProblemCodeDraftsUnknown:
+		return true
+	case ProblemCodeFolderNotAllowed:
 		return true
 	case ProblemCodeForbidden:
 		return true
@@ -1386,6 +1389,16 @@ type Rule struct {
 	// Example: keep
 	Action RuleAction `json:"action"`
 
+	// AlsoMarkRead Only for archive and move: also mark the mail as read. Left out means no.
+	//
+	// Example: false
+	AlsoMarkRead *bool `json:"also_mark_read,omitempty"`
+
+	// Automatic The rule acts without a click.
+	//
+	// Example: false
+	Automatic bool `json:"automatic"`
+
 	// Category What a message is.
 	//
 	// Example: needs_you
@@ -1410,6 +1423,11 @@ type Rule struct {
 	//
 	// Example: project
 	GithubRepository *string `json:"github_repository,omitempty"`
+
+	// HeldCount Only while the rule is held: the mails that wait for your answer.
+	//
+	// Example: 1200
+	HeldCount *int `json:"held_count,omitempty"`
 
 	// Id The id.
 	//
@@ -1463,6 +1481,11 @@ type RuleCreate struct {
 	//
 	// Example: keep
 	Action RuleAction `json:"action"`
+
+	// AlsoMarkRead Only for archive and move: also mark the mail as read. Left out means no.
+	//
+	// Example: false
+	AlsoMarkRead *bool `json:"also_mark_read,omitempty"`
 
 	// Category What a message is.
 	//
@@ -1563,12 +1586,28 @@ type RuleDecision struct {
 	Subject string `json:"subject"`
 }
 
+// RuleEffect What a rule would have done in the last 7 days.
+type RuleEffect struct {
+	// Items The newest 100 of them.
+	Items []PreviewMessage `json:"items"`
+
+	// Matches Mails the rule decides.
+	//
+	// Example: 120
+	Matches int `json:"matches"`
+}
+
 // RuleInput The conditions of a rule, all of which must match, and what the rule says about the mail. At least one condition is set. Upper and lower case do not matter.
 type RuleInput struct {
 	// Action What a rule proposes. keep leaves the mail in the inbox.
 	//
 	// Example: keep
 	Action RuleAction `json:"action"`
+
+	// AlsoMarkRead Only for archive and move: also mark the mail as read. Left out means no.
+	//
+	// Example: false
+	AlsoMarkRead *bool `json:"also_mark_read,omitempty"`
 
 	// Category What a message is.
 	//
@@ -1672,6 +1711,11 @@ type RulePreviewRequest struct {
 	//
 	// Example: keep
 	Action RuleAction `json:"action"`
+
+	// AlsoMarkRead Only for archive and move: also mark the mail as read. Left out means no.
+	//
+	// Example: false
+	AlsoMarkRead *bool `json:"also_mark_read,omitempty"`
 
 	// Category What a message is.
 	//
@@ -2083,9 +2127,21 @@ type ServerInterface interface {
 	// UpdateRule Change a rule
 	// (PUT /v1/rules/{rule_id})
 	UpdateRule(w http.ResponseWriter, r *http.Request, ruleId RuleID)
+	// ContinueRule Carry out what a held rule waits with
+	// (POST /v1/rules/{rule_id}/continue)
+	ContinueRule(w http.ResponseWriter, r *http.Request, ruleId RuleID)
 	// MoveRule Change the order
 	// (POST /v1/rules/{rule_id}/move)
 	MoveRule(w http.ResponseWriter, r *http.Request, ruleId RuleID)
+	// PreviewRuleSwitch What a rule would have done
+	// (GET /v1/rules/{rule_id}/preview)
+	PreviewRuleSwitch(w http.ResponseWriter, r *http.Request, ruleId RuleID)
+	// SwitchRuleOff Stop a rule from acting by itself
+	// (POST /v1/rules/{rule_id}/switch-off)
+	SwitchRuleOff(w http.ResponseWriter, r *http.Request, ruleId RuleID)
+	// SwitchRuleOn Let a rule act by itself
+	// (POST /v1/rules/{rule_id}/switch-on)
+	SwitchRuleOn(w http.ResponseWriter, r *http.Request, ruleId RuleID)
 	// GetUnsubscribe Where to unsubscribe
 	// (GET /v1/senders/{sender_id}/unsubscribe)
 	GetUnsubscribe(w http.ResponseWriter, r *http.Request, senderId openapi_types.UUID)
@@ -3047,6 +3103,32 @@ func (siw *ServerInterfaceWrapper) UpdateRule(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// ContinueRule operation middleware
+func (siw *ServerInterfaceWrapper) ContinueRule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "rule_id" -------------
+	var ruleId RuleID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "rule_id", r.PathValue("rule_id"), &ruleId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "rule_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ContinueRule(w, r, ruleId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // MoveRule operation middleware
 func (siw *ServerInterfaceWrapper) MoveRule(w http.ResponseWriter, r *http.Request) {
 
@@ -3064,6 +3146,84 @@ func (siw *ServerInterfaceWrapper) MoveRule(w http.ResponseWriter, r *http.Reque
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.MoveRule(w, r, ruleId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewRuleSwitch operation middleware
+func (siw *ServerInterfaceWrapper) PreviewRuleSwitch(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "rule_id" -------------
+	var ruleId RuleID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "rule_id", r.PathValue("rule_id"), &ruleId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "rule_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewRuleSwitch(w, r, ruleId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SwitchRuleOff operation middleware
+func (siw *ServerInterfaceWrapper) SwitchRuleOff(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "rule_id" -------------
+	var ruleId RuleID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "rule_id", r.PathValue("rule_id"), &ruleId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "rule_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SwitchRuleOff(w, r, ruleId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SwitchRuleOn operation middleware
+func (siw *ServerInterfaceWrapper) SwitchRuleOn(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "rule_id" -------------
+	var ruleId RuleID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "rule_id", r.PathValue("rule_id"), &ruleId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "rule_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SwitchRuleOn(w, r, ruleId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3255,6 +3415,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/rules/{rule_id}", wrapper.DeleteRule)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/rules/{rule_id}", wrapper.UpdateRule)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/rules/{rule_id}/move", wrapper.MoveRule)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/rules/{rule_id}/preview", wrapper.PreviewRuleSwitch)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/rules/{rule_id}/switch-on", wrapper.SwitchRuleOn)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/rules/{rule_id}/switch-off", wrapper.SwitchRuleOff)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/rules/{rule_id}/continue", wrapper.ContinueRule)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/rule-suggestions", wrapper.ListRuleSuggestions)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/rule-suggestions/{suggestion_id}/dismiss", wrapper.DismissRuleSuggestion)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/push-subscriptions", wrapper.ListPushSubscriptions)
@@ -4747,6 +4911,45 @@ func (response UpdateRuledefaultApplicationProblemPlusJSONResponse) VisitUpdateR
 	return err
 }
 
+type ContinueRuleRequestObject struct {
+	RuleId RuleID `json:"rule_id"`
+}
+
+type ContinueRuleResponseObject interface {
+	VisitContinueRuleResponse(w http.ResponseWriter) error
+}
+
+type ContinueRule200JSONResponse Rule
+
+func (response ContinueRule200JSONResponse) VisitContinueRuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ContinueRuledefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ContinueRuledefaultApplicationProblemPlusJSONResponse) VisitContinueRuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type MoveRuleRequestObject struct {
 	RuleId RuleID `json:"rule_id"`
 	Body   *MoveRuleJSONRequestBody
@@ -4776,6 +4979,123 @@ type MoveRuledefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response MoveRuledefaultApplicationProblemPlusJSONResponse) VisitMoveRuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewRuleSwitchRequestObject struct {
+	RuleId RuleID `json:"rule_id"`
+}
+
+type PreviewRuleSwitchResponseObject interface {
+	VisitPreviewRuleSwitchResponse(w http.ResponseWriter) error
+}
+
+type PreviewRuleSwitch200JSONResponse RuleEffect
+
+func (response PreviewRuleSwitch200JSONResponse) VisitPreviewRuleSwitchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewRuleSwitchdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response PreviewRuleSwitchdefaultApplicationProblemPlusJSONResponse) VisitPreviewRuleSwitchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SwitchRuleOffRequestObject struct {
+	RuleId RuleID `json:"rule_id"`
+}
+
+type SwitchRuleOffResponseObject interface {
+	VisitSwitchRuleOffResponse(w http.ResponseWriter) error
+}
+
+type SwitchRuleOff200JSONResponse Rule
+
+func (response SwitchRuleOff200JSONResponse) VisitSwitchRuleOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SwitchRuleOffdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SwitchRuleOffdefaultApplicationProblemPlusJSONResponse) VisitSwitchRuleOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SwitchRuleOnRequestObject struct {
+	RuleId RuleID `json:"rule_id"`
+}
+
+type SwitchRuleOnResponseObject interface {
+	VisitSwitchRuleOnResponse(w http.ResponseWriter) error
+}
+
+type SwitchRuleOn200JSONResponse Rule
+
+func (response SwitchRuleOn200JSONResponse) VisitSwitchRuleOnResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SwitchRuleOndefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SwitchRuleOndefaultApplicationProblemPlusJSONResponse) VisitSwitchRuleOnResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -4945,9 +5265,21 @@ type StrictServerInterface interface {
 	// UpdateRule Change a rule
 	// (PUT /v1/rules/{rule_id})
 	UpdateRule(ctx context.Context, request UpdateRuleRequestObject) (UpdateRuleResponseObject, error)
+	// ContinueRule Carry out what a held rule waits with
+	// (POST /v1/rules/{rule_id}/continue)
+	ContinueRule(ctx context.Context, request ContinueRuleRequestObject) (ContinueRuleResponseObject, error)
 	// MoveRule Change the order
 	// (POST /v1/rules/{rule_id}/move)
 	MoveRule(ctx context.Context, request MoveRuleRequestObject) (MoveRuleResponseObject, error)
+	// PreviewRuleSwitch What a rule would have done
+	// (GET /v1/rules/{rule_id}/preview)
+	PreviewRuleSwitch(ctx context.Context, request PreviewRuleSwitchRequestObject) (PreviewRuleSwitchResponseObject, error)
+	// SwitchRuleOff Stop a rule from acting by itself
+	// (POST /v1/rules/{rule_id}/switch-off)
+	SwitchRuleOff(ctx context.Context, request SwitchRuleOffRequestObject) (SwitchRuleOffResponseObject, error)
+	// SwitchRuleOn Let a rule act by itself
+	// (POST /v1/rules/{rule_id}/switch-on)
+	SwitchRuleOn(ctx context.Context, request SwitchRuleOnRequestObject) (SwitchRuleOnResponseObject, error)
 	// GetUnsubscribe Where to unsubscribe
 	// (GET /v1/senders/{sender_id}/unsubscribe)
 	GetUnsubscribe(ctx context.Context, request GetUnsubscribeRequestObject) (GetUnsubscribeResponseObject, error)
@@ -6087,6 +6419,32 @@ func (sh *strictHandler) UpdateRule(w http.ResponseWriter, r *http.Request, rule
 	}
 }
 
+// ContinueRule operation middleware
+func (sh *strictHandler) ContinueRule(w http.ResponseWriter, r *http.Request, ruleId RuleID) {
+	var request ContinueRuleRequestObject
+
+	request.RuleId = ruleId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ContinueRule(ctx, request.(ContinueRuleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ContinueRule")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ContinueRuleResponseObject); ok {
+		if err := validResponse.VisitContinueRuleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // MoveRule operation middleware
 func (sh *strictHandler) MoveRule(w http.ResponseWriter, r *http.Request, ruleId RuleID) {
 	var request MoveRuleRequestObject
@@ -6113,6 +6471,84 @@ func (sh *strictHandler) MoveRule(w http.ResponseWriter, r *http.Request, ruleId
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(MoveRuleResponseObject); ok {
 		if err := validResponse.VisitMoveRuleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PreviewRuleSwitch operation middleware
+func (sh *strictHandler) PreviewRuleSwitch(w http.ResponseWriter, r *http.Request, ruleId RuleID) {
+	var request PreviewRuleSwitchRequestObject
+
+	request.RuleId = ruleId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PreviewRuleSwitch(ctx, request.(PreviewRuleSwitchRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PreviewRuleSwitch")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PreviewRuleSwitchResponseObject); ok {
+		if err := validResponse.VisitPreviewRuleSwitchResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SwitchRuleOff operation middleware
+func (sh *strictHandler) SwitchRuleOff(w http.ResponseWriter, r *http.Request, ruleId RuleID) {
+	var request SwitchRuleOffRequestObject
+
+	request.RuleId = ruleId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SwitchRuleOff(ctx, request.(SwitchRuleOffRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SwitchRuleOff")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SwitchRuleOffResponseObject); ok {
+		if err := validResponse.VisitSwitchRuleOffResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SwitchRuleOn operation middleware
+func (sh *strictHandler) SwitchRuleOn(w http.ResponseWriter, r *http.Request, ruleId RuleID) {
+	var request SwitchRuleOnRequestObject
+
+	request.RuleId = ruleId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SwitchRuleOn(ctx, request.(SwitchRuleOnRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SwitchRuleOn")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SwitchRuleOnResponseObject); ok {
+		if err := validResponse.VisitSwitchRuleOnResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

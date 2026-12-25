@@ -3,6 +3,7 @@
 package worker
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -230,6 +231,10 @@ func (w *Worker) read(ctx context.Context, session *mailbox.Session, box sqlcgen
 	}
 	now := w.Now()
 	return found, db.InUserTx(ctx, w.Pool, box.UserID, func(q *sqlcgen.Queries) error {
+		// A change of the rules waits, so nothing is confirmed by rules that are gone.
+		if err := q.LockUser(ctx, box.UserID); err != nil {
+			return err
+		}
 		if changed {
 			if err := q.ObsoleteStaleMessages(ctx, sqlcgen.ObsoleteStaleMessagesParams{
 				UserID: box.UserID, MailboxID: box.ID, UidValidity: int64(inbox.UIDValidity),
@@ -243,11 +248,44 @@ func (w *Worker) read(ctx context.Context, session *mailbox.Session, box sqlcgen
 		if err := q.ObsoleteProposals(ctx, sqlcgen.ObsoleteProposalsParams{UserID: box.UserID, MailboxID: box.ID, Now: &now}); err != nil {
 			return err
 		}
+		if err := w.release(ctx, q, box); err != nil {
+			return err
+		}
 		return q.SaveMailboxPosition(ctx, sqlcgen.SaveMailboxPositionParams{
 			UserID: box.UserID, ID: box.ID, UidValidity: int64(inbox.UIDValidity), LastUid: last,
 			LastSyncedAt: &now, MoveSupported: moves, FoundArchiveFolder: archive, FoundDraftsFolder: drafts,
 		})
 	})
+}
+
+// release confirms the automatic actions that wait in a mailbox, once a look stored all of its mail
+// and so their number is known. A rule with more than the limit is held: none of them runs until the
+// person answers, and what it matches later waits too.
+func (w *Worker) release(ctx context.Context, q *sqlcgen.Queries, box sqlcgen.Mailbox) error {
+	waiting, err := q.CountWaitingAutomatic(ctx, sqlcgen.CountWaitingAutomaticParams{UserID: box.UserID, MailboxID: box.ID})
+	if err != nil || len(waiting) == 0 {
+		return err
+	}
+	sorting, err := LoadRules(ctx, q, box.UserID)
+	if err != nil {
+		return err
+	}
+	for _, r := range waiting {
+		i := slices.IndexFunc(sorting, func(x rules.Rule) bool { return r.RuleID != nil && x.ID == *r.RuleID })
+		if i < 0 || !sorting[i].Automatic || sorting[i].Held {
+			continue
+		}
+		if r.Total > int64(w.AutomaticLimit) {
+			now := w.Now()
+			err = q.HoldRule(ctx, sqlcgen.HoldRuleParams{UserID: box.UserID, ID: sorting[i].ID, Now: now})
+		} else {
+			err = q.ConfirmAutomatic(ctx, sqlcgen.ConfirmAutomaticParams{UserID: box.UserID, RuleID: r.RuleID, MailboxID: &box.ID})
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // apply stores what changed elsewhere: mails that left the inbox or were read.
@@ -309,6 +347,15 @@ func (w *Worker) store(ctx context.Context, box sqlcgen.Mailbox, validity int64,
 		if err != nil {
 			return err
 		}
+		// What an undo of a run put back has new numbers. It is not new mail.
+		hashes := make([][]byte, 0, len(headers))
+		for _, h := range headers {
+			hashes = append(hashes, h.MessageIDHash)
+		}
+		returned, err := q.ListReturnedHashes(ctx, sqlcgen.ListReturnedHashesParams{UserID: box.UserID, MailboxID: box.ID, Hashes: hashes})
+		if err != nil {
+			return err
+		}
 		for _, h := range headers {
 			if slices.Contains(stored, int64(h.UID)) {
 				continue
@@ -330,7 +377,7 @@ func (w *Worker) store(ctx context.Context, box sqlcgen.Mailbox, validity int64,
 			if err != nil {
 				return err
 			}
-			if n > 0 {
+			if n > 0 || slices.ContainsFunc(returned, func(hash []byte) bool { return bytes.Equal(hash, h.MessageIDHash) }) {
 				continue
 			}
 			n, mail, err := w.add(ctx, q, box, validity, h, sorting)
@@ -351,21 +398,23 @@ func (w *Worker) store(ctx context.Context, box sqlcgen.Mailbox, validity int64,
 	return found, nil
 }
 
-// add stores one new mail and, when a rule says so, its proposal. Nothing confirms it. It returns
-// the mail when the person is to be notified about it.
+// add stores one new mail and, when a rule says so, its proposal. That of a rule that is switched on
+// is marked as automatic, and release confirms it. It returns the mail when the person is to be
+// notified about it.
 func (w *Worker) add(ctx context.Context, q *sqlcgen.Queries, box sqlcgen.Mailbox, validity int64, h mailbox.Header, sorting []rules.Rule) (int64, *push.Mail, error) {
 	mail := rules.Mail{
 		MailboxID: box.ID, SenderAddress: h.SenderAddress, Recipients: h.Recipients, Subject: h.Subject,
 		ListID: h.ListID, GithubReason: h.GitHubReason, GithubKind: h.GitHubKind, Seen: h.Seen,
 	}
 	var out rules.Outcome
+	automatic := false
 	if h.TooLarge {
 		// Nothing is known to match or to tell the model about, so it is listed as not summarized.
 		out.State = "failed"
 	} else {
 		var rule *rules.Rule
 		if r, ok := rules.Match(sorting, mail); ok {
-			rule = &r
+			rule, automatic = &r, r.Automatic
 		}
 		out = rules.Decide(rule, mail, abilities(box))
 	}
@@ -400,7 +449,7 @@ func (w *Worker) add(ctx context.Context, q *sqlcgen.Queries, box sqlcgen.Mailbo
 	}
 	_, err = q.InsertAction(ctx, sqlcgen.InsertActionParams{
 		ID: uuid.Must(uuid.NewV7()), UserID: box.UserID, MessageID: id, Kind: out.Action, TargetFolder: folder,
-		ProposedBy: "rule", State: "proposed", CreatedAt: now,
+		ProposedBy: "rule", State: "proposed", CreatedAt: now, RuleID: ruleID, Automatic: automatic, AlsoMarkRead: out.AlsoMarkRead,
 	})
 	return n, note, err
 }

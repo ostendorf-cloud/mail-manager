@@ -467,7 +467,8 @@
       "modelUnusable": "Die Antwort des Modells ist nicht brauchbar. Lass neu vorschlagen oder ändere deinen Hinweis.",
       "ruleLimit": "Du hast 200 Regeln, mehr geht nicht. Lösche zuerst eine.",
       "pushOff": "Auf diesem Server sind Benachrichtigungen aus.",
-      "pushSubscriptionLimit": "Schon 10 Browser bekommen Benachrichtigungen. Entferne zuerst einen unter Einstellungen."
+      "pushSubscriptionLimit": "Schon 10 Browser bekommen Benachrichtigungen. Entferne zuerst einen unter Einstellungen.",
+      "folderNotAllowed": "Eine Regel kann Mails nicht selbst in den Papierkorb oder in den Spam-Ordner verschieben. Wähle einen anderen Ordner."
     }
   },
   "rules": {

@@ -47,6 +47,9 @@ func ruleFrom(in gen.RuleInput) (rules.Rule, error) {
 		r.MailboxID = *in.MailboxId
 	}
 	r.Notify = in.Notify != nil && *in.Notify
+	if in.AlsoMarkRead != nil {
+		r.AlsoMarkRead = *in.AlsoMarkRead
+	}
 	r, err := rules.Normalize(r)
 	var wrong rules.Invalid
 	if errors.As(err, &wrong) {
@@ -76,24 +79,51 @@ func toRuleInput(r rules.Rule) gen.RuleInput {
 	if r.Notify {
 		out.Notify = &r.Notify
 	}
+	if r.AlsoMarkRead {
+		out.AlsoMarkRead = &r.AlsoMarkRead
+	}
 	return out
 }
 
-func toRule(r rules.Rule) gen.Rule {
+// toRule is a rule of the API. waiting is the number of mails that wait for a held rule.
+func toRule(r rules.Rule, waiting int) gen.Rule {
 	in := toRuleInput(r)
-	return gen.Rule{
+	out := gen.Rule{
 		Id: r.ID, MailboxId: in.MailboxId, Sender: in.Sender, Recipient: in.Recipient, Subject: in.Subject, ListId: in.ListId,
 		GithubOwner: in.GithubOwner, GithubRepository: in.GithubRepository, GithubReason: in.GithubReason,
 		GithubKind: in.GithubKind, Category: in.Category, Action: in.Action, TargetFolder: in.TargetFolder, Notify: in.Notify,
+		AlsoMarkRead: in.AlsoMarkRead, Automatic: r.Automatic,
 	}
-}
-
-func toRules(sorting []rules.Rule) gen.RuleList {
-	out := gen.RuleList{Items: []gen.Rule{}}
-	for _, r := range sorting {
-		out.Items = append(out.Items, toRule(r))
+	if r.Held {
+		out.HeldCount = &waiting
 	}
 	return out
+}
+
+// ruleList reads the rules as the API shows them.
+func (a *api) ruleList(ctx context.Context) (gen.RuleList, error) {
+	out := gen.RuleList{Items: []gen.Rule{}}
+	err := a.tx(ctx, func(q *sqlcgen.Queries) error {
+		sorting, err := worker.LoadRules(ctx, q, a.user(ctx))
+		if err != nil {
+			return err
+		}
+		held, err := q.CountHeld(ctx, a.user(ctx))
+		if err != nil {
+			return err
+		}
+		waiting := map[uuid.UUID]int{}
+		for _, h := range held {
+			if h.RuleID != nil {
+				waiting[*h.RuleID] = int(h.Total)
+			}
+		}
+		for _, r := range sorting {
+			out.Items = append(out.Items, toRule(r, waiting[r.ID]))
+		}
+		return nil
+	})
+	return out, err
 }
 
 // ownMailbox answers 404 for a mailbox that is not one of the person.
@@ -151,6 +181,15 @@ func (a *api) changeRules(ctx context.Context, change func(q *sqlcgen.Queries, b
 		if err := q.LockUser(ctx, user); err != nil {
 			return err
 		}
+		// What waits without a click is looked at again, like every proposal. What did not change
+		// is confirmed again after the next look.
+		if err := q.RequeueAutomatic(ctx, sqlcgen.RequeueAutomaticParams{UserID: user, Now: a.s.Now()}); err != nil {
+			return err
+		}
+		// A count is of the rules as they were.
+		if _, err := q.DeleteUnconfirmedRuns(ctx, sqlcgen.DeleteUnconfirmedRunsParams{UserID: user}); err != nil {
+			return err
+		}
 		before, err := worker.LoadRules(ctx, q, user)
 		if err != nil {
 			return err
@@ -181,15 +220,11 @@ func (a *api) changeRules(ctx context.Context, change func(q *sqlcgen.Queries, b
 
 // ListRules implements gen.StrictServerInterface.
 func (a *api) ListRules(ctx context.Context, _ gen.ListRulesRequestObject) (gen.ListRulesResponseObject, error) {
-	var sorting []rules.Rule
-	if err := a.tx(ctx, func(q *sqlcgen.Queries) error {
-		var err error
-		sorting, err = worker.LoadRules(ctx, q, a.user(ctx))
-		return err
-	}); err != nil {
+	out, err := a.ruleList(ctx)
+	if err != nil {
 		return nil, err
 	}
-	return gen.ListRules200JSONResponse(toRules(sorting)), nil
+	return gen.ListRules200JSONResponse(out), nil
 }
 
 // CreateRule implements gen.StrictServerInterface.
@@ -198,7 +233,7 @@ func (a *api) CreateRule(ctx context.Context, r gen.CreateRuleRequestObject) (ge
 	rule, err := ruleFrom(gen.RuleInput{
 		MailboxId: b.MailboxId, Sender: b.Sender, Recipient: b.Recipient, Subject: b.Subject, ListId: b.ListId,
 		GithubOwner: b.GithubOwner, GithubRepository: b.GithubRepository, GithubReason: b.GithubReason,
-		GithubKind: b.GithubKind, Category: b.Category, Action: b.Action, TargetFolder: b.TargetFolder, Notify: b.Notify,
+		GithubKind: b.GithubKind, Category: b.Category, Action: b.Action, TargetFolder: b.TargetFolder, Notify: b.Notify, AlsoMarkRead: b.AlsoMarkRead,
 	})
 	if err != nil {
 		return nil, err
@@ -222,7 +257,7 @@ func (a *api) CreateRule(ctx context.Context, r gen.CreateRuleRequestObject) (ge
 			Recipient: optional(rule.Recipient), Subject: optional(rule.Subject), ListID: optional(rule.ListID),
 			GithubOwner: optional(rule.GithubOwner), GithubRepository: optional(rule.GithubRepository),
 			GithubReason: optional(rule.GithubReason), GithubKind: optional(rule.GithubKind),
-			Category: rule.Category, Action: rule.Action, TargetFolder: optional(rule.Folder), Notify: rule.Notify,
+			Category: rule.Category, Action: rule.Action, TargetFolder: optional(rule.Folder), Notify: rule.Notify, AlsoMarkRead: rule.AlsoMarkRead,
 		}); err != nil {
 			return nil, err
 		}
@@ -234,7 +269,7 @@ func (a *api) CreateRule(ctx context.Context, r gen.CreateRuleRequestObject) (ge
 	if err != nil {
 		return nil, err
 	}
-	return gen.CreateRule201JSONResponse(toRule(rule)), nil
+	return gen.CreateRule201JSONResponse(toRule(rule, 0)), nil
 }
 
 // UpdateRule implements gen.StrictServerInterface.
@@ -257,26 +292,33 @@ func (a *api) UpdateRule(ctx context.Context, r gen.UpdateRuleRequestObject) (ge
 		}
 		sorting := slices.Clone(before)
 		sorting[i] = rule
+		if err := q.DropAutomatic(ctx, sqlcgen.DropAutomaticParams{UserID: a.user(ctx), RuleID: &rule.ID}); err != nil {
+			return nil, err
+		}
 		_, err = q.UpdateRule(ctx, sqlcgen.UpdateRuleParams{
 			UserID: a.user(ctx), ID: rule.ID, MailboxID: nullable(rule.MailboxID), Sender: optional(rule.Sender),
 			Recipient: optional(rule.Recipient), Subject: optional(rule.Subject), ListID: optional(rule.ListID),
 			GithubOwner: optional(rule.GithubOwner), GithubRepository: optional(rule.GithubRepository),
 			GithubReason: optional(rule.GithubReason), GithubKind: optional(rule.GithubKind),
-			Category: rule.Category, Action: rule.Action, TargetFolder: optional(rule.Folder), Notify: rule.Notify,
+			Category: rule.Category, Action: rule.Action, TargetFolder: optional(rule.Folder), Notify: rule.Notify, AlsoMarkRead: rule.AlsoMarkRead,
 		})
 		return sorting, err
 	}, nil)
 	if err != nil {
 		return nil, err
 	}
-	return gen.UpdateRule200JSONResponse(toRule(rule)), nil
+	return gen.UpdateRule200JSONResponse(toRule(rule, 0)), nil
 }
 
 // DeleteRule implements gen.StrictServerInterface.
 func (a *api) DeleteRule(ctx context.Context, r gen.DeleteRuleRequestObject) (gen.DeleteRuleResponseObject, error) {
-	err := a.changeRules(ctx, func(_ *sqlcgen.Queries, before []rules.Rule) ([]rules.Rule, error) {
+	err := a.changeRules(ctx, func(q *sqlcgen.Queries, before []rules.Rule) ([]rules.Rule, error) {
 		i, err := indexOf(before, r.RuleId)
 		if err != nil {
+			return nil, err
+		}
+		// Before the rule is gone: the database then forgets which actions were its.
+		if err := q.DropAutomatic(ctx, sqlcgen.DropAutomaticParams{UserID: a.user(ctx), RuleID: &r.RuleId}); err != nil {
 			return nil, err
 		}
 		return slices.Delete(slices.Clone(before), i, i+1), nil
@@ -293,7 +335,6 @@ func (a *api) DeleteRule(ctx context.Context, r gen.DeleteRuleRequestObject) (ge
 
 // MoveRule implements gen.StrictServerInterface.
 func (a *api) MoveRule(ctx context.Context, r gen.MoveRuleRequestObject) (gen.MoveRuleResponseObject, error) {
-	var sorting []rules.Rule
 	err := a.changeRules(ctx, func(_ *sqlcgen.Queries, before []rules.Rule) ([]rules.Rule, error) {
 		i, err := indexOf(before, r.RuleId)
 		if err != nil {
@@ -302,13 +343,16 @@ func (a *api) MoveRule(ctx context.Context, r gen.MoveRuleRequestObject) (gen.Mo
 		if r.Body.Index < 0 || r.Body.Index >= len(before) {
 			return nil, invalid("The place is not in the list.")
 		}
-		sorting = slices.Insert(slices.Delete(slices.Clone(before), i, i+1), r.Body.Index, before[i])
-		return sorting, nil
+		return slices.Insert(slices.Delete(slices.Clone(before), i, i+1), r.Body.Index, before[i]), nil
 	}, nil)
 	if err != nil {
 		return nil, err
 	}
-	return gen.MoveRule200JSONResponse(toRules(sorting)), nil
+	out, err := a.ruleList(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return gen.MoveRule200JSONResponse(out), nil
 }
 
 // PreviewRule implements gen.StrictServerInterface. It stores nothing.
@@ -317,7 +361,7 @@ func (a *api) PreviewRule(ctx context.Context, r gen.PreviewRuleRequestObject) (
 	rule, err := ruleFrom(gen.RuleInput{
 		MailboxId: b.MailboxId, Sender: b.Sender, Recipient: b.Recipient, Subject: b.Subject, ListId: b.ListId,
 		GithubOwner: b.GithubOwner, GithubRepository: b.GithubRepository, GithubReason: b.GithubReason,
-		GithubKind: b.GithubKind, Category: b.Category, Action: b.Action, TargetFolder: b.TargetFolder, Notify: b.Notify,
+		GithubKind: b.GithubKind, Category: b.Category, Action: b.Action, TargetFolder: b.TargetFolder, Notify: b.Notify, AlsoMarkRead: b.AlsoMarkRead,
 	})
 	if err != nil {
 		return nil, err

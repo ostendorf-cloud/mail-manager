@@ -255,7 +255,7 @@ export function addSecondMailbox(state: State) {
   state.rules = [
     { id: id(70_001), mailbox_id: mailboxId, target_folder: 'Travel' },
     { id: id(70_002), mailbox_id: second.id, target_folder: 'Invoices' },
-  ].map((rule) => ({ ...rule, subject: 'trip', category: 'info', action: 'move' }))
+  ].map((rule) => ({ ...rule, subject: 'trip', category: 'info', action: 'move', automatic: false }))
 }
 
 export function suggestion(state: State): RuleSuggestion {

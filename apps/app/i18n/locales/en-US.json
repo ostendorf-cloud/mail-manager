@@ -467,7 +467,8 @@
       "modelUnusable": "The answer of the model cannot be used. Propose a reply again, or change your note.",
       "ruleLimit": "You have 200 rules, which is the most. Delete one first.",
       "pushOff": "Notifications are off on this server.",
-      "pushSubscriptionLimit": "10 browsers get notifications already. Remove one under Settings first."
+      "pushSubscriptionLimit": "10 browsers get notifications already. Remove one under Settings first.",
+      "folderNotAllowed": "A rule cannot move mail into the trash or the junk folder by itself. Choose another folder."
     }
   },
   "rules": {

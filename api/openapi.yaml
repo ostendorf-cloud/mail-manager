@@ -29,7 +29,9 @@ tags:
   - name: cleanup
     description: The overview of an inbox and what clears it after a click.
   - name: rules
-    description: Rules that sort mail by fixed conditions. A rule only proposes.
+    description: >-
+      Rules that sort mail by fixed conditions. A rule proposes. It acts by itself only after you
+      switched that on for it.
   - name: push
     description: The browsers that get a notification by web push.
   - name: auth
@@ -644,7 +646,7 @@ paths:
       summary: Change a rule
       description: >-
         Replaces the conditions, the category and the action. The place in the order stays. The trash
-        is refused as the folder of a move.
+        is refused as the folder of a move. A rule that acts by itself is switched off.
       requestBody:
         required: true
         content:
@@ -663,7 +665,7 @@ paths:
       summary: Delete a rule
       description: >-
         Open proposals of the rule for mail of the last 7 days no longer apply. Proposals for older
-        mail stay open. Nothing changes in a mailbox.
+        mail stay open. What the rule did not do yet is not done. Nothing changes in a mailbox.
       responses:
         "204":
           description: Deleted.
@@ -687,6 +689,73 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/RuleList" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/rules/{rule_id}/preview:
+    parameters:
+      - $ref: "#/components/parameters/RuleID"
+    get:
+      tags: [rules]
+      operationId: previewRuleSwitch
+      summary: What a rule would have done
+      description: >-
+        The mail stored in the last 7 days that this rule decides in the current order, also mail
+        that left the inbox or was decided. Read it before you switch the rule on.
+      responses:
+        "200":
+          description: The number and the newest mails.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RuleEffect" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/rules/{rule_id}/switch-on:
+    parameters:
+      - $ref: "#/components/parameters/RuleID"
+    post:
+      tags: [rules]
+      operationId: switchRuleOn
+      summary: Let a rule act by itself
+      description: >-
+        From now on the rule archives, moves or marks as read the mail that is stored afterwards,
+        without a click. Refused for keep, and with folder_not_allowed when the target is marked as
+        the trash or for junk.
+      responses:
+        "200":
+          description: The rule.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Rule" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/rules/{rule_id}/switch-off:
+    parameters:
+      - $ref: "#/components/parameters/RuleID"
+    post:
+      tags: [rules]
+      operationId: switchRuleOff
+      summary: Stop a rule from acting by itself
+      description: What waits stays as a proposal, also of a held rule.
+      responses:
+        "200":
+          description: The rule.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Rule" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/rules/{rule_id}/continue:
+    parameters:
+      - $ref: "#/components/parameters/RuleID"
+    post:
+      tags: [rules]
+      operationId: continueRule
+      summary: Carry out what a held rule waits with
+      description: >-
+        Carries out all mail that waits and ends the hold. A rule that is not held is returned
+        unchanged.
+      responses:
+        "200":
+          description: The rule.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Rule" }
         default: { $ref: "#/components/responses/Problem" }
   /v1/rule-suggestions:
     get:
@@ -924,6 +993,7 @@ components:
         - rule_limit
         - push_off
         - push_subscription_limit
+        - folder_not_allowed
     Locale:
       type: string
       description: A language of mail-manager.
@@ -1251,6 +1321,7 @@ components:
         action: { $ref: "#/components/schemas/RuleAction" }
         target_folder: { type: string, maxLength: 500, description: Required for move and only for move., example: GitHub }
         notify: { type: boolean, description: "Notify by web push about a new mail that matches. Only for the action keep, off when left out.", example: false }
+        also_mark_read: { type: boolean, description: "Only for archive and move: also mark the mail as read. Left out means no.", example: false }
     RulePlace:
       type: string
       description: Where a new rule goes in the order.
@@ -1277,9 +1348,24 @@ components:
       allOf:
         - $ref: "#/components/schemas/RuleInput"
         - type: object
-          required: [id]
+          required: [id, automatic]
           properties:
             id: { type: string, format: uuid, description: The id., example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e72 }
+            automatic: { type: boolean, description: The rule acts without a click., example: false }
+            held_count:
+              type: integer
+              description: "Only while the rule is held: the mails that wait for your answer."
+              example: 1200
+    RuleEffect:
+      type: object
+      description: What a rule would have done in the last 7 days.
+      required: [matches, items]
+      properties:
+        matches: { type: integer, description: Mails the rule decides., example: 120 }
+        items:
+          type: array
+          description: The newest 100 of them.
+          items: { $ref: "#/components/schemas/PreviewMessage" }
     PushSubscription:
       type: object
       description: A browser that gets notifications.

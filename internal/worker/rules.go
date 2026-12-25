@@ -36,7 +36,8 @@ func ToRule(r sqlcgen.Rule) rules.Rule {
 			GithubOwner: deref(r.GithubOwner), GithubRepository: deref(r.GithubRepository),
 			GithubReason: deref(r.GithubReason), GithubKind: deref(r.GithubKind),
 		},
-		Category: r.Category, Action: r.Action, Folder: deref(r.TargetFolder), Notify: r.Notify,
+		Category: r.Category, Action: r.Action, Folder: deref(r.TargetFolder), Notify: r.Notify, AlsoMarkRead: r.AlsoMarkRead,
+		Automatic: r.Automatic, Held: r.HeldAt != nil,
 	}
 }
 
@@ -76,13 +77,19 @@ func (c *changes) propose(message uuid.UUID, rule uuid.UUID, kind, folder string
 	c.proposals.AlsoMarkReads = append(c.proposals.AlsoMarkReads, alsoMarkRead)
 }
 
+// same says whether two rules say the same about a mail. The switch alone changes no proposal.
+func same(a, b rules.Rule) bool {
+	a.Automatic, a.Held, b.Automatic, b.Held = false, false, false, false
+	return a == b
+}
+
 // change says what a mail becomes when the rule that matches it changes from before to after.
 func (c *changes) change(m sqlcgen.ListRuleMessagesRow, mail rules.Mail, before, after []rules.Rule, box rules.Mailbox) {
 	old, had := rules.Match(before, mail)
 	rule, has := rules.Match(after, mail)
 	// The switch of a notification changes nothing about stored mail, so it closes no proposal.
 	old.Notify = rule.Notify
-	if (!had && !has) || (had && has && old == rule) {
+	if (!had && !has) || (had && has && same(old, rule)) {
 		return
 	}
 	if m.OpenKind != "" {
@@ -110,7 +117,7 @@ func (c *changes) change(m sqlcgen.ListRuleMessagesRow, mail rules.Mail, before,
 	}
 	c.store(m.ID, out.State, out.Category, rule.ID)
 	if out.Action != "" {
-		c.propose(m.ID, rule.ID, out.Action, out.Folder, false)
+		c.propose(m.ID, rule.ID, out.Action, out.Folder, out.AlsoMarkRead)
 	}
 }
 

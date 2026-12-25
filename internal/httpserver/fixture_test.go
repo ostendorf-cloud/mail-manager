@@ -183,6 +183,8 @@ type options struct {
 	mail    mailstub.Options
 	noModel bool
 	noPush  bool
+	// limit is the most mails a rule changes by itself per look.
+	limit int
 }
 
 func connect(t *testing.T, url string) *pgxpool.Pool {
@@ -264,7 +266,7 @@ func newEnv(t *testing.T, o options) *env {
 	e.worker = worker.New(worker.Options{
 		Push: sender, Allowed: signIn.Allowed,
 		Pool: e.app, Cipher: cipher, Dialer: dialer, Triage: model, Logger: logger, Metrics: counters,
-		Now: e.clock.Now, SyncInterval: 15 * time.Minute, DailyMessages: o.daily,
+		Now: e.clock.Now, SyncInterval: 15 * time.Minute, DailyMessages: o.daily, AutomaticLimit: o.limit,
 	})
 	e.handler = httpserver.New(httpserver.Options{
 		Logger: logger, MeterProvider: provider, Pool: e.app, Auth: signIn, Cipher: cipher, Dialer: dialer,

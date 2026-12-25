@@ -43,6 +43,8 @@ const (
 	runTimeout      = time.Hour
 	maxAttempts     = 3
 	maxRetryPause   = time.Hour
+	// AutomaticLimit leaves room above 600 mails of one rule, also when a whole day arrives at once.
+	AutomaticLimit = 1000
 )
 
 // Options are the inputs of a Worker.
@@ -64,6 +66,8 @@ type Options struct {
 	// Allowed reports whether a person with this address may still use the service. It is needed
 	// with Push.
 	Allowed func(email string) bool
+	// AutomaticLimit is the most mails a rule changes by itself per look, AutomaticLimit when 0.
+	AutomaticLimit int
 }
 
 // Worker does the background work.
@@ -79,6 +83,9 @@ func New(o Options) *Worker {
 	}
 	if o.SyncInterval <= 0 {
 		o.SyncInterval = 15 * time.Minute
+	}
+	if o.AutomaticLimit <= 0 {
+		o.AutomaticLimit = AutomaticLimit
 	}
 	return &Worker{o}
 }
