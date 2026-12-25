@@ -15,6 +15,9 @@ async function calls(request: APIRequestContext) {
 
 const group = (page: Page, name: string | RegExp) => page.getByRole('region', { name })
 
+// A list is named after its host, whose dots must not match any character.
+const startingWith = (text: string) => new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`)
+
 test('the start opens today with the groups in their order', async ({ page }) => {
   await page.goto('/en-US')
   await expect(page).toHaveURL(new RegExp(`/en-US/days/${today()}$`))
@@ -97,7 +100,7 @@ test('a mailing list is collapsed, loads on request and is archived as a whole',
   await page.goto('/en-US')
   const automatic = group(page, /^Automatic messages/)
   await expect(automatic.getByText('Backup finished')).toBeVisible()
-  const list = automatic.getByRole('button', { name: new RegExp(`^${longList}`) })
+  const list = automatic.getByRole('button', { name: startingWith(longList) })
   await expect(list).toContainText('230 messages, 230 unread')
   await expect(list).toHaveAttribute('aria-expanded', 'false')
   expect(asked.filter((url) => url.includes('list_id'))).toEqual([])
@@ -105,7 +108,7 @@ test('a mailing list is collapsed, loads on request and is archived as a whole',
   await list.click()
   await expect(automatic.getByRole('link', { name: 'Run 1 failed' })).toBeVisible()
   await expect(automatic.getByRole('list', { name: longList }).getByRole('listitem')).toHaveCount(50)
-  await expect(page).toHaveURL(new RegExp(`list=${longList}`))
+  await expect(page).toHaveURL((url) => url.searchParams.get('list') === longList)
   await page.reload()
   await expect(automatic.getByRole('list', { name: longList })).toBeVisible()
 
@@ -221,7 +224,7 @@ test.describe('at 360 px, in German and English', () => {
       await page.goto(`/${locale}`)
       await expect(group(page, needsYou)).toBeVisible()
       await group(page, /^(Automatische Nachrichten|Automatic messages)/)
-        .getByRole('button', { name: new RegExp(`^${longList}`) })
+        .getByRole('button', { name: startingWith(longList) })
         .click()
       await expectNoSidewaysScroll(page)
       await expectAccessible(page)
