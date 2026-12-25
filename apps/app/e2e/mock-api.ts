@@ -7,11 +7,12 @@
 // `POST /__mock/arrive` reports a new message, `POST /__mock/no-trash` takes away the trash,
 // `POST /__mock/no-model` takes the model away and `POST /__mock/second-mailbox` adds a mailbox.
 // A cleanup stays running until it is stopped. `POST /__mock/github` adds two lists with proposals of
-// a rule and `POST /__mock/suggest` adds a suggested rule. `GET /__mock/calls` lists the changing
-// requests.
+// a rule, `POST /__mock/suggest` adds a suggested rule and `POST /__mock/two-mailboxes` adds a
+// mailbox and a rule for each of the two. `GET /__mock/calls` lists the changing requests.
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import {
   addGitHubLists,
+  addSecondMailbox,
   id,
   mailboxId,
   seed,
@@ -124,6 +125,7 @@ createServer(async (request, response) => {
     }
     if (action === 'no-model') state.me.model_configured = false
     if (action === 'github') addGitHubLists(state)
+    if (action === 'two-mailboxes') addSecondMailbox(state)
     if (action === 'suggest') state.suggestions = [suggestion(state)]
     if (action === 'arrive') {
       const first = state.messages[0]!

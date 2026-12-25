@@ -55,6 +55,8 @@ watch(
     place.value = props.initial?.place ?? 'last'
     failure.value = null
     problem.value = null
+    // What an earlier rule matched is not shown.
+    request.value = null
   },
   { immediate: true },
 )
@@ -75,11 +77,11 @@ const categoryOptions = computed(() =>
 )
 const placeOptions = computed(() => rulePlaces.map((value) => ({ value, label: t(`rules.place.${value}`) })))
 
-// A folder belongs to one mailbox.
+// A folder belongs to one mailbox. A form that was just filled keeps its folder.
 watch(
-  () => form.value.mailbox_id,
-  (_, before) => {
-    if (before) form.value.target_folder = ''
+  () => [form.value, form.value.mailbox_id] as const,
+  ([values, mailbox], [valuesBefore, before]) => {
+    if (values === valuesBefore && mailbox !== before) values.target_folder = ''
   },
 )
 

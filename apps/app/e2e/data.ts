@@ -244,6 +244,16 @@ export function addGitHubLists(state: State) {
   })
 }
 
+/** A second mailbox, and a rule that moves mail for each of the two. */
+export function addSecondMailbox(state: State) {
+  const second = { ...state.mailboxes[0]!, id: id(3), name: 'Work' }
+  state.mailboxes.push(second)
+  state.rules = [
+    { id: id(70_001), mailbox_id: mailboxId, target_folder: 'Travel' },
+    { id: id(70_002), mailbox_id: second.id, target_folder: 'Invoices' },
+  ].map((rule) => ({ ...rule, subject: 'trip', category: 'info', action: 'move' }))
+}
+
 export function suggestion(state: State): RuleSuggestion {
   return {
     id: 'a'.repeat(64),

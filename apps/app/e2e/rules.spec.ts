@@ -158,3 +158,14 @@ for (const [locale, title, button] of [
     })
   })
 }
+
+test('a rule of another mailbox keeps its folder when it is changed', async ({ page, request }) => {
+  await request.post(`${apiOrigin}/__mock/two-mailboxes`)
+  await page.goto('/en-US/rules')
+  await page.getByRole('button', { name: 'Edit rule 1' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Change rule' })
+  await expect(dialog.getByLabel('Folder', { exact: true })).toHaveValue('Travel')
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await page.getByRole('button', { name: 'Edit rule 2' }).click()
+  await expect(dialog.getByLabel('Folder', { exact: true })).toHaveValue('Invoices')
+})
