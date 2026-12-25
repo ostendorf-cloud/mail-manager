@@ -38,6 +38,8 @@ type Options struct {
 	StartTLS bool
 	// NoMove leaves out the extension MOVE.
 	NoMove bool
+	// NoTrash leaves out the folder for deleted mail.
+	NoTrash bool
 	// Addr is where the server listens, 127.0.0.1:0 when empty.
 	Addr string
 }
@@ -61,6 +63,7 @@ type Server struct {
 	refusal imap.ResponseCode
 	onLogin func()
 	moves   int // Moves left before the connection drops, 0 for no drop.
+	fetches int // The same for fetches.
 }
 
 // Refuse answers every sign-in with NO and the code, until the code is "".
@@ -84,11 +87,30 @@ func (s *Server) DropAtMove(n int) {
 	s.moves = n
 }
 
+// DropAtFetch cuts the connection instead of the n-th FETCH from now, once.
+func (s *Server) DropAtFetch(n int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.fetches = n
+}
+
+// drops counts a command down and reports whether the connection drops instead of it.
+func (s *Server) drops(left *int) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	drop := *left == 1
+	if *left > 0 {
+		*left--
+	}
+	return drop
+}
+
 // The folders every account starts with.
 const (
 	Inbox    = "INBOX"
 	Archive  = "Archive"
 	Invoices = "Invoices"
+	Trash    = "Trash"
 )
 
 func certificate(hosts []string) (tls.Certificate, []byte, error) {
@@ -130,7 +152,11 @@ func Start(o Options) (*Server, error) {
 	}
 	s := &Server{CA: ca, user: imapmemserver.NewUser(o.Username, o.Password), options: o}
 	s.password.Store(o.Password)
-	for _, f := range []string{Inbox, Archive, Invoices} {
+	folders := []string{Inbox, Archive, Invoices}
+	if !o.NoTrash {
+		folders = append(folders, Trash)
+	}
+	for _, f := range folders {
 		if err := s.CreateFolder(f); err != nil {
 			return nil, err
 		}
@@ -238,16 +264,18 @@ type session struct {
 
 // Move implements imapserver.SessionMove.
 func (s *session) Move(w *imapserver.MoveWriter, numSet imap.NumSet, dest string) error {
-	s.stub.mu.Lock()
-	drop := s.stub.moves == 1
-	if s.stub.moves > 0 {
-		s.stub.moves--
-	}
-	s.stub.mu.Unlock()
-	if drop {
+	if s.stub.drops(&s.stub.moves) {
 		return s.conn.NetConn().Close()
 	}
 	return s.UserSession.Move(w, numSet, dest)
+}
+
+// Fetch implements imapserver.Session.
+func (s *session) Fetch(w *imapserver.FetchWriter, numSet imap.NumSet, options *imap.FetchOptions) error {
+	if s.stub.drops(&s.stub.fetches) {
+		return s.conn.NetConn().Close()
+	}
+	return s.UserSession.Fetch(w, numSet, options)
 }
 
 // Close implements imapserver.Session, also for a connection that never signed in.
@@ -279,7 +307,7 @@ func (s *session) Login(username, password string) error {
 	return nil
 }
 
-// List implements imapserver.Session. The memory server cannot mark a folder as the archive.
+// List implements imapserver.Session. The memory server cannot mark a folder with a special use.
 func (s *session) List(w *imapserver.ListWriter, _ string, patterns []string, _ *imap.ListOptions) error {
 	if len(patterns) == 0 {
 		return w.WriteList(&imap.ListData{Attrs: []imap.MailboxAttr{imap.MailboxAttrNoSelect}, Delim: '/'})
@@ -288,8 +316,11 @@ func (s *session) List(w *imapserver.ListWriter, _ string, patterns []string, _ 
 	defer s.stub.mu.Unlock()
 	for _, name := range s.stub.folders {
 		data := &imap.ListData{Mailbox: name, Delim: '/'}
-		if name == Archive {
+		switch name {
+		case Archive:
 			data.Attrs = []imap.MailboxAttr{imap.MailboxAttrArchive}
+		case Trash:
+			data.Attrs = []imap.MailboxAttr{imap.MailboxAttrTrash}
 		}
 		if err := w.WriteList(data); err != nil {
 			return err

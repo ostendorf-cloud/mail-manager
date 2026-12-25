@@ -23,7 +23,13 @@ export function useFormat() {
     new Intl.DateTimeFormat(locale.value, { dateStyle: 'full', timeZone: 'UTC' }).format(
       new Date(`${value}T00:00:00Z`),
     )
+  const date = (value: string) => format(value, { dateStyle: 'medium' })
+  /** A date of the API, which has no time zone. */
+  const calendarDate = (value: string) =>
+    new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeZone: 'UTC' }).format(
+      new Date(`${value}T00:00:00Z`),
+    )
   const number = (value: number) => new Intl.NumberFormat(locale.value).format(value)
 
-  return { time, dateTime, day, number }
+  return { time, dateTime, day, date, calendarDate, number }
 }

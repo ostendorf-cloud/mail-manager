@@ -17,7 +17,7 @@ export interface paths {
         post?: never;
         /**
          * Delete the account
-         * @description Deletes the person, the mailboxes, the stored messages, the actions and every session. Nothing changes in a mailbox.
+         * @description Deletes the person, the mailboxes, everything stored about them and every session. Nothing changes in a mailbox.
          */
         delete: operations["deleteMe"];
         options?: never;
@@ -133,6 +133,196 @@ export interface paths {
         get: operations["listFolders"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/mailboxes/{mailbox_id}/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The mailbox.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f
+                 */
+                mailbox_id: components["parameters"]["MailboxID"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The scan of the inbox
+         * @description The finished scan the overview shows, and a newer one that runs or failed.
+         */
+        get: operations["getScan"];
+        put?: never;
+        /**
+         * Read the inbox
+         * @description Reads the headers of the whole inbox afterwards and reports it on the event stream. When a scan runs, that one is returned. A failed one is deleted.
+         */
+        post: operations["startScan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/mailboxes/{mailbox_id}/scan/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The mailbox.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f
+                 */
+                mailbox_id: components["parameters"]["MailboxID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop reading the inbox
+         * @description Deletes the running scan and keeps the finished one.
+         */
+        post: operations["stopScan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/mailboxes/{mailbox_id}/senders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The mailbox.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f
+                 */
+                mailbox_id: components["parameters"]["MailboxID"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Who fills the inbox
+         * @description The senders of the finished scan, the one with the most mails first. Empty before the first scan is done.
+         */
+        get: operations["listSenders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/senders/{sender_id}/unsubscribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The id of a sender of the list.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e72
+                 */
+                sender_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Where to unsubscribe
+         * @description Read from the newest mail of the sender that names an address, at the time of the request. Nothing is stored and nothing is sent.
+         */
+        get: operations["getUnsubscribe"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/mailboxes/{mailbox_id}/cleanups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The mailbox.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f
+                 */
+                mailbox_id: components["parameters"]["MailboxID"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The last cleanups
+         * @description The newest 20, without previews.
+         */
+        get: operations["listCleanups"];
+        put?: never;
+        /**
+         * Preview a cleanup
+         * @description Counts the mails of the finished scan that are still in the inbox and returns their number and a sample. Nothing changes in the mailbox. It replaces an older preview of the mailbox.
+         */
+        post: operations["createCleanup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cleanups/{cleanup_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The cleanup.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e73
+                 */
+                cleanup_id: components["parameters"]["CleanupID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a cleanup
+         * @description Starts a preview. A cleanup in any other state is returned unchanged.
+         */
+        post: operations["confirmCleanup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cleanups/{cleanup_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The cleanup.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e73
+                 */
+                cleanup_id: components["parameters"]["CleanupID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop a cleanup
+         * @description Stops a running one. What was done stays done. A cleanup in any other state is returned unchanged.
+         */
+        post: operations["stopCleanup"];
         delete?: never;
         options?: never;
         head?: never;
@@ -386,7 +576,7 @@ export interface paths {
         };
         /**
          * What changed
-         * @description Server-sent events named messages and mailboxes, without data. Read the resource again when one arrives.
+         * @description Server-sent events named messages, mailboxes and cleanup, without data. Read the resource again when one arrives. cleanup stands for the scans and the cleanups.
          */
         get: operations["streamEvents"];
         put?: never;
@@ -425,7 +615,7 @@ export interface components {
          * @example not_found
          * @enum {string}
          */
-        ProblemCode: "unauthenticated" | "forbidden" | "not_found" | "invalid_request" | "too_large" | "rate_limited" | "method_not_allowed" | "internal" | "unavailable" | "mailbox_limit" | "mailbox_exists" | "host_not_allowed" | "connect_failed" | "tls_failed" | "sign_in_failed" | "inbox_unavailable" | "mailbox_unavailable" | "message_gone" | "move_not_supported" | "archive_unknown" | "action_open";
+        ProblemCode: "unauthenticated" | "forbidden" | "not_found" | "invalid_request" | "too_large" | "rate_limited" | "method_not_allowed" | "internal" | "unavailable" | "mailbox_limit" | "mailbox_exists" | "host_not_allowed" | "connect_failed" | "tls_failed" | "sign_in_failed" | "inbox_unavailable" | "mailbox_unavailable" | "message_gone" | "move_not_supported" | "archive_unknown" | "action_open" | "trash_unknown" | "scan_needed";
         /**
          * @description A language of mail-manager.
          * @example de-DE
@@ -610,6 +800,11 @@ export interface components {
              * @example true
              */
             archive: boolean;
+            /**
+             * @description The server marks it as the trash.
+             * @example false
+             */
+            trash: boolean;
         };
         /** @description The folders without the inbox. */
         FolderList: {
@@ -890,6 +1085,240 @@ export interface components {
              */
             truncated: boolean;
         };
+        /**
+         * @description What a scan does.
+         * @example running
+         * @enum {string}
+         */
+        ScanState: "running" | "done" | "failed";
+        /** @description One reading of the whole inbox. */
+        Scan: {
+            state: components["schemas"]["ScanState"];
+            /**
+             * @description Mails that are read.
+             * @example 400
+             */
+            read_count: number;
+            /**
+             * @description Mails to read.
+             * @example 1200
+             */
+            total_count: number;
+            /**
+             * Format: date-time
+             * @description When it was started.
+             * @example 2026-12-25T08:00:00Z
+             */
+            started_at: string;
+            /**
+             * Format: date-time
+             * @description When it ended.
+             * @example 2026-12-25T08:01:00Z
+             */
+            finished_at?: string;
+            /**
+             * @description Why it failed.
+             * @example connect_failed
+             */
+            error_code?: string;
+        };
+        /** @description The scans of a mailbox. Both are left out before the first one. */
+        MailboxScan: {
+            finished?: components["schemas"]["Scan"];
+            current?: components["schemas"]["Scan"];
+        };
+        /** @description The mails of one address in the inbox, at the time of the scan. */
+        Sender: {
+            /**
+             * Format: uuid
+             * @description The id, which changes with the next scan.
+             * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e72
+             */
+            id: string;
+            /**
+             * @description The name of the newest mail.
+             * @example Weekly News
+             */
+            sender_name: string;
+            /**
+             * @description The address in lower case.
+             * @example news@example.com
+             */
+            sender_address: string;
+            /**
+             * @description Mails in the inbox.
+             * @example 120
+             */
+            total: number;
+            /**
+             * @description Not read yet.
+             * @example 80
+             */
+            unread: number;
+            /**
+             * Format: date-time
+             * @description The arrival of the oldest mail.
+             * @example 2026-01-05T08:00:00Z
+             */
+            oldest: string;
+            /**
+             * Format: date-time
+             * @description The arrival of the newest mail.
+             * @example 2026-12-20T08:00:00Z
+             */
+            newest: string;
+            /**
+             * @description A mail names an address to unsubscribe.
+             * @example true
+             */
+            unsubscribable: boolean;
+        };
+        /** @description A page of senders. */
+        SenderPage: {
+            /** @description The senders. */
+            items: components["schemas"]["Sender"][];
+            /**
+             * @description Left out on the last page.
+             * @example MTIsMDE5NDVjNmUtN2IzYS03YzFlLTlkMmYtMWEyYjNjNGQ1ZTcy
+             */
+            next_cursor?: string;
+        };
+        /** @description The addresses a mail names to unsubscribe. Both can be left out. */
+        Unsubscribe: {
+            /**
+             * @description An https address.
+             * @example https://news.example.com/unsubscribe?u=1
+             */
+            web_url?: string;
+            /**
+             * @description A mailto address.
+             * @example mailto:leave@news.example.com
+             */
+            mail_url?: string;
+        };
+        /**
+         * @description What a cleanup does. delete moves the mails to the trash.
+         * @example delete
+         * @enum {string}
+         */
+        CleanupKind: "archive" | "move" | "mark_read" | "delete";
+        /**
+         * @description Only a click turns a preview into running.
+         * @example running
+         * @enum {string}
+         */
+        CleanupState: "preview" | "running" | "done" | "failed" | "stopped";
+        /** @description Which mails and what happens to them. One of sender_id and older_than is required. With both, both must match. */
+        CleanupCreate: {
+            kind: components["schemas"]["CleanupKind"];
+            /**
+             * @description Required for move and only for move.
+             * @example Invoices
+             */
+            target_folder?: string;
+            /**
+             * Format: uuid
+             * @description A sender of the list.
+             * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e72
+             */
+            sender_id?: string;
+            /**
+             * Format: date
+             * @description Arrived before the start of this day in the time zone of the person.
+             * @example 2026-09-01
+             */
+            older_than?: string;
+        };
+        /** @description One mail of a preview. It is read from the server and not stored. */
+        CleanupSample: {
+            /**
+             * @description The name of the sender.
+             * @example Weekly News
+             */
+            sender_name: string;
+            /**
+             * @description The address of the sender.
+             * @example news@example.com
+             */
+            sender_address: string;
+            /**
+             * @description The subject.
+             * @example Issue 42
+             */
+            subject: string;
+            /**
+             * Format: date-time
+             * @description When it arrived.
+             * @example 2026-08-25T08:00:00Z
+             */
+            received_at: string;
+        };
+        /** @description A cleanup of an inbox. */
+        Cleanup: {
+            /**
+             * Format: uuid
+             * @description The id.
+             * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e73
+             */
+            id: string;
+            kind: components["schemas"]["CleanupKind"];
+            /**
+             * @description Where the mails go.
+             * @example Trash
+             */
+            target_folder?: string;
+            /**
+             * @description The chosen sender.
+             * @example news@example.com
+             */
+            sender_address?: string;
+            /**
+             * Format: date
+             * @description The chosen date.
+             * @example 2026-09-01
+             */
+            older_than?: string;
+            state: components["schemas"]["CleanupState"];
+            /**
+             * @description The counted mails.
+             * @example 120
+             */
+            total_count: number;
+            /**
+             * @description Mails that are done.
+             * @example 100
+             */
+            processed_count: number;
+            /**
+             * @description Of those, mails that had left the inbox before.
+             * @example 2
+             */
+            skipped_count: number;
+            /**
+             * Format: date-time
+             * @description When the preview was made.
+             * @example 2026-12-25T08:00:00Z
+             */
+            created_at: string;
+            /**
+             * Format: date-time
+             * @description When it ended.
+             * @example 2026-12-25T08:01:00Z
+             */
+            finished_at?: string;
+            /**
+             * @description Why it failed.
+             * @example scan_needed
+             */
+            error_code?: string;
+            /** @description Up to ten of the newest mails, only in the answer to a new preview. */
+            sample?: components["schemas"]["CleanupSample"][];
+        };
+        /** @description The last cleanups of a mailbox. */
+        CleanupList: {
+            /** @description The cleanups, the newest first. */
+            items: components["schemas"]["Cleanup"][];
+        };
     };
     responses: {
         /** @description Why the request failed. */
@@ -913,6 +1342,11 @@ export interface components {
          * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e70
          */
         MessageID: string;
+        /**
+         * @description The cleanup.
+         * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e73
+         */
+        CleanupID: string;
     };
     requestBodies: never;
     headers: never;
@@ -1161,6 +1595,262 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FolderList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getScan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The mailbox.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f
+                 */
+                mailbox_id: components["parameters"]["MailboxID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The scans. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailboxScan"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    startScan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The mailbox.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f
+                 */
+                mailbox_id: components["parameters"]["MailboxID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The scan. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Scan"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    stopScan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The mailbox.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f
+                 */
+                mailbox_id: components["parameters"]["MailboxID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No scan runs. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listSenders: {
+        parameters: {
+            query?: {
+                /**
+                 * @description The most senders of one answer.
+                 * @example 50
+                 */
+                limit?: number;
+                /**
+                 * @description The next_cursor of the answer before.
+                 * @example MTIsMDE5NDVjNmUtN2IzYS03YzFlLTlkMmYtMWEyYjNjNGQ1ZTcy
+                 */
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description The mailbox.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f
+                 */
+                mailbox_id: components["parameters"]["MailboxID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of senders. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SenderPage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getUnsubscribe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The id of a sender of the list.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e72
+                 */
+                sender_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The addresses the mail names. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Unsubscribe"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listCleanups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The mailbox.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f
+                 */
+                mailbox_id: components["parameters"]["MailboxID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cleanups. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanupList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createCleanup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The mailbox.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f
+                 */
+                mailbox_id: components["parameters"]["MailboxID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CleanupCreate"];
+            };
+        };
+        responses: {
+            /** @description The preview. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cleanup"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    confirmCleanup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The cleanup.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e73
+                 */
+                cleanup_id: components["parameters"]["CleanupID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cleanup. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cleanup"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    stopCleanup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The cleanup.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e73
+                 */
+                cleanup_id: components["parameters"]["CleanupID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cleanup. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cleanup"];
                 };
             };
             default: components["responses"]["Problem"];

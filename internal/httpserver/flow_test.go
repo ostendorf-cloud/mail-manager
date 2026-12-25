@@ -44,7 +44,7 @@ func TestSummaryAndActions(t *testing.T) {
 	if m["Question"].Action != nil {
 		t.Error("needs_you has a proposal")
 	}
-	if a := m["Bill"].Action; a == nil || a.Kind != gen.Move || *a.TargetFolder != mailstub.Invoices || a.State != gen.ActionStateProposed {
+	if a := m["Bill"].Action; a == nil || a.Kind != gen.ActionKindMove || *a.TargetFolder != mailstub.Invoices || a.State != gen.ActionStateProposed {
 		t.Fatalf("bill: %+v", a)
 	}
 	e.drain()
@@ -546,10 +546,10 @@ func TestReadOrMovedElsewhere(t *testing.T) {
 	if _, err := session.SelectInbox(false); err != nil {
 		t.Fatal(err)
 	}
-	if err := session.MarkRead(first); err != nil {
+	if err := session.MarkRead([]uint32{first}); err != nil {
 		t.Fatal(err)
 	}
-	if err := session.Move(second, mailstub.Archive); err != nil {
+	if err := session.Move([]uint32{second}, mailstub.Archive); err != nil {
 		t.Fatal(err)
 	}
 	e.sync()

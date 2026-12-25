@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type Action struct {
@@ -23,6 +24,48 @@ type Action struct {
 	LeaseExpiresAt *time.Time
 	DecidedAt      *time.Time
 	FinishedAt     *time.Time
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+type Cleanup struct {
+	ID             uuid.UUID
+	UserID         uuid.UUID
+	MailboxID      uuid.UUID
+	Kind           string
+	TargetFolder   *string
+	SenderAddress  *string
+	OlderThan      pgtype.Date
+	State          string
+	UidValidity    int64
+	Uids           []int64
+	TotalCount     int32
+	ProcessedCount int32
+	SkippedCount   int32
+	Attempts       int32
+	NextRunAt      time.Time
+	LeaseExpiresAt *time.Time
+	ConfirmedAt    *time.Time
+	FinishedAt     *time.Time
+	ErrorCode      *string
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+type InboxScan struct {
+	ID             uuid.UUID
+	UserID         uuid.UUID
+	MailboxID      uuid.UUID
+	State          string
+	UidValidity    int64
+	LastUid        int64
+	ReadCount      int32
+	TotalCount     int32
+	Attempts       int32
+	NextRunAt      time.Time
+	LeaseExpiresAt *time.Time
+	FinishedAt     *time.Time
+	ErrorCode      *string
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
 }
@@ -88,6 +131,20 @@ type Message struct {
 	Summary        string
 	Model          string
 	SummarizedAt   *time.Time
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+type ScanMail struct {
+	ID             uuid.UUID
+	UserID         uuid.UUID
+	ScanID         uuid.UUID
+	Uid            int64
+	SenderName     string
+	SenderAddress  string
+	ReceivedAt     time.Time
+	Seen           bool
+	Unsubscribable bool
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
 }

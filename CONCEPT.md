@@ -17,13 +17,17 @@ People who get many mails, much of it from programs, and who run the service the
 - Proposes to archive a mail, to move it into a folder the person chose, or to mark it as read. The action runs after a click.
 - Archives or marks a whole group at once.
 - Shows the text of a mail, read from the mail server at that moment.
+- Reads the whole inbox after a click and shows which senders fill it, with the address to unsubscribe where a mail names one.
+- Archives, moves, marks as read or deletes all mail of a sender, or all mail older than a date. It first shows the number and a sample, and runs after a click.
 
 ## What it does not do
 
 - It is no mail client: no writing, no search, no folder view. A mail client does that well.
 - It does not administer domains or mailboxes. That belongs to the mail provider.
 - It keeps no copy of the mail. A second place with every mail would be a second thing to protect.
-- It sends and deletes nothing. A wrong proposal must never lose a mail.
+- It sends nothing. A mail in your name is written in a mail client.
+- It never expunges. It deletes only by moving mail to the trash of the mailbox, after a click on a shown number, so that no proposal of a model and no rule can lose a mail.
+- It sends no request to unsubscribe itself. The request would show the sender the address of the server and confirm the recipient, so it only shows the link.
 - It has no open registration. Whoever runs it decides who uses it.
 
 ## Basics

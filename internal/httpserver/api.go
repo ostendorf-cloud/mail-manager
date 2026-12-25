@@ -483,7 +483,7 @@ func (a *api) ListFolders(ctx context.Context, r gen.ListFoldersRequestObject) (
 	}
 	out := gen.ListFolders200JSONResponse{Items: []gen.Folder{}, MoveSupported: session.MoveSupported()}
 	for _, f := range folders {
-		out.Items = append(out.Items, gen.Folder{Name: f.Name, Archive: f.Archive})
+		out.Items = append(out.Items, gen.Folder{Name: f.Name, Archive: f.Archive, Trash: f.Trash})
 	}
 	return out, nil
 }

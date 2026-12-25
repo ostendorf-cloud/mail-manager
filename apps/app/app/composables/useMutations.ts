@@ -81,8 +81,49 @@ export function useMutations() {
     onSettled: () => refresh('messages'),
   })
 
+  const startScan = useMutation({
+    mutation: async (id: string) =>
+      body(await $api.POST('/v1/mailboxes/{mailbox_id}/scan', { params: { path: { mailbox_id: id } } })),
+    onSettled: () => refresh('cleanup'),
+  })
+
+  const stopScan = useMutation({
+    mutation: async (id: string) => {
+      await $api.POST('/v1/mailboxes/{mailbox_id}/scan/stop', { params: { path: { mailbox_id: id } } })
+    },
+    onSettled: () => refresh('cleanup'),
+  })
+
+  /** A preview changes nothing, so nothing is read again. */
+  const previewCleanup = useMutation({
+    mutation: async (input: { id: string; cleanup: Schemas['CleanupCreate'] }) =>
+      body(
+        await $api.POST('/v1/mailboxes/{mailbox_id}/cleanups', {
+          params: { path: { mailbox_id: input.id } },
+          body: input.cleanup,
+        }),
+      ),
+  })
+
+  const confirmCleanup = useMutation({
+    mutation: async (id: string) =>
+      body(await $api.POST('/v1/cleanups/{cleanup_id}/confirm', { params: { path: { cleanup_id: id } } })),
+    onSettled: () => refresh('cleanup'),
+  })
+
+  const stopCleanup = useMutation({
+    mutation: async (id: string) =>
+      body(await $api.POST('/v1/cleanups/{cleanup_id}/stop', { params: { path: { cleanup_id: id } } })),
+    onSettled: () => refresh('cleanup'),
+  })
+
   return {
     refresh,
+    startScan,
+    stopScan,
+    previewCleanup,
+    confirmCleanup,
+    stopCleanup,
     updateMe,
     deleteMe,
     createMailbox,

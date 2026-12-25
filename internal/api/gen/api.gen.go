@@ -37,19 +37,19 @@ func (e ActionProposedBy) Valid() bool {
 
 // Defines values for ActionKind.
 const (
-	Archive  ActionKind = "archive"
-	MarkRead ActionKind = "mark_read"
-	Move     ActionKind = "move"
+	ActionKindArchive  ActionKind = "archive"
+	ActionKindMarkRead ActionKind = "mark_read"
+	ActionKindMove     ActionKind = "move"
 )
 
 // Valid indicates whether the value is a known member of the ActionKind enum.
 func (e ActionKind) Valid() bool {
 	switch e {
-	case Archive:
+	case ActionKindArchive:
 		return true
-	case MarkRead:
+	case ActionKindMarkRead:
 		return true
-	case Move:
+	case ActionKindMove:
 		return true
 	default:
 		return false
@@ -104,6 +104,57 @@ func (e Category) Valid() bool {
 	case CategoryNeedsYou:
 		return true
 	case CategoryNewsletter:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CleanupKind.
+const (
+	CleanupKindArchive  CleanupKind = "archive"
+	CleanupKindDelete   CleanupKind = "delete"
+	CleanupKindMarkRead CleanupKind = "mark_read"
+	CleanupKindMove     CleanupKind = "move"
+)
+
+// Valid indicates whether the value is a known member of the CleanupKind enum.
+func (e CleanupKind) Valid() bool {
+	switch e {
+	case CleanupKindArchive:
+		return true
+	case CleanupKindDelete:
+		return true
+	case CleanupKindMarkRead:
+		return true
+	case CleanupKindMove:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CleanupState.
+const (
+	CleanupStateDone    CleanupState = "done"
+	CleanupStateFailed  CleanupState = "failed"
+	CleanupStatePreview CleanupState = "preview"
+	CleanupStateRunning CleanupState = "running"
+	CleanupStateStopped CleanupState = "stopped"
+)
+
+// Valid indicates whether the value is a known member of the CleanupState enum.
+func (e CleanupState) Valid() bool {
+	switch e {
+	case CleanupStateDone:
+		return true
+	case CleanupStateFailed:
+		return true
+	case CleanupStatePreview:
+		return true
+	case CleanupStateRunning:
+		return true
+	case CleanupStateStopped:
 		return true
 	default:
 		return false
@@ -215,9 +266,11 @@ const (
 	ProblemCodeMoveNotSupported   ProblemCode = "move_not_supported"
 	ProblemCodeNotFound           ProblemCode = "not_found"
 	ProblemCodeRateLimited        ProblemCode = "rate_limited"
+	ProblemCodeScanNeeded         ProblemCode = "scan_needed"
 	ProblemCodeSignInFailed       ProblemCode = "sign_in_failed"
 	ProblemCodeTlsFailed          ProblemCode = "tls_failed"
 	ProblemCodeTooLarge           ProblemCode = "too_large"
+	ProblemCodeTrashUnknown       ProblemCode = "trash_unknown"
 	ProblemCodeUnauthenticated    ProblemCode = "unauthenticated"
 	ProblemCodeUnavailable        ProblemCode = "unavailable"
 )
@@ -257,11 +310,15 @@ func (e ProblemCode) Valid() bool {
 		return true
 	case ProblemCodeRateLimited:
 		return true
+	case ProblemCodeScanNeeded:
+		return true
 	case ProblemCodeSignInFailed:
 		return true
 	case ProblemCodeTlsFailed:
 		return true
 	case ProblemCodeTooLarge:
+		return true
+	case ProblemCodeTrashUnknown:
 		return true
 	case ProblemCodeUnauthenticated:
 		return true
@@ -299,6 +356,27 @@ func (e ResultResult) Valid() bool {
 	case ResultResultNotFound:
 		return true
 	case ResultResultNotOpen:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ScanState.
+const (
+	ScanStateDone    ScanState = "done"
+	ScanStateFailed  ScanState = "failed"
+	ScanStateRunning ScanState = "running"
+)
+
+// Valid indicates whether the value is a known member of the ScanState enum.
+func (e ScanState) Valid() bool {
+	switch e {
+	case ScanStateDone:
+		return true
+	case ScanStateFailed:
+		return true
+	case ScanStateRunning:
 		return true
 	default:
 		return false
@@ -415,6 +493,134 @@ type ActionsCreate struct {
 // Example: needs_you
 type Category string
 
+// Cleanup A cleanup of an inbox.
+type Cleanup struct {
+	// CreatedAt When the preview was made.
+	//
+	// Example: 2026-12-25T08:00:00Z
+	CreatedAt time.Time `json:"created_at"`
+
+	// ErrorCode Why it failed.
+	//
+	// Example: scan_needed
+	ErrorCode *string `json:"error_code,omitempty"`
+
+	// FinishedAt When it ended.
+	//
+	// Example: 2026-12-25T08:01:00Z
+	FinishedAt *time.Time `json:"finished_at,omitempty"`
+
+	// Id The id.
+	//
+	// Example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e73
+	Id openapi_types.UUID `json:"id"`
+
+	// Kind What a cleanup does. delete moves the mails to the trash.
+	//
+	// Example: delete
+	Kind CleanupKind `json:"kind"`
+
+	// OlderThan The chosen date.
+	//
+	// Example: 2026-09-01
+	OlderThan *openapi_types.Date `json:"older_than,omitempty"`
+
+	// ProcessedCount Mails that are done.
+	//
+	// Example: 100
+	ProcessedCount int `json:"processed_count"`
+
+	// Sample Up to ten of the newest mails, only in the answer to a new preview.
+	Sample *[]CleanupSample `json:"sample,omitempty"`
+
+	// SenderAddress The chosen sender.
+	//
+	// Example: news@example.com
+	SenderAddress *string `json:"sender_address,omitempty"`
+
+	// SkippedCount Of those, mails that had left the inbox before.
+	//
+	// Example: 2
+	SkippedCount int `json:"skipped_count"`
+
+	// State Only a click turns a preview into running.
+	//
+	// Example: running
+	State CleanupState `json:"state"`
+
+	// TargetFolder Where the mails go.
+	//
+	// Example: Trash
+	TargetFolder *string `json:"target_folder,omitempty"`
+
+	// TotalCount The counted mails.
+	//
+	// Example: 120
+	TotalCount int `json:"total_count"`
+}
+
+// CleanupCreate Which mails and what happens to them. One of sender_id and older_than is required. With both, both must match.
+type CleanupCreate struct {
+	// Kind What a cleanup does. delete moves the mails to the trash.
+	//
+	// Example: delete
+	Kind CleanupKind `json:"kind"`
+
+	// OlderThan Arrived before the start of this day in the time zone of the person.
+	//
+	// Example: 2026-09-01
+	OlderThan *openapi_types.Date `json:"older_than,omitempty"`
+
+	// SenderId A sender of the list.
+	//
+	// Example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e72
+	SenderId *openapi_types.UUID `json:"sender_id,omitempty"`
+
+	// TargetFolder Required for move and only for move.
+	//
+	// Example: Invoices
+	TargetFolder *string `json:"target_folder,omitempty"`
+}
+
+// CleanupKind What a cleanup does. delete moves the mails to the trash.
+//
+// Example: delete
+type CleanupKind string
+
+// CleanupList The last cleanups of a mailbox.
+type CleanupList struct {
+	// Items The cleanups, the newest first.
+	Items []Cleanup `json:"items"`
+}
+
+// CleanupSample One mail of a preview. It is read from the server and not stored.
+type CleanupSample struct {
+	// ReceivedAt When it arrived.
+	//
+	// Example: 2026-08-25T08:00:00Z
+	ReceivedAt time.Time `json:"received_at"`
+
+	// SenderAddress The address of the sender.
+	//
+	// Example: news@example.com
+	SenderAddress string `json:"sender_address"`
+
+	// SenderName The name of the sender.
+	//
+	// Example: Weekly News
+	SenderName string `json:"sender_name"`
+
+	// Subject The subject.
+	//
+	// Example: Issue 42
+	Subject string `json:"subject"`
+}
+
+// CleanupState Only a click turns a preview into running.
+//
+// Example: running
+type CleanupState string
+
 // Content The text of a mail.
 type Content struct {
 	// Text Plain text.
@@ -507,6 +713,11 @@ type Folder struct {
 	//
 	// Example: Archive
 	Name string `json:"name"`
+
+	// Trash The server marks it as the trash.
+	//
+	// Example: false
+	Trash bool `json:"trash"`
 }
 
 // FolderList The folders without the inbox.
@@ -630,6 +841,15 @@ type MailboxCreate struct {
 type MailboxList struct {
 	// Items The mailboxes.
 	Items []Mailbox `json:"items"`
+}
+
+// MailboxScan The scans of a mailbox. Both are left out before the first one.
+type MailboxScan struct {
+	// Current One reading of the whole inbox.
+	Current *Scan `json:"current,omitempty"`
+
+	// Finished One reading of the whole inbox.
+	Finished *Scan `json:"finished,omitempty"`
 }
 
 // MailboxState After sign_in_failed nothing is tried until the person enters the password again.
@@ -845,16 +1065,133 @@ type ResultList struct {
 	Items []Result `json:"items"`
 }
 
+// Scan One reading of the whole inbox.
+type Scan struct {
+	// ErrorCode Why it failed.
+	//
+	// Example: connect_failed
+	ErrorCode *string `json:"error_code,omitempty"`
+
+	// FinishedAt When it ended.
+	//
+	// Example: 2026-12-25T08:01:00Z
+	FinishedAt *time.Time `json:"finished_at,omitempty"`
+
+	// ReadCount Mails that are read.
+	//
+	// Example: 400
+	ReadCount int `json:"read_count"`
+
+	// StartedAt When it was started.
+	//
+	// Example: 2026-12-25T08:00:00Z
+	StartedAt time.Time `json:"started_at"`
+
+	// State What a scan does.
+	//
+	// Example: running
+	State ScanState `json:"state"`
+
+	// TotalCount Mails to read.
+	//
+	// Example: 1200
+	TotalCount int `json:"total_count"`
+}
+
+// ScanState What a scan does.
+//
+// Example: running
+type ScanState string
+
 // Security How the connection is encrypted. tls is port 993, starttls is port 143.
 //
 // Example: tls
 type Security string
+
+// Sender The mails of one address in the inbox, at the time of the scan.
+type Sender struct {
+	// Id The id, which changes with the next scan.
+	//
+	// Example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e72
+	Id openapi_types.UUID `json:"id"`
+
+	// Newest The arrival of the newest mail.
+	//
+	// Example: 2026-12-20T08:00:00Z
+	Newest time.Time `json:"newest"`
+
+	// Oldest The arrival of the oldest mail.
+	//
+	// Example: 2026-01-05T08:00:00Z
+	Oldest time.Time `json:"oldest"`
+
+	// SenderAddress The address in lower case.
+	//
+	// Example: news@example.com
+	SenderAddress string `json:"sender_address"`
+
+	// SenderName The name of the newest mail.
+	//
+	// Example: Weekly News
+	SenderName string `json:"sender_name"`
+
+	// Total Mails in the inbox.
+	//
+	// Example: 120
+	Total int `json:"total"`
+
+	// Unread Not read yet.
+	//
+	// Example: 80
+	Unread int `json:"unread"`
+
+	// Unsubscribable A mail names an address to unsubscribe.
+	//
+	// Example: true
+	Unsubscribable bool `json:"unsubscribable"`
+}
+
+// SenderPage A page of senders.
+type SenderPage struct {
+	// Items The senders.
+	Items []Sender `json:"items"`
+
+	// NextCursor Left out on the last page.
+	//
+	// Example: MTIsMDE5NDVjNmUtN2IzYS03YzFlLTlkMmYtMWEyYjNjNGQ1ZTcy
+	NextCursor *string `json:"next_cursor,omitempty"`
+}
+
+// Unsubscribe The addresses a mail names to unsubscribe. Both can be left out.
+type Unsubscribe struct {
+	// MailUrl A mailto address.
+	//
+	// Example: mailto:leave@news.example.com
+	MailUrl *string `json:"mail_url,omitempty"`
+
+	// WebUrl An https address.
+	//
+	// Example: https://news.example.com/unsubscribe?u=1
+	WebUrl *string `json:"web_url,omitempty"`
+}
+
+// CleanupID defines model for CleanupID.
+type CleanupID = openapi_types.UUID
 
 // MailboxID defines model for MailboxID.
 type MailboxID = openapi_types.UUID
 
 // MessageID defines model for MessageID.
 type MessageID = openapi_types.UUID
+
+// ListSendersParams defines parameters for ListSenders.
+type ListSendersParams struct {
+	// Limit The most senders of one answer.
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The next_cursor of the answer before.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
 
 // ListMessagesParams defines parameters for ListMessages.
 type ListMessagesParams struct {
@@ -892,6 +1229,9 @@ type CreateMailboxJSONRequestBody = MailboxCreate
 // UpdateMailboxJSONRequestBody defines body for UpdateMailbox for application/json ContentType.
 type UpdateMailboxJSONRequestBody = MailboxUpdate
 
+// CreateCleanupJSONRequestBody defines body for CreateCleanup for application/json ContentType.
+type CreateCleanupJSONRequestBody = CleanupCreate
+
 // UpdateMeJSONRequestBody defines body for UpdateMe for application/json ContentType.
 type UpdateMeJSONRequestBody = MeUpdate
 
@@ -909,6 +1249,12 @@ type ServerInterface interface {
 	// DismissActions Dismiss proposals
 	// (POST /v1/actions/dismiss)
 	DismissActions(w http.ResponseWriter, r *http.Request)
+	// ConfirmCleanup Start a cleanup
+	// (POST /v1/cleanups/{cleanup_id}/confirm)
+	ConfirmCleanup(w http.ResponseWriter, r *http.Request, cleanupId CleanupID)
+	// StopCleanup Stop a cleanup
+	// (POST /v1/cleanups/{cleanup_id}/stop)
+	StopCleanup(w http.ResponseWriter, r *http.Request, cleanupId CleanupID)
 	// GetDay One day
 	// (GET /v1/days/{date})
 	GetDay(w http.ResponseWriter, r *http.Request, date openapi_types.Date)
@@ -927,9 +1273,27 @@ type ServerInterface interface {
 	// UpdateMailbox Change a mailbox
 	// (PATCH /v1/mailboxes/{mailbox_id})
 	UpdateMailbox(w http.ResponseWriter, r *http.Request, mailboxId MailboxID)
+	// ListCleanups The last cleanups
+	// (GET /v1/mailboxes/{mailbox_id}/cleanups)
+	ListCleanups(w http.ResponseWriter, r *http.Request, mailboxId MailboxID)
+	// CreateCleanup Preview a cleanup
+	// (POST /v1/mailboxes/{mailbox_id}/cleanups)
+	CreateCleanup(w http.ResponseWriter, r *http.Request, mailboxId MailboxID)
 	// ListFolders The folders of a mailbox
 	// (GET /v1/mailboxes/{mailbox_id}/folders)
 	ListFolders(w http.ResponseWriter, r *http.Request, mailboxId MailboxID)
+	// GetScan The scan of the inbox
+	// (GET /v1/mailboxes/{mailbox_id}/scan)
+	GetScan(w http.ResponseWriter, r *http.Request, mailboxId MailboxID)
+	// StartScan Read the inbox
+	// (POST /v1/mailboxes/{mailbox_id}/scan)
+	StartScan(w http.ResponseWriter, r *http.Request, mailboxId MailboxID)
+	// StopScan Stop reading the inbox
+	// (POST /v1/mailboxes/{mailbox_id}/scan/stop)
+	StopScan(w http.ResponseWriter, r *http.Request, mailboxId MailboxID)
+	// ListSenders Who fills the inbox
+	// (GET /v1/mailboxes/{mailbox_id}/senders)
+	ListSenders(w http.ResponseWriter, r *http.Request, mailboxId MailboxID, params ListSendersParams)
 	// SyncMailbox Look for new mail now
 	// (POST /v1/mailboxes/{mailbox_id}/sync)
 	SyncMailbox(w http.ResponseWriter, r *http.Request, mailboxId MailboxID)
@@ -954,6 +1318,9 @@ type ServerInterface interface {
 	// GetMessageContent The text of a mail
 	// (GET /v1/messages/{message_id}/content)
 	GetMessageContent(w http.ResponseWriter, r *http.Request, messageId MessageID)
+	// GetUnsubscribe Where to unsubscribe
+	// (GET /v1/senders/{sender_id}/unsubscribe)
+	GetUnsubscribe(w http.ResponseWriter, r *http.Request, senderId openapi_types.UUID)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -998,6 +1365,58 @@ func (siw *ServerInterfaceWrapper) DismissActions(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DismissActions(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ConfirmCleanup operation middleware
+func (siw *ServerInterfaceWrapper) ConfirmCleanup(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "cleanup_id" -------------
+	var cleanupId CleanupID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "cleanup_id", r.PathValue("cleanup_id"), &cleanupId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cleanup_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConfirmCleanup(w, r, cleanupId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StopCleanup operation middleware
+func (siw *ServerInterfaceWrapper) StopCleanup(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "cleanup_id" -------------
+	var cleanupId CleanupID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "cleanup_id", r.PathValue("cleanup_id"), &cleanupId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cleanup_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StopCleanup(w, r, cleanupId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1139,6 +1558,58 @@ func (siw *ServerInterfaceWrapper) UpdateMailbox(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// ListCleanups operation middleware
+func (siw *ServerInterfaceWrapper) ListCleanups(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "mailbox_id" -------------
+	var mailboxId MailboxID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "mailbox_id", r.PathValue("mailbox_id"), &mailboxId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mailbox_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCleanups(w, r, mailboxId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateCleanup operation middleware
+func (siw *ServerInterfaceWrapper) CreateCleanup(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "mailbox_id" -------------
+	var mailboxId MailboxID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "mailbox_id", r.PathValue("mailbox_id"), &mailboxId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mailbox_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateCleanup(w, r, mailboxId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListFolders operation middleware
 func (siw *ServerInterfaceWrapper) ListFolders(w http.ResponseWriter, r *http.Request) {
 
@@ -1156,6 +1627,139 @@ func (siw *ServerInterfaceWrapper) ListFolders(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListFolders(w, r, mailboxId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetScan operation middleware
+func (siw *ServerInterfaceWrapper) GetScan(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "mailbox_id" -------------
+	var mailboxId MailboxID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "mailbox_id", r.PathValue("mailbox_id"), &mailboxId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mailbox_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetScan(w, r, mailboxId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartScan operation middleware
+func (siw *ServerInterfaceWrapper) StartScan(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "mailbox_id" -------------
+	var mailboxId MailboxID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "mailbox_id", r.PathValue("mailbox_id"), &mailboxId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mailbox_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartScan(w, r, mailboxId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StopScan operation middleware
+func (siw *ServerInterfaceWrapper) StopScan(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "mailbox_id" -------------
+	var mailboxId MailboxID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "mailbox_id", r.PathValue("mailbox_id"), &mailboxId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mailbox_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StopScan(w, r, mailboxId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListSenders operation middleware
+func (siw *ServerInterfaceWrapper) ListSenders(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "mailbox_id" -------------
+	var mailboxId MailboxID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "mailbox_id", r.PathValue("mailbox_id"), &mailboxId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mailbox_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListSendersParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListSenders(w, r, mailboxId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1409,6 +2013,32 @@ func (siw *ServerInterfaceWrapper) GetMessageContent(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// GetUnsubscribe operation middleware
+func (siw *ServerInterfaceWrapper) GetUnsubscribe(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "sender_id" -------------
+	var senderId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sender_id", r.PathValue("sender_id"), &senderId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sender_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetUnsubscribe(w, r, senderId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -1539,6 +2169,15 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/mailboxes/{mailbox_id}", wrapper.UpdateMailbox)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/mailboxes/{mailbox_id}/sync", wrapper.SyncMailbox)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/mailboxes/{mailbox_id}/folders", wrapper.ListFolders)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/mailboxes/{mailbox_id}/scan", wrapper.GetScan)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/mailboxes/{mailbox_id}/scan", wrapper.StartScan)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/mailboxes/{mailbox_id}/scan/stop", wrapper.StopScan)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/mailboxes/{mailbox_id}/senders", wrapper.ListSenders)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/senders/{sender_id}/unsubscribe", wrapper.GetUnsubscribe)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/mailboxes/{mailbox_id}/cleanups", wrapper.ListCleanups)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/mailboxes/{mailbox_id}/cleanups", wrapper.CreateCleanup)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/cleanups/{cleanup_id}/confirm", wrapper.ConfirmCleanup)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/cleanups/{cleanup_id}/stop", wrapper.StopCleanup)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/days/{date}", wrapper.GetDay)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/messages", wrapper.ListMessages)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/messages/{message_id}", wrapper.GetMessage)
@@ -1659,6 +2298,84 @@ type DismissActionsdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response DismissActionsdefaultApplicationProblemPlusJSONResponse) VisitDismissActionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmCleanupRequestObject struct {
+	CleanupId CleanupID `json:"cleanup_id"`
+}
+
+type ConfirmCleanupResponseObject interface {
+	VisitConfirmCleanupResponse(w http.ResponseWriter) error
+}
+
+type ConfirmCleanup200JSONResponse Cleanup
+
+func (response ConfirmCleanup200JSONResponse) VisitConfirmCleanupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmCleanupdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ConfirmCleanupdefaultApplicationProblemPlusJSONResponse) VisitConfirmCleanupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StopCleanupRequestObject struct {
+	CleanupId CleanupID `json:"cleanup_id"`
+}
+
+type StopCleanupResponseObject interface {
+	VisitStopCleanupResponse(w http.ResponseWriter) error
+}
+
+type StopCleanup200JSONResponse Cleanup
+
+func (response StopCleanup200JSONResponse) VisitStopCleanupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StopCleanupdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response StopCleanupdefaultApplicationProblemPlusJSONResponse) VisitStopCleanupResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -1898,6 +2615,85 @@ func (response UpdateMailboxdefaultApplicationProblemPlusJSONResponse) VisitUpda
 	return err
 }
 
+type ListCleanupsRequestObject struct {
+	MailboxId MailboxID `json:"mailbox_id"`
+}
+
+type ListCleanupsResponseObject interface {
+	VisitListCleanupsResponse(w http.ResponseWriter) error
+}
+
+type ListCleanups200JSONResponse CleanupList
+
+func (response ListCleanups200JSONResponse) VisitListCleanupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCleanupsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListCleanupsdefaultApplicationProblemPlusJSONResponse) VisitListCleanupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCleanupRequestObject struct {
+	MailboxId MailboxID `json:"mailbox_id"`
+	Body      *CreateCleanupJSONRequestBody
+}
+
+type CreateCleanupResponseObject interface {
+	VisitCreateCleanupResponse(w http.ResponseWriter) error
+}
+
+type CreateCleanup201JSONResponse Cleanup
+
+func (response CreateCleanup201JSONResponse) VisitCreateCleanupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCleanupdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateCleanupdefaultApplicationProblemPlusJSONResponse) VisitCreateCleanupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListFoldersRequestObject struct {
 	MailboxId MailboxID `json:"mailbox_id"`
 }
@@ -1926,6 +2722,157 @@ type ListFoldersdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ListFoldersdefaultApplicationProblemPlusJSONResponse) VisitListFoldersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetScanRequestObject struct {
+	MailboxId MailboxID `json:"mailbox_id"`
+}
+
+type GetScanResponseObject interface {
+	VisitGetScanResponse(w http.ResponseWriter) error
+}
+
+type GetScan200JSONResponse MailboxScan
+
+func (response GetScan200JSONResponse) VisitGetScanResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetScandefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetScandefaultApplicationProblemPlusJSONResponse) VisitGetScanResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartScanRequestObject struct {
+	MailboxId MailboxID `json:"mailbox_id"`
+}
+
+type StartScanResponseObject interface {
+	VisitStartScanResponse(w http.ResponseWriter) error
+}
+
+type StartScan202JSONResponse Scan
+
+func (response StartScan202JSONResponse) VisitStartScanResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartScandefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response StartScandefaultApplicationProblemPlusJSONResponse) VisitStartScanResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StopScanRequestObject struct {
+	MailboxId MailboxID `json:"mailbox_id"`
+}
+
+type StopScanResponseObject interface {
+	VisitStopScanResponse(w http.ResponseWriter) error
+}
+
+type StopScan204Response struct {
+}
+
+func (response StopScan204Response) VisitStopScanResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type StopScandefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response StopScandefaultApplicationProblemPlusJSONResponse) VisitStopScanResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSendersRequestObject struct {
+	MailboxId MailboxID `json:"mailbox_id"`
+	Params    ListSendersParams
+}
+
+type ListSendersResponseObject interface {
+	VisitListSendersResponse(w http.ResponseWriter) error
+}
+
+type ListSenders200JSONResponse SenderPage
+
+func (response ListSenders200JSONResponse) VisitListSendersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSendersdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListSendersdefaultApplicationProblemPlusJSONResponse) VisitListSendersResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -2236,6 +3183,45 @@ func (response GetMessageContentdefaultApplicationProblemPlusJSONResponse) Visit
 	return err
 }
 
+type GetUnsubscribeRequestObject struct {
+	SenderId openapi_types.UUID `json:"sender_id"`
+}
+
+type GetUnsubscribeResponseObject interface {
+	VisitGetUnsubscribeResponse(w http.ResponseWriter) error
+}
+
+type GetUnsubscribe200JSONResponse Unsubscribe
+
+func (response GetUnsubscribe200JSONResponse) VisitGetUnsubscribeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetUnsubscribedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetUnsubscribedefaultApplicationProblemPlusJSONResponse) VisitGetUnsubscribeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// CreateActions The same action of your own choice for several messages
@@ -2247,6 +3233,12 @@ type StrictServerInterface interface {
 	// DismissActions Dismiss proposals
 	// (POST /v1/actions/dismiss)
 	DismissActions(ctx context.Context, request DismissActionsRequestObject) (DismissActionsResponseObject, error)
+	// ConfirmCleanup Start a cleanup
+	// (POST /v1/cleanups/{cleanup_id}/confirm)
+	ConfirmCleanup(ctx context.Context, request ConfirmCleanupRequestObject) (ConfirmCleanupResponseObject, error)
+	// StopCleanup Stop a cleanup
+	// (POST /v1/cleanups/{cleanup_id}/stop)
+	StopCleanup(ctx context.Context, request StopCleanupRequestObject) (StopCleanupResponseObject, error)
 	// GetDay One day
 	// (GET /v1/days/{date})
 	GetDay(ctx context.Context, request GetDayRequestObject) (GetDayResponseObject, error)
@@ -2265,9 +3257,27 @@ type StrictServerInterface interface {
 	// UpdateMailbox Change a mailbox
 	// (PATCH /v1/mailboxes/{mailbox_id})
 	UpdateMailbox(ctx context.Context, request UpdateMailboxRequestObject) (UpdateMailboxResponseObject, error)
+	// ListCleanups The last cleanups
+	// (GET /v1/mailboxes/{mailbox_id}/cleanups)
+	ListCleanups(ctx context.Context, request ListCleanupsRequestObject) (ListCleanupsResponseObject, error)
+	// CreateCleanup Preview a cleanup
+	// (POST /v1/mailboxes/{mailbox_id}/cleanups)
+	CreateCleanup(ctx context.Context, request CreateCleanupRequestObject) (CreateCleanupResponseObject, error)
 	// ListFolders The folders of a mailbox
 	// (GET /v1/mailboxes/{mailbox_id}/folders)
 	ListFolders(ctx context.Context, request ListFoldersRequestObject) (ListFoldersResponseObject, error)
+	// GetScan The scan of the inbox
+	// (GET /v1/mailboxes/{mailbox_id}/scan)
+	GetScan(ctx context.Context, request GetScanRequestObject) (GetScanResponseObject, error)
+	// StartScan Read the inbox
+	// (POST /v1/mailboxes/{mailbox_id}/scan)
+	StartScan(ctx context.Context, request StartScanRequestObject) (StartScanResponseObject, error)
+	// StopScan Stop reading the inbox
+	// (POST /v1/mailboxes/{mailbox_id}/scan/stop)
+	StopScan(ctx context.Context, request StopScanRequestObject) (StopScanResponseObject, error)
+	// ListSenders Who fills the inbox
+	// (GET /v1/mailboxes/{mailbox_id}/senders)
+	ListSenders(ctx context.Context, request ListSendersRequestObject) (ListSendersResponseObject, error)
 	// SyncMailbox Look for new mail now
 	// (POST /v1/mailboxes/{mailbox_id}/sync)
 	SyncMailbox(ctx context.Context, request SyncMailboxRequestObject) (SyncMailboxResponseObject, error)
@@ -2292,6 +3302,9 @@ type StrictServerInterface interface {
 	// GetMessageContent The text of a mail
 	// (GET /v1/messages/{message_id}/content)
 	GetMessageContent(ctx context.Context, request GetMessageContentRequestObject) (GetMessageContentResponseObject, error)
+	// GetUnsubscribe Where to unsubscribe
+	// (GET /v1/senders/{sender_id}/unsubscribe)
+	GetUnsubscribe(ctx context.Context, request GetUnsubscribeRequestObject) (GetUnsubscribeResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -2422,6 +3435,58 @@ func (sh *strictHandler) DismissActions(w http.ResponseWriter, r *http.Request) 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(DismissActionsResponseObject); ok {
 		if err := validResponse.VisitDismissActionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ConfirmCleanup operation middleware
+func (sh *strictHandler) ConfirmCleanup(w http.ResponseWriter, r *http.Request, cleanupId CleanupID) {
+	var request ConfirmCleanupRequestObject
+
+	request.CleanupId = cleanupId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ConfirmCleanup(ctx, request.(ConfirmCleanupRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ConfirmCleanup")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ConfirmCleanupResponseObject); ok {
+		if err := validResponse.VisitConfirmCleanupResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StopCleanup operation middleware
+func (sh *strictHandler) StopCleanup(w http.ResponseWriter, r *http.Request, cleanupId CleanupID) {
+	var request StopCleanupRequestObject
+
+	request.CleanupId = cleanupId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StopCleanup(ctx, request.(StopCleanupRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StopCleanup")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StopCleanupResponseObject); ok {
+		if err := validResponse.VisitStopCleanupResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -2595,6 +3660,65 @@ func (sh *strictHandler) UpdateMailbox(w http.ResponseWriter, r *http.Request, m
 	}
 }
 
+// ListCleanups operation middleware
+func (sh *strictHandler) ListCleanups(w http.ResponseWriter, r *http.Request, mailboxId MailboxID) {
+	var request ListCleanupsRequestObject
+
+	request.MailboxId = mailboxId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListCleanups(ctx, request.(ListCleanupsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListCleanups")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListCleanupsResponseObject); ok {
+		if err := validResponse.VisitListCleanupsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateCleanup operation middleware
+func (sh *strictHandler) CreateCleanup(w http.ResponseWriter, r *http.Request, mailboxId MailboxID) {
+	var request CreateCleanupRequestObject
+
+	request.MailboxId = mailboxId
+
+	var body CreateCleanupJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateCleanup(ctx, request.(CreateCleanupRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateCleanup")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateCleanupResponseObject); ok {
+		if err := validResponse.VisitCreateCleanupResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListFolders operation middleware
 func (sh *strictHandler) ListFolders(w http.ResponseWriter, r *http.Request, mailboxId MailboxID) {
 	var request ListFoldersRequestObject
@@ -2614,6 +3738,111 @@ func (sh *strictHandler) ListFolders(w http.ResponseWriter, r *http.Request, mai
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListFoldersResponseObject); ok {
 		if err := validResponse.VisitListFoldersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetScan operation middleware
+func (sh *strictHandler) GetScan(w http.ResponseWriter, r *http.Request, mailboxId MailboxID) {
+	var request GetScanRequestObject
+
+	request.MailboxId = mailboxId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetScan(ctx, request.(GetScanRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetScan")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetScanResponseObject); ok {
+		if err := validResponse.VisitGetScanResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartScan operation middleware
+func (sh *strictHandler) StartScan(w http.ResponseWriter, r *http.Request, mailboxId MailboxID) {
+	var request StartScanRequestObject
+
+	request.MailboxId = mailboxId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StartScan(ctx, request.(StartScanRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartScan")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartScanResponseObject); ok {
+		if err := validResponse.VisitStartScanResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StopScan operation middleware
+func (sh *strictHandler) StopScan(w http.ResponseWriter, r *http.Request, mailboxId MailboxID) {
+	var request StopScanRequestObject
+
+	request.MailboxId = mailboxId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StopScan(ctx, request.(StopScanRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StopScan")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StopScanResponseObject); ok {
+		if err := validResponse.VisitStopScanResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListSenders operation middleware
+func (sh *strictHandler) ListSenders(w http.ResponseWriter, r *http.Request, mailboxId MailboxID, params ListSendersParams) {
+	var request ListSendersRequestObject
+
+	request.MailboxId = mailboxId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListSenders(ctx, request.(ListSendersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListSenders")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListSendersResponseObject); ok {
+		if err := validResponse.VisitListSendersResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -2830,6 +4059,32 @@ func (sh *strictHandler) GetMessageContent(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetMessageContentResponseObject); ok {
 		if err := validResponse.VisitGetMessageContentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetUnsubscribe operation middleware
+func (sh *strictHandler) GetUnsubscribe(w http.ResponseWriter, r *http.Request, senderId openapi_types.UUID) {
+	var request GetUnsubscribeRequestObject
+
+	request.SenderId = senderId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetUnsubscribe(ctx, request.(GetUnsubscribeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetUnsubscribe")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetUnsubscribeResponseObject); ok {
+		if err := validResponse.VisitGetUnsubscribeResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

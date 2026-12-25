@@ -121,7 +121,7 @@ func TestReadAMail(t *testing.T) {
 				t.Error("reading marked the mail as read")
 			}
 			folders, err := s.Folders()
-			want := []Folder{{Name: mailstub.Archive, Archive: true}, {Name: mailstub.Invoices}}
+			want := []Folder{{Name: mailstub.Archive, Archive: true}, {Name: mailstub.Invoices}, {Name: mailstub.Trash, Trash: true}}
 			if diff := cmp.Diff(want, folders); err != nil || diff != "" {
 				t.Errorf("%v %s", err, diff)
 			}
@@ -185,5 +185,62 @@ func TestRefusedSignIns(t *testing.T) {
 	login.Password = "nope"
 	if _, err := dialer.Connect(t.Context(), login); !errors.Is(err, ErrSignIn) {
 		t.Errorf("without a code: %v", err)
+	}
+}
+
+func TestNoTrashFolder(t *testing.T) {
+	t.Parallel()
+	_, dialer, login := start(t, mailstub.Options{NoTrash: true})
+	folders, err := connect(t, dialer, login).Folders()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range folders {
+		if f.Trash {
+			t.Errorf("%+v is the trash", f)
+		}
+	}
+}
+
+// Several mails are moved and marked with one command, and only those.
+func TestChangeSeveralMails(t *testing.T) {
+	t.Parallel()
+	for name, noMove := range map[string]bool{"move": false, "no move": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			server, dialer, login := start(t, mailstub.Options{NoMove: noMove})
+			var uids []uint32
+			for range 4 {
+				uid, err := server.Append(mailstub.Inbox, []byte("Subject: x\n\nx\n"), time.Now())
+				if err != nil {
+					t.Fatal(err)
+				}
+				uids = append(uids, uid)
+			}
+			s := connect(t, dialer, login)
+			if _, err := s.SelectInbox(false); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.MarkRead(uids[:2]); err != nil || server.Unseen(mailstub.Inbox) != 2 {
+				t.Fatal(err, server.Unseen(mailstub.Inbox))
+			}
+			err := s.Move([]uint32{uids[0], uids[2]}, mailstub.Trash)
+			if noMove {
+				if !errors.Is(err, ErrMoveMissing) || server.Count(mailstub.Inbox) != 4 || server.Count(mailstub.Trash) != 0 {
+					t.Fatal(err, server.Count(mailstub.Inbox), server.Count(mailstub.Trash))
+				}
+				return
+			}
+			if err != nil || server.Count(mailstub.Inbox) != 2 || server.Count(mailstub.Trash) != 2 {
+				t.Fatal(err, server.Count(mailstub.Inbox), server.Count(mailstub.Trash))
+			}
+			present, err := s.Present(uids)
+			if diff := cmp.Diff([]uint32{uids[1], uids[3]}, present); err != nil || diff != "" {
+				t.Errorf("%v %s", err, diff)
+			}
+			if gone, err := s.Present(nil); err != nil || len(gone) != 0 {
+				t.Errorf("no mail asked for: %v %v", gone, err)
+			}
+		})
 	}
 }

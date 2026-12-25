@@ -26,6 +26,8 @@ tags:
     description: What came in.
   - name: actions
     description: What happens in the mailbox after a click.
+  - name: cleanup
+    description: The overview of an inbox and what clears it after a click.
   - name: auth
     description: Sign-in with redirects and cookies.
   - name: events
@@ -66,7 +68,7 @@ paths:
       operationId: deleteMe
       summary: Delete the account
       description: >-
-        Deletes the person, the mailboxes, the stored messages, the actions and every session.
+        Deletes the person, the mailboxes, everything stored about them and every session.
         Nothing changes in a mailbox.
       responses:
         "204":
@@ -173,6 +175,163 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/FolderList" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/mailboxes/{mailbox_id}/scan:
+    parameters:
+      - $ref: "#/components/parameters/MailboxID"
+    get:
+      tags: [cleanup]
+      operationId: getScan
+      summary: The scan of the inbox
+      description: >-
+        The finished scan the overview shows, and a newer one that runs or failed.
+      responses:
+        "200":
+          description: The scans.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MailboxScan" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [cleanup]
+      operationId: startScan
+      summary: Read the inbox
+      description: >-
+        Reads the headers of the whole inbox afterwards and reports it on the event stream. When a scan runs, that one is returned. A failed one is deleted.
+      responses:
+        "202":
+          description: The scan.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Scan" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/mailboxes/{mailbox_id}/scan/stop:
+    parameters:
+      - $ref: "#/components/parameters/MailboxID"
+    post:
+      tags: [cleanup]
+      operationId: stopScan
+      summary: Stop reading the inbox
+      description: >-
+        Deletes the running scan and keeps the finished one.
+      responses:
+        "204":
+          description: No scan runs.
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/mailboxes/{mailbox_id}/senders:
+    parameters:
+      - $ref: "#/components/parameters/MailboxID"
+    get:
+      tags: [cleanup]
+      operationId: listSenders
+      summary: Who fills the inbox
+      description: >-
+        The senders of the finished scan, the one with the most mails first. Empty before the first
+        scan is done.
+      parameters:
+        - name: limit
+          in: query
+          description: The most senders of one answer.
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+          example: 50
+        - name: cursor
+          in: query
+          description: The next_cursor of the answer before.
+          schema: { type: string, maxLength: 200 }
+          example: MTIsMDE5NDVjNmUtN2IzYS03YzFlLTlkMmYtMWEyYjNjNGQ1ZTcy
+      responses:
+        "200":
+          description: A page of senders.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SenderPage" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/senders/{sender_id}/unsubscribe:
+    parameters:
+      - name: sender_id
+        in: path
+        required: true
+        description: The id of a sender of the list.
+        schema: { type: string, format: uuid }
+        example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e72
+    get:
+      tags: [cleanup]
+      operationId: getUnsubscribe
+      summary: Where to unsubscribe
+      description: >-
+        Read from the newest mail of the sender that names an address, at the time of the request. Nothing is stored and nothing is sent.
+      responses:
+        "200":
+          description: The addresses the mail names.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Unsubscribe" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/mailboxes/{mailbox_id}/cleanups:
+    parameters:
+      - $ref: "#/components/parameters/MailboxID"
+    get:
+      tags: [cleanup]
+      operationId: listCleanups
+      summary: The last cleanups
+      description: >-
+        The newest 20, without previews.
+      responses:
+        "200":
+          description: The cleanups.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CleanupList" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [cleanup]
+      operationId: createCleanup
+      summary: Preview a cleanup
+      description: >-
+        Counts the mails of the finished scan that are still in the inbox and returns their number and a sample. Nothing changes in the mailbox. It replaces an older preview of the mailbox.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CleanupCreate" }
+      responses:
+        "201":
+          description: The preview.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Cleanup" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/cleanups/{cleanup_id}/confirm:
+    parameters:
+      - $ref: "#/components/parameters/CleanupID"
+    post:
+      tags: [cleanup]
+      operationId: confirmCleanup
+      summary: Start a cleanup
+      description: >-
+        Starts a preview. A cleanup in any other state is returned unchanged.
+      responses:
+        "200":
+          description: The cleanup.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Cleanup" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/cleanups/{cleanup_id}/stop:
+    parameters:
+      - $ref: "#/components/parameters/CleanupID"
+    post:
+      tags: [cleanup]
+      operationId: stopCleanup
+      summary: Stop a cleanup
+      description: >-
+        Stops a running one. What was done stays done. A cleanup in any other state is returned unchanged.
+      responses:
+        "200":
+          description: The cleanup.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Cleanup" }
         default: { $ref: "#/components/responses/Problem" }
   /v1/days/{date}:
     get:
@@ -404,8 +563,8 @@ paths:
       operationId: streamEvents
       summary: What changed
       description: >-
-        Server-sent events named messages and mailboxes, without data. Read the resource again
-        when one arrives.
+        Server-sent events named messages, mailboxes and cleanup, without data. Read the resource
+        again when one arrives. cleanup stands for the scans and the cleanups.
       responses:
         "200":
           description: The stream.
@@ -435,6 +594,13 @@ components:
       description: The message.
       schema: { type: string, format: uuid }
       example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e70
+    CleanupID:
+      name: cleanup_id
+      in: path
+      required: true
+      description: The cleanup.
+      schema: { type: string, format: uuid }
+      example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e73
   responses:
     Problem:
       description: Why the request failed.
@@ -477,6 +643,8 @@ components:
         - move_not_supported
         - archive_unknown
         - action_open
+        - trash_unknown
+        - scan_needed
     Locale:
       type: string
       description: A language of mail-manager.
@@ -565,10 +733,11 @@ components:
     Folder:
       type: object
       description: A folder of a mailbox.
-      required: [name, archive]
+      required: [name, archive, trash]
       properties:
         name: { type: string, description: The name at the server., example: Archive }
         archive: { type: boolean, description: The server marks it as the archive., example: true }
+        trash: { type: boolean, description: The server marks it as the trash., example: false }
     FolderList:
       type: object
       description: The folders without the inbox.
@@ -739,3 +908,118 @@ components:
       properties:
         text: { type: string, description: Plain text., example: "Hello, the invoice is attached." }
         truncated: { type: boolean, description: The mail is longer than what was read., example: false }
+    ScanState:
+      type: string
+      description: What a scan does.
+      enum: [running, done, failed]
+      example: running
+    Scan:
+      type: object
+      description: One reading of the whole inbox.
+      required: [state, read_count, total_count, started_at]
+      properties:
+        state: { $ref: "#/components/schemas/ScanState" }
+        read_count: { type: integer, description: Mails that are read., example: 400 }
+        total_count: { type: integer, description: Mails to read., example: 1200 }
+        started_at: { type: string, format: date-time, description: When it was started., example: "2026-12-25T08:00:00Z" }
+        finished_at: { type: string, format: date-time, description: When it ended., example: "2026-12-25T08:01:00Z" }
+        error_code: { type: string, description: Why it failed., example: connect_failed }
+    MailboxScan:
+      type: object
+      description: The scans of a mailbox. Both are left out before the first one.
+      properties:
+        finished: { $ref: "#/components/schemas/Scan" }
+        current: { $ref: "#/components/schemas/Scan" }
+    Sender:
+      type: object
+      description: The mails of one address in the inbox, at the time of the scan.
+      required: [id, sender_name, sender_address, total, unread, oldest, newest, unsubscribable]
+      properties:
+        id: { type: string, format: uuid, description: "The id, which changes with the next scan.", example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e72 }
+        sender_name: { type: string, description: The name of the newest mail., example: Weekly News }
+        sender_address: { type: string, description: The address in lower case., example: news@example.com }
+        total: { type: integer, description: Mails in the inbox., example: 120 }
+        unread: { type: integer, description: Not read yet., example: 80 }
+        oldest: { type: string, format: date-time, description: The arrival of the oldest mail., example: "2026-01-05T08:00:00Z" }
+        newest: { type: string, format: date-time, description: The arrival of the newest mail., example: "2026-12-20T08:00:00Z" }
+        unsubscribable: { type: boolean, description: A mail names an address to unsubscribe., example: true }
+    SenderPage:
+      type: object
+      description: A page of senders.
+      required: [items]
+      properties:
+        items:
+          type: array
+          description: The senders.
+          items: { $ref: "#/components/schemas/Sender" }
+        next_cursor: { type: string, description: Left out on the last page., example: MTIsMDE5NDVjNmUtN2IzYS03YzFlLTlkMmYtMWEyYjNjNGQ1ZTcy }
+    Unsubscribe:
+      type: object
+      description: The addresses a mail names to unsubscribe. Both can be left out.
+      properties:
+        web_url: { type: string, description: An https address., example: "https://news.example.com/unsubscribe?u=1" }
+        mail_url: { type: string, description: A mailto address., example: "mailto:leave@news.example.com" }
+    CleanupKind:
+      type: string
+      description: What a cleanup does. delete moves the mails to the trash.
+      enum: [archive, move, mark_read, delete]
+      example: delete
+    CleanupState:
+      type: string
+      description: Only a click turns a preview into running.
+      enum: [preview, running, done, failed, stopped]
+      example: running
+    CleanupCreate:
+      type: object
+      description: >-
+        Which mails and what happens to them. One of sender_id and older_than is required. With
+        both, both must match.
+      required: [kind]
+      properties:
+        kind: { $ref: "#/components/schemas/CleanupKind" }
+        target_folder: { type: string, maxLength: 500, description: Required for move and only for move., example: Invoices }
+        sender_id: { type: string, format: uuid, description: A sender of the list., example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e72 }
+        older_than:
+          type: string
+          format: date
+          description: Arrived before the start of this day in the time zone of the person.
+          example: "2026-09-01"
+    CleanupSample:
+      type: object
+      description: One mail of a preview. It is read from the server and not stored.
+      required: [sender_name, sender_address, subject, received_at]
+      properties:
+        sender_name: { type: string, description: The name of the sender., example: Weekly News }
+        sender_address: { type: string, description: The address of the sender., example: news@example.com }
+        subject: { type: string, description: The subject., example: Issue 42 }
+        received_at: { type: string, format: date-time, description: When it arrived., example: "2026-08-25T08:00:00Z" }
+    Cleanup:
+      type: object
+      description: A cleanup of an inbox.
+      required: [id, kind, state, total_count, processed_count, skipped_count, created_at]
+      properties:
+        id: { type: string, format: uuid, description: The id., example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e73 }
+        kind: { $ref: "#/components/schemas/CleanupKind" }
+        target_folder: { type: string, description: Where the mails go., example: Trash }
+        sender_address: { type: string, description: The chosen sender., example: news@example.com }
+        older_than: { type: string, format: date, description: The chosen date., example: "2026-09-01" }
+        state: { $ref: "#/components/schemas/CleanupState" }
+        total_count: { type: integer, description: The counted mails., example: 120 }
+        processed_count: { type: integer, description: Mails that are done., example: 100 }
+        skipped_count: { type: integer, description: "Of those, mails that had left the inbox before.", example: 2 }
+        created_at: { type: string, format: date-time, description: When the preview was made., example: "2026-12-25T08:00:00Z" }
+        finished_at: { type: string, format: date-time, description: When it ended., example: "2026-12-25T08:01:00Z" }
+        error_code: { type: string, description: Why it failed., example: scan_needed }
+        sample:
+          type: array
+          description: Up to ten of the newest mails, only in the answer to a new preview.
+          items: { $ref: "#/components/schemas/CleanupSample" }
+    CleanupList:
+      type: object
+      description: The last cleanups of a mailbox.
+      required: [items]
+      properties:
+        items:
+          type: array
+          description: The cleanups, the newest first.
+          items: { $ref: "#/components/schemas/Cleanup" }

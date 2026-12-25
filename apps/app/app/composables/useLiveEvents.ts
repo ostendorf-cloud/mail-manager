@@ -6,6 +6,7 @@ import { useQueryCache } from '@pinia/colada'
 export const staleKeys = {
   messages: [['messages']],
   mailboxes: [['mailboxes'], ['messages', 'day']],
+  cleanup: [['cleanup']],
 } as const
 
 export type StreamEvent = keyof typeof staleKeys
@@ -51,10 +52,12 @@ export function useLiveEvents() {
     stream = new EventSource(`${$settings.api_url}/v1/events`, { withCredentials: true })
     stream.addEventListener('messages', () => refresh('messages'))
     stream.addEventListener('mailboxes', () => refresh('mailboxes'))
+    stream.addEventListener('cleanup', () => refresh('cleanup'))
     stream.onopen = () => {
       if (lost) {
         refresh('messages')
         refresh('mailboxes')
+        refresh('cleanup')
       }
       lost = false
     }

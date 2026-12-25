@@ -333,7 +333,7 @@ func TestHeadersBeyondTheLimit(t *testing.T) {
 					if err := s.Verify(h.UID, h.MessageIDHash); err != nil {
 						t.Error(err)
 					}
-					if err := s.MarkRead(h.UID); err != nil {
+					if err := s.MarkRead([]uint32{h.UID}); err != nil {
 						t.Error(err)
 					}
 				}
