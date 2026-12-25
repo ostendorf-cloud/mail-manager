@@ -4,7 +4,8 @@ import { CheckCheck } from '@lucide/vue'
 import type { DayList, Group } from '@mail-manager/api-client'
 
 // One group of a day. The automatic messages show each mailing list as one entry of its own, and
-// the rest below. A group reads its messages only when it has some.
+// the rest below. A group reads its messages only when it has some. A message that needs the person
+// never has a proposal, so that group offers no "Confirm all".
 const props = defineProps<{ date: string; group: Group; count: number; lists?: DayList[] }>()
 const openLists = defineModel<string[]>('openLists', { default: () => [] })
 const { t } = useI18n()
@@ -38,7 +39,7 @@ function confirmAll() {
         <UiBadge variant="secondary" class="ml-1 align-middle">{{ number(count) }}</UiBadge>
       </h2>
       <UiButton
-        v-if="loose > 0 && group !== 'not_summarized'"
+        v-if="loose > 0 && group !== 'not_summarized' && group !== 'needs_you'"
         variant="outline"
         size="sm"
         class="max-md:h-11"
