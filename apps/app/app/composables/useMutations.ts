@@ -105,6 +105,17 @@ export function useMutations() {
       ),
   })
 
+  // A proposal and a draft change nothing that the app reads, so nothing is read again.
+  const proposeReply = useMutation({
+    mutation: async (input: { id: string; note: string }) =>
+      body(
+        await $api.POST('/v1/messages/{message_id}/reply-proposals', {
+          params: { path: { message_id: input.id } },
+          body: input.note.trim() ? { note: input.note } : {},
+        }),
+      ),
+  })
+
   const confirmCleanup = useMutation({
     mutation: async (id: string) =>
       body(await $api.POST('/v1/cleanups/{cleanup_id}/confirm', { params: { path: { cleanup_id: id } } })),
@@ -117,6 +128,16 @@ export function useMutations() {
     onSettled: () => refresh('cleanup'),
   })
 
+  const createDraft = useMutation({
+    mutation: async (input: { id: string; text: string }) =>
+      body(
+        await $api.POST('/v1/messages/{message_id}/drafts', {
+          params: { path: { message_id: input.id } },
+          body: { text: input.text },
+        }),
+      ),
+  })
+
   return {
     refresh,
     startScan,
@@ -124,6 +145,8 @@ export function useMutations() {
     previewCleanup,
     confirmCleanup,
     stopCleanup,
+    proposeReply,
+    createDraft,
     updateMe,
     deleteMe,
     createMailbox,

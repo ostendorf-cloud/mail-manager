@@ -266,6 +266,27 @@
       "noArchive": "To archive, choose an archive folder for this mailbox first.",
       "running": "An action for this message is still running.",
       "gone": "The mail is no longer in the inbox, so there is nothing to do here."
+    },
+    "reply": {
+      "title": "Reply",
+      "note": "Note for the model",
+      "noteHint": "Say what the reply shall say, for example: Accept, but at 15:00. With an empty field, the model answers the mail as it is.",
+      "propose": "Propose reply",
+      "waiting": "The model is writing. This can take up to two minutes.",
+      "recipient": "To",
+      "subject": "Subject",
+      "differs": "The reply goes to {recipient}, not to the sender {sender}. Check the address before you save.",
+      "text": "Text of the reply",
+      "textHint": "Read it before you save: a model can be wrong. The text exists only on this page until you save it.",
+      "save": "Save as draft",
+      "again": "Propose again",
+      "saved": "Saved as a draft in the folder {folder}. Send it from your mail program.",
+      "secondDraft": "Saving a changed text adds a second draft.",
+      "replace": {
+        "title": "Replace your text?",
+        "text": "A new proposal replaces the text that you edited.",
+        "button": "Replace text"
+      }
     }
   },
   "mailboxState": {
@@ -329,6 +350,18 @@
       "title": "Remove the mailbox {name}?",
       "text": "mail-manager deletes its stored messages, summaries and actions. The mail at your provider stays as it is.",
       "done": "The mailbox is removed."
+    },
+    "senderAddress": "Sender address",
+    "draftsFolder": "Drafts folder",
+    "replies": {
+      "action": "Replies",
+      "title": "Replies from {name}",
+      "text": "Choose the address that your drafts are from and the folder they are saved in.",
+      "addressHint": "Enter the address that you reply from. With an empty field, the user name is used when it is an address.",
+      "invalidAddress": "Enter a mail address without a name, for example alex{'@'}example.com.",
+      "folderHint": "Choose the folder for drafts of your mail program. Without one, no draft can be saved.",
+      "save": "Save settings",
+      "done": "The settings for replies are saved."
     }
   },
   "settings": {
@@ -395,7 +428,13 @@
       "actionOpen": "An action for this message is still running. Wait until it is done.",
       "unavailable": "The server cannot do this right now. Try again in a moment.",
       "trashUnknown": "The mail server names no folder as its trash. Archive or move the mails instead.",
-      "scanNeeded": "No matching mail is in the inbox, or the inbox has changed. Read the inbox again, then try again."
+      "scanNeeded": "No matching mail is in the inbox, or the inbox has changed. Read the inbox again, then try again.",
+      "recipientUnknown": "This mail has no address to reply to. Answer it in your mail program.",
+      "senderUnknown": "No sender address is set for this mailbox. Enter one under Mailboxes, with Replies.",
+      "draftsUnknown": "No drafts folder is chosen, or it no longer exists. Choose one under Mailboxes, with Replies.",
+      "draftUnconfirmed": "The connection ended while saving. Look into your drafts folder before you save again.",
+      "modelUnavailable": "The model did not answer. Try again in a few minutes.",
+      "modelUnusable": "The answer of the model cannot be used. Propose a reply again, or change your note."
     }
   }
 }
