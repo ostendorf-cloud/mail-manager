@@ -143,6 +143,9 @@ type env struct {
 	handler http.Handler
 	app     *pgxpool.Pool
 	admin   *pgxpool.Pool
+	bus     *events.Bus
+	// dead is where a mailbox on port 143 goes instead of the stub, when set.
+	dead int
 }
 
 type options struct {
@@ -204,8 +207,14 @@ func newEnv(t *testing.T, o options) *env {
 	// The stub listens on a free port, the mailbox is entered with the port of IMAPS.
 	dialer := &mailbox.Dialer{
 		PrivateHosts: []string{"127.0.0.1"}, Roots: roots, Timeout: 5 * time.Second,
-		DialPort: func(int) int { return mail.Port() },
+		DialPort: func(port int) int {
+			if port == 143 && e.dead != 0 {
+				return e.dead
+			}
+			return mail.Port()
+		},
 	}
+	e.bus = events.NewBus(e.app, logger)
 	signIn := auth.New(auth.Options{
 		Pool: e.app, Issuer: issuer.URL, ClientID: "mail-manager", ClientSecret: "browser-secret",
 		AllowedEmails: o.allowed, PublicURL: apiURL, SessionTTL: 10000 * time.Hour, Now: e.clock.Now,
@@ -216,7 +225,7 @@ func newEnv(t *testing.T, o options) *env {
 	})
 	e.handler = httpserver.New(httpserver.Options{
 		Logger: logger, MeterProvider: provider, Pool: e.app, Auth: signIn, Cipher: cipher, Dialer: dialer,
-		Events: events.NewBus(e.app, logger), Now: e.clock.Now, AppURL: appURL, AllowedHosts: []string{"api.example.com"},
+		Events: e.bus, KeepAlive: 50 * time.Millisecond, Now: e.clock.Now, AppURL: appURL, AllowedHosts: []string{"api.example.com"},
 	})
 	return e
 }

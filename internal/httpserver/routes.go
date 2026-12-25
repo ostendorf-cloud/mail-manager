@@ -3,6 +3,7 @@
 package httpserver
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"io"
@@ -88,8 +89,8 @@ func (s *server) signOut(w http.ResponseWriter, r *http.Request) {
 }
 
 const (
-	// keepAlive is how often the event stream sends a comment line.
-	keepAlive = 20 * time.Second
+	// defaultKeepAlive is how often the event stream sends a comment line.
+	defaultKeepAlive = 20 * time.Second
 	// writeDeadline is how long one write to the stream may take.
 	writeDeadline = 10 * time.Second
 )
@@ -118,7 +119,7 @@ func (s *server) streamEvents(w http.ResponseWriter, r *http.Request) {
 	if err := write(": connected\n\n"); err != nil {
 		return
 	}
-	ticker := time.NewTicker(keepAlive)
+	ticker := time.NewTicker(cmp.Or(s.KeepAlive, defaultKeepAlive))
 	defer ticker.Stop()
 	for {
 		var err error

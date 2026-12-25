@@ -38,6 +38,9 @@ type Options struct {
 	Logger *slog.Logger
 	// MeterProvider measures the requests. The default measures nothing.
 	MeterProvider metric.MeterProvider
+	// KeepAlive is how often the event stream sends a comment line and checks the session.
+	// Default 20s.
+	KeepAlive time.Duration
 	// Lifecycle tells /readyz about the shutdown. The default never ends.
 	Lifecycle *Lifecycle
 	// NewID makes a request ID. The default is 16 random bytes in hex.
