@@ -470,6 +470,7 @@
       "pushOff": "Notifications are off on this server.",
       "pushSubscriptionLimit": "10 browsers get notifications already. Remove one under Settings first.",
       "folderNotAllowed": "A rule cannot move mail into the trash or the junk folder by itself. Choose another folder.",
+      "folderUnavailable": "The folder cannot be opened. It may have been renamed or deleted in your mail program.",
       "runOpen": "This mailbox still works on a run. Wait until it is done, or stop it.",
       "runOutdated": "The server gave the mails of the inbox new numbers. Count the mails again."
     }

@@ -42,9 +42,10 @@ const byCode: Record<ErrorCode, string> = {
   run_open: messageKey('errors.code.runOpen'),
 }
 
-/** Codes that only a run of a rule stores. */
+/** Codes that only a run or an undo stores. */
 const stored: Record<string, string> = {
   run_outdated: messageKey('errors.code.runOutdated'),
+  folder_unavailable: messageKey('errors.code.folderUnavailable'),
 }
 
 /**

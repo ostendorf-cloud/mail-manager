@@ -470,6 +470,7 @@
       "pushOff": "Auf diesem Server sind Benachrichtigungen aus.",
       "pushSubscriptionLimit": "Schon 10 Browser bekommen Benachrichtigungen. Entferne zuerst einen unter Einstellungen.",
       "folderNotAllowed": "Eine Regel kann Mails nicht selbst in den Papierkorb oder in den Spam-Ordner verschieben. Wähle einen anderen Ordner.",
+      "folderUnavailable": "Der Ordner lässt sich nicht öffnen. Vielleicht wurde er in deinem Mailprogramm umbenannt oder gelöscht.",
       "runOpen": "In diesem Postfach läuft noch ein Lauf. Warte, bis er fertig ist, oder halte ihn an.",
       "runOutdated": "Der Server hat den Mails im Posteingang neue Nummern gegeben. Zähle die Mails erneut."
     }
