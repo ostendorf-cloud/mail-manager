@@ -98,7 +98,7 @@ func TestLoadServiceModel(t *testing.T) {
 	if err := os.WriteFile(file, []byte("from-a-file\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	// Without an address no mail leaves the server, and the other settings are not read.
+	// Without an address no mail goes to a model, and the other settings are not read.
 	env := complete()
 	env["MAIL_MANAGER_AI_DAILY_MESSAGES"] = "x"
 	if got, err := load(env); err != nil || got.AI.BaseURL != "" || got.SyncInterval != 15*time.Minute {
@@ -144,5 +144,71 @@ func TestLoadServiceRefusesModelSettings(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), tc.name) || strings.Contains(err.Error(), "hunter2") {
 			t.Errorf("%s=%q: error = %v, want one that names it", tc.name, tc.value, err)
 		}
+	}
+}
+
+// vapidKey is the number 1, a valid key for tests only.
+const vapidKey = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAE" //nolint:gosec // Made up.
+
+func TestLoadServicePush(t *testing.T) {
+	t.Parallel()
+	off, err := load(complete())
+	if err != nil || off.Push != (config.Push{}) {
+		t.Fatalf("without settings: %v %v", off.Push, err)
+	}
+	file := filepath.Join(t.TempDir(), "key")
+	if err := os.WriteFile(file, []byte(vapidKey+"=\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for name, settings := range map[string]map[string]string{
+		"URL form":         {"MAIL_MANAGER_VAPID_PRIVATE_KEY": vapidKey, "MAIL_MANAGER_VAPID_SUBJECT": "mailto:user@example.com"},
+		"standard, padded": {"MAIL_MANAGER_VAPID_PRIVATE_KEY": vapidKey + "=", "MAIL_MANAGER_VAPID_SUBJECT": "https://example.com/contact"},
+		"read from a file": {"MAIL_MANAGER_VAPID_PRIVATE_KEY_FILE": file, "MAIL_MANAGER_VAPID_SUBJECT": "mailto:user@example.com"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			env := complete()
+			maps.Copy(env, settings)
+			got, err := load(env)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Push.PrivateKey.Reveal() != vapidKey || got.Push.Subject != settings["MAIL_MANAGER_VAPID_SUBJECT"] {
+				t.Errorf("push settings: subject %q", got.Push.Subject)
+			}
+			if printed := fmt.Sprintf("%v %+v %#v", got.Push, got.Push, got.Push); strings.Contains(printed, vapidKey) {
+				t.Errorf("the key is printed: %s", printed)
+			}
+		})
+	}
+}
+
+func TestLoadServiceRefusesPushSettings(t *testing.T) {
+	t.Parallel()
+	const subject = "mailto:user@example.com"
+	zero := base64.StdEncoding.EncodeToString(make([]byte, 32))
+	short := base64.StdEncoding.EncodeToString([]byte("too short"))
+	for name, tc := range map[string]struct{ key, subject, want string }{
+		"only the key":     {vapidKey, "", "MAIL_MANAGER_VAPID_SUBJECT"},
+		"only the subject": {"", subject, "MAIL_MANAGER_VAPID_PRIVATE_KEY"},
+		"not Base64":       {"not a key!", subject, "MAIL_MANAGER_VAPID_PRIVATE_KEY"},
+		"too short":        {short, subject, "MAIL_MANAGER_VAPID_PRIVATE_KEY"},
+		"zero":             {zero, subject, "MAIL_MANAGER_VAPID_PRIVATE_KEY"},
+		"no scheme":        {vapidKey, "user@example.com", "MAIL_MANAGER_VAPID_SUBJECT"},
+		"plain HTTP":       {vapidKey, "http://example.com", "MAIL_MANAGER_VAPID_SUBJECT"},
+		"empty mailto":     {vapidKey, "mailto:", "MAIL_MANAGER_VAPID_SUBJECT"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			env := complete()
+			env["MAIL_MANAGER_VAPID_PRIVATE_KEY"], env["MAIL_MANAGER_VAPID_SUBJECT"] = tc.key, tc.subject
+			_, err := load(env)
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("error = %v, want one about %s", err, tc.want)
+			}
+			if tc.key != "" && strings.Contains(err.Error(), tc.key) {
+				t.Errorf("the error repeats the key: %v", err)
+			}
+		})
 	}
 }

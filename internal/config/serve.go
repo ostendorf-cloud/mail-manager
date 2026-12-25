@@ -3,7 +3,9 @@
 package config
 
 import (
+	"crypto/ecdh"
 	"crypto/x509"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"net"
@@ -34,7 +36,15 @@ type Database struct {
 	Wait time.Duration
 }
 
-// AI says which model is asked. An empty BaseURL means that no mail leaves the server.
+// Push holds what web push needs. An empty PrivateKey means that notifications are off.
+type Push struct {
+	// PrivateKey is the VAPID key, 32 bytes in the Base64 URL form without padding.
+	PrivateKey secret.String
+	// Subject is the mailto: or https: address that the push services may contact.
+	Subject string
+}
+
+// AI says which model is asked. An empty BaseURL means that no mail goes to a model.
 type AI struct {
 	BaseURL string
 	Model   string
@@ -70,6 +80,7 @@ type Service struct {
 	// system ones alone.
 	MailRoots *x509.CertPool
 	AI        AI
+	Push      Push
 }
 
 type reader struct {
@@ -142,6 +153,49 @@ func (r *reader) model() AI {
 		s.DailyMessages = n
 	}
 	return s
+}
+
+// push reads the settings of web push: both or none. No error repeats the key.
+func (r *reader) push() Push {
+	// optionalSecret reports a key that is set twice or whose file cannot be read.
+	before := len(r.errs)
+	key := r.optionalSecret("VAPID_PRIVATE_KEY")
+	unread := len(r.errs) > before
+	subject := r.value("VAPID_SUBJECT")
+	switch {
+	case unread || (key == "" && subject == ""):
+		return Push{}
+	case key == "":
+		r.fail("VAPID_PRIVATE_KEY", "is required with %sVAPID_SUBJECT", Prefix)
+		return Push{}
+	case subject == "":
+		r.fail("VAPID_SUBJECT", "is required with %sVAPID_PRIVATE_KEY", Prefix)
+	case !contact(subject):
+		r.fail("VAPID_SUBJECT", "want an address such as mailto:user@example.com or https://example.com")
+	}
+	// The standard and the URL form of Base64, with or without padding.
+	text := strings.NewReplacer("+", "-", "/", "_").Replace(strings.TrimRight(strings.TrimSpace(key.Reveal()), "="))
+	raw, err := base64.RawURLEncoding.DecodeString(text)
+	if err == nil {
+		_, err = ecdh.P256().NewPrivateKey(raw)
+	}
+	if err != nil {
+		r.fail("VAPID_PRIVATE_KEY", "want a key of 32 bytes in Base64, for example from `openssl rand -base64 32`")
+		return Push{}
+	}
+	return Push{PrivateKey: secret.String(base64.RawURLEncoding.EncodeToString(raw)), Subject: subject}
+}
+
+// contact reports whether a push service can use the address to reach the operator.
+func contact(address string) bool {
+	u, err := url.Parse(address)
+	if err != nil {
+		return false
+	}
+	if u.Scheme == "mailto" {
+		return strings.HasPrefix(address, "mailto:") && strings.Contains(u.Opaque, "@")
+	}
+	return strings.HasPrefix(address, "https://") && u.Host != "" && u.User == nil
 }
 
 // LoadAI reads the settings of the model, which is all that the check of a model needs.
@@ -245,6 +299,7 @@ func LoadService(getenv Getenv) (Service, error) {
 		PrivateMailHosts:   r.list("PRIVATE_MAIL_HOSTS"),
 		MailRoots:          r.mailRoots(),
 		AI:                 r.model(),
+		Push:               r.push(),
 	}
 	public, app := r.web("PUBLIC_URL"), r.web("APP_URL")
 	s.PublicURL, s.AppURL = public.String(), app.String()

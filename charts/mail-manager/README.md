@@ -46,7 +46,7 @@ Kubernetes: `>=1.30.0-0`
 | api.affinity | object | `{}` | Affinity of the pod. |
 | api.aiApiKeySecretKey | string | `"apiKey"` | Key in that Secret. |
 | api.aiApiKeySecretName | string | `""` | Name of the existing Secret with the key of the model API (`MAIL_MANAGER_AI_API_KEY`). Empty sends no key. |
-| api.aiBaseUrl | string | `""` | Address of an OpenAI compatible API (`MAIL_MANAGER_AI_BASE_URL`), for example `https://llm.example.com/v1`. Empty means that no mail leaves the server. |
+| api.aiBaseUrl | string | `""` | Address of an OpenAI compatible API (`MAIL_MANAGER_AI_BASE_URL`), for example `https://llm.example.com/v1`. Empty means that no mail goes to a model. |
 | api.aiDailyMessages | int | `300` | Most mails of one person and day that the model summarizes (`MAIL_MANAGER_AI_DAILY_MESSAGES`), 0 to 100000. Replies a person asks for do not count. Used with `api.aiBaseUrl`. |
 | api.aiModel | string | `""` | Name of the model (`MAIL_MANAGER_AI_MODEL`). Required with `api.aiBaseUrl`. |
 | api.allowedEmails | list | `[]` | E-mail addresses that may sign in (`MAIL_MANAGER_ALLOWED_EMAILS`). Required. |

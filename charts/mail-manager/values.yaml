@@ -166,7 +166,7 @@ api:
   mailCaConfigMapName: ""
   # -- Key in that ConfigMap.
   mailCaConfigMapKey: "ca.crt"
-  # -- Address of an OpenAI compatible API (`MAIL_MANAGER_AI_BASE_URL`), for example `https://llm.example.com/v1`. Empty means that no mail leaves the server.
+  # -- Address of an OpenAI compatible API (`MAIL_MANAGER_AI_BASE_URL`), for example `https://llm.example.com/v1`. Empty means that no mail goes to a model.
   aiBaseUrl: ""
   # -- Name of the model (`MAIL_MANAGER_AI_MODEL`). Required with `api.aiBaseUrl`.
   aiModel: ""
