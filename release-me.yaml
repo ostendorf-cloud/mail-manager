@@ -1,3 +1,15 @@
 # SPDX-License-Identifier: Elastic-2.0
 # Pull requests are squash merged: one commit on the default branch is one entry.
 changelog-source: squash
+# Below 1.0.0 a break raises the minor version.
+bump-minor-pre-major: true
+# A release stays a draft until the workflow has pushed and signed the images and the chart.
+github-release-draft-until-assets-attach: true
+# The only file that holds the version. The images take it from the tag, so the chart is the
+# one place a release rewrites.
+files:
+  - path: charts/mail-manager/Chart.yaml
+    updater: helm
+  - path: charts/mail-manager/Chart.yaml
+    updater: yaml
+    key: appVersion

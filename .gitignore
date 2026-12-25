@@ -110,6 +110,7 @@ $RECYCLE.BIN/
 # endregion
 
 # Own lines
+dist/
 .tmp/
 *.pem
 *.key

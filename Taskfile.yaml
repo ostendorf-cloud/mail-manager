@@ -318,6 +318,50 @@ tasks:
     cmds:
       - helm-docs --chart-search-root charts --log-level error
 
+  release:verify:
+    desc: Check that RELEASE_TAG is on main and matches the versions of the chart. Runs only in the release workflow.
+    cmds:
+      - python scripts/release.py verify
+
+  release:verify-release:
+    desc: The same as release:verify, and the tag must have a GitHub release, draft or not. For a manual run, with a token that has push access.
+    cmds:
+      - python scripts/release.py verify-release
+
+  release:image:
+    desc: Build one release image (api, web or docs) locally for amd64 and arm64 with QEMU, without pushing. Needs RELEASE_TAG and REPO_OWNER.
+    vars:
+      NAME: '{{.NAME | default "api"}}'
+    cmds:
+      - python scripts/release.py image {{.NAME}}
+
+  release:image-platform:
+    desc: Build one platform (linux/amd64 or linux/arm64) of a release image and push it by digest. Runs only in the release workflow, needs RELEASE_TAG and REPO_OWNER.
+    vars:
+      NAME: '{{.NAME | default "api"}}'
+      PLATFORM: '{{.PLATFORM | default "linux/amd64"}}'
+    cmds:
+      - python scripts/release.py image-platform {{.NAME}} {{.PLATFORM}}
+
+  release:image-manifest:
+    desc: Create the index of a release image from the digests of its platforms, tag it with the version and sign it. Runs only in the release workflow, needs RELEASE_TAG and REPO_OWNER.
+    vars:
+      NAME: '{{.NAME | default "api"}}'
+    cmds:
+      - python scripts/release.py image-manifest {{.NAME}}
+
+  release:chart:
+    desc: Package the chart into dist/. With PUBLISH=true push it as OCI and sign it. Needs RELEASE_TAG and REPO_OWNER.
+    vars:
+      PUBLISH: '{{.PUBLISH | default "false"}}'
+    cmds:
+      - python scripts/release.py {{if eq .PUBLISH "true"}}--publish {{end}}chart
+
+  release:publish:
+    desc: Make the draft GitHub release public once the images and the chart are in the registry. Runs only in the release workflow.
+    cmds:
+      - python scripts/release.py publish
+
   install:helm-unittest:
     desc: Install the helm-unittest plugin at a pinned version into .tmp/helm-plugins, after a checksum check
     run: once
