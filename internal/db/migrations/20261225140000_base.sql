@@ -69,7 +69,8 @@ CREATE TABLE mailboxes (
     next_sync_at     timestamptz NOT NULL DEFAULT now(),
     lease_expires_at timestamptz,
     last_synced_at   timestamptz,
-    -- Until then no action is carried out here, because the server could not be reached.
+    -- Set while the inbox cannot be opened. Until then no action is carried out here, and
+    -- afterwards the mailboxes without a failure come first.
     actions_paused_until timestamptz,
     error_code       text CHECK (char_length(error_code) <= 64),
     created_at       timestamptz NOT NULL DEFAULT now(),
@@ -176,7 +177,9 @@ AS $$
     RETURNING m.id, m.user_id
 $$;
 
--- With p_mailbox the next action of that mailbox, so one connection carries out several.
+-- With p_mailbox the next action of that mailbox, so one connection carries out several. A mailbox
+-- that failed comes after those that did not, however old its clicks are, and the failed ones take
+-- turns: the one that failed longest ago is next.
 CREATE FUNCTION mail_manager_claim_action(p_now timestamptz, p_lease_until timestamptz, p_mailbox uuid)
 RETURNS TABLE (id uuid, user_id uuid, mailbox_id uuid)
 LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public
@@ -188,7 +191,7 @@ AS $$
          WHERE a.state = 'confirmed' AND (a.lease_expires_at IS NULL OR a.lease_expires_at < p_now)
            AND (p_mailbox IS NULL OR m.mailbox_id = p_mailbox)
            AND (b.actions_paused_until IS NULL OR b.actions_paused_until <= p_now)
-         ORDER BY a.decided_at, a.id
+         ORDER BY b.actions_paused_until NULLS FIRST, a.decided_at, a.id
          LIMIT 1
            FOR UPDATE OF a SKIP LOCKED
     )

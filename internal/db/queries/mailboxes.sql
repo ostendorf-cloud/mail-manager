@@ -23,7 +23,7 @@ WHERE user_id = @user_id AND id = @id;
 
 -- name: UpdateMailboxPassword :execrows
 UPDATE mailboxes SET password = @password, key_id = @key_id, state = 'active', error_code = NULL,
-       next_sync_at = @next_sync_at, updated_at = now()
+       actions_paused_until = NULL, next_sync_at = @next_sync_at, updated_at = now()
 WHERE user_id = @user_id AND id = @id;
 
 -- name: DeleteMailbox :execrows
@@ -55,6 +55,7 @@ UPDATE mailboxes SET state = 'sign_in_failed', error_code = 'sign_in_failed', le
 WHERE user_id = @user_id AND id = @id AND password = @password;
 
 -- name: PauseMailboxActions :exec
+-- Without a time, the mailbox counts as one that never failed.
 UPDATE mailboxes SET actions_paused_until = @until, updated_at = now() WHERE user_id = @user_id AND id = @id;
 
 -- name: ClaimMailbox :many

@@ -5,6 +5,8 @@ package worker
 import (
 	"context"
 	"errors"
+	"fmt"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -23,6 +25,9 @@ type claim = sqlcgen.ClaimActionRow
 // errUnreachable ends the work on one mailbox, after its actions were paused.
 var errUnreachable = errors.New("the mailbox cannot be reached")
 
+// mailboxFailures are the errors that every action of a mailbox would meet.
+var mailboxFailures = []error{mailbox.ErrConnect, mailbox.ErrTLS, mailbox.ErrInbox, mailbox.ErrHostNotAllowed}
+
 func (w *Worker) claimAction(ctx context.Context, mailboxID *uuid.UUID) (claim, bool, error) {
 	now := w.Now()
 	claimed, err := sqlcgen.New(w.Pool).ClaimAction(ctx, sqlcgen.ClaimActionParams{Now: now, LeaseUntil: now.Add(actionLease), Mailbox: mailboxID})
@@ -33,8 +38,8 @@ func (w *Worker) claimAction(ctx context.Context, mailboxID *uuid.UUID) (claim, 
 }
 
 // ActNext claims the next confirmed action and carries it out, together with the other confirmed
-// actions of the same mailbox. It reports false when there is none. A server that cannot be reached
-// pauses the actions of its mailbox, so they do not hold up those of other mailboxes.
+// actions of the same mailbox. It reports false when there is none. An inbox that cannot be opened
+// pauses the actions of its mailbox and puts it behind the others, so it does not hold them up.
 func (w *Worker) ActNext(ctx context.Context) (bool, error) {
 	c, ok, err := w.claimAction(ctx, nil)
 	if err != nil || !ok {
@@ -60,6 +65,11 @@ func (w *Worker) ActNext(ctx context.Context) (bool, error) {
 	if err != nil {
 		return true, reached(w.give(ctx, c, err))
 	}
+	if box.ActionsPausedUntil != nil {
+		if err := w.pause(ctx, c, nil); err != nil {
+			return true, err
+		}
+	}
 	for n := 1; ; n++ {
 		if err := w.act(ctx, session, inbox, box, c); err != nil {
 			return true, reached(err)
@@ -81,30 +91,45 @@ func reached(err error) error {
 	return err
 }
 
-// give ends an action that could not be tried. A server that cannot be reached pauses the whole
-// mailbox and gives errUnreachable. Only the action that was tried uses up one of its maxAttempts.
+// give ends an action that could not be tried. A failure of the whole mailbox pauses it and gives
+// errUnreachable, and only the action that was tried uses up one of its maxAttempts. An error that
+// is not one of the mail server fails the action and is returned, so it is logged.
 func (w *Worker) give(ctx context.Context, c claim, cause error) error {
 	code := mailbox.Code(cause)
-	if errors.Is(cause, mailbox.ErrConnect) {
-		var attempts int32
-		until := w.Now().Add(actionLease)
-		err := db.InUserTx(ctx, w.Pool, c.UserID, func(q *sqlcgen.Queries) error {
-			if err := q.PauseMailboxActions(ctx, sqlcgen.PauseMailboxActionsParams{UserID: c.UserID, ID: c.MailboxID, Until: &until}); err != nil {
-				return err
-			}
-			a, err := q.GetAction(ctx, sqlcgen.GetActionParams{UserID: c.UserID, ID: c.ID})
-			attempts = a.Attempts
-			return err
-		})
-		if err == nil && attempts >= maxAttempts {
-			err = w.finish(ctx, c, "failed", code, nil)
+	if !slices.ContainsFunc(mailboxFailures, func(target error) bool { return errors.Is(cause, target) }) {
+		err := w.finish(ctx, c, "failed", code, nil)
+		if code == mailbox.CodeInternal {
+			return errors.Join(fmt.Errorf("carry out action %s: %w", c.ID, cause), err)
 		}
-		if err != nil {
-			return err
-		}
-		return errUnreachable
+		return err
 	}
-	return w.finish(ctx, c, "failed", code, nil)
+	until := w.Now().Add(actionLease)
+	if err := w.pause(ctx, c, &until); err != nil {
+		return err
+	}
+	var attempts int32
+	err := db.InUserTx(ctx, w.Pool, c.UserID, func(q *sqlcgen.Queries) error {
+		if err := q.ReleaseAction(ctx, sqlcgen.ReleaseActionParams{UserID: c.UserID, ID: c.ID}); err != nil {
+			return err
+		}
+		a, err := q.GetAction(ctx, sqlcgen.GetActionParams{UserID: c.UserID, ID: c.ID})
+		attempts = a.Attempts
+		return err
+	})
+	if err == nil && attempts >= maxAttempts {
+		err = w.finish(ctx, c, "failed", code, nil)
+	}
+	if err != nil {
+		return err
+	}
+	return errUnreachable
+}
+
+// pause sets until when the mailbox of the action waits. Nil marks it as working again.
+func (w *Worker) pause(ctx context.Context, c claim, until *time.Time) error {
+	return db.InUserTx(ctx, w.Pool, c.UserID, func(q *sqlcgen.Queries) error {
+		return q.PauseMailboxActions(ctx, sqlcgen.PauseMailboxActionsParams{UserID: c.UserID, ID: c.MailboxID, Until: until})
+	})
 }
 
 // finish stores how an action ended. extra runs in the same transaction.

@@ -26,6 +26,11 @@ WHERE user_id = @user_id AND id = @id AND state = 'proposed';
 UPDATE actions SET state = @state, error_code = @error_code, finished_at = @now, lease_expires_at = NULL, updated_at = now()
 WHERE user_id = @user_id AND id = @id AND state = 'confirmed';
 
+-- name: ReleaseAction :exec
+-- An action that stays confirmed is free again. The pause of its mailbox holds it back.
+UPDATE actions SET lease_expires_at = NULL, updated_at = now()
+WHERE user_id = @user_id AND id = @id AND state = 'confirmed';
+
 -- name: ClaimAction :many
 SELECT id::uuid AS id, user_id::uuid AS user_id, mailbox_id::uuid AS mailbox_id
 FROM mail_manager_claim_action(@now::timestamptz, @lease_until::timestamptz, sqlc.narg('mailbox')::uuid);

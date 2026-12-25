@@ -234,6 +234,7 @@ type PauseMailboxActionsParams struct {
 	ID     uuid.UUID
 }
 
+// Without a time, the mailbox counts as one that never failed.
 func (q *Queries) PauseMailboxActions(ctx context.Context, arg PauseMailboxActionsParams) error {
 	_, err := q.db.Exec(ctx, pauseMailboxActions, arg.Until, arg.UserID, arg.ID)
 	return err
@@ -332,7 +333,7 @@ func (q *Queries) SyncMailboxNow(ctx context.Context, arg SyncMailboxNowParams) 
 
 const updateMailboxPassword = `-- name: UpdateMailboxPassword :execrows
 UPDATE mailboxes SET password = $1, key_id = $2, state = 'active', error_code = NULL,
-       next_sync_at = $3, updated_at = now()
+       actions_paused_until = NULL, next_sync_at = $3, updated_at = now()
 WHERE user_id = $4 AND id = $5
 `
 

@@ -205,3 +205,19 @@ func (q *Queries) InsertAction(ctx context.Context, arg InsertActionParams) (int
 	}
 	return result.RowsAffected(), nil
 }
+
+const releaseAction = `-- name: ReleaseAction :exec
+UPDATE actions SET lease_expires_at = NULL, updated_at = now()
+WHERE user_id = $1 AND id = $2 AND state = 'confirmed'
+`
+
+type ReleaseActionParams struct {
+	UserID uuid.UUID
+	ID     uuid.UUID
+}
+
+// An action that stays confirmed is free again. The pause of its mailbox holds it back.
+func (q *Queries) ReleaseAction(ctx context.Context, arg ReleaseActionParams) error {
+	_, err := q.db.Exec(ctx, releaseAction, arg.UserID, arg.ID)
+	return err
+}
