@@ -316,7 +316,7 @@ func (w *Worker) store(ctx context.Context, box sqlcgen.Mailbox, validity int64,
 			n, err = q.InsertMessage(ctx, sqlcgen.InsertMessageParams{
 				ID: uuid.Must(uuid.NewV7()), UserID: box.UserID, MailboxID: box.ID, UidValidity: validity, Uid: int64(h.UID),
 				MessageIDHash: h.MessageIDHash, SenderName: h.SenderName, SenderAddress: h.SenderAddress, Subject: h.Subject,
-				ReceivedAt: h.ReceivedAt, Seen: h.Seen, ListID: h.ListID, GithubReason: h.GitHubReason, Automated: h.Automated,
+				ReceivedAt: h.ReceivedAt, Seen: h.Seen, ListID: h.ListID, GithubReason: h.GitHubReason, Automated: h.Automated, Recipients: []string{},
 				State: state, Category: category, CreatedAt: w.Now(),
 			})
 			if err != nil {

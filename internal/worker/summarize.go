@@ -139,10 +139,10 @@ func (w *Worker) unusable(ctx context.Context, userID, id uuid.UUID) error {
 func (w *Worker) save(ctx context.Context, box sqlcgen.Mailbox, id uuid.UUID, v triage.Verdict) error {
 	now := w.Now()
 	return db.InUserTx(ctx, w.Pool, box.UserID, func(q *sqlcgen.Queries) error {
-		n, err := q.SaveSummary(ctx, sqlcgen.SaveSummaryParams{
+		saved, err := q.SaveSummary(ctx, sqlcgen.SaveSummaryParams{
 			UserID: box.UserID, ID: id, Category: &v.Category, Summary: v.Summary, Model: w.Triage.Model(), Now: &now,
 		})
-		if err != nil || n == 0 {
+		if err != nil || len(saved) == 0 {
 			return err
 		}
 		// The mailbox may have been read since the run began.

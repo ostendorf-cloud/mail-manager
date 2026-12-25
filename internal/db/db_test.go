@@ -5,6 +5,7 @@ package db_test
 import (
 	"database/sql"
 	"errors"
+	"fmt"
 	"log/slog"
 	"os"
 	"slices"
@@ -136,6 +137,20 @@ func seedCleanup(t *testing.T, p *pgxpool.Pool, ids person) {
 	})
 }
 
+// seedRules adds what the migration of the rules brought, with a mail that a rule decided.
+func seedRules(t *testing.T, p *pgxpool.Pool, ids person) {
+	t.Helper()
+	rule := uuid.New()
+	insert(t, p, []statement{
+		{`INSERT INTO rules (id, user_id, mailbox_id, position, sender, category, action)
+			VALUES ($1, $2, $3, 1, 's', 'info', 'mark_read')`, []any{rule, ids.user, ids.mailbox}},
+		{`INSERT INTO refused_suggestions (id, user_id, mailbox_id, fingerprint)
+			VALUES ($1, $2, $3, sha256('f'))`, []any{uuid.New(), ids.user, ids.mailbox}},
+		{`UPDATE messages SET rule_id = $1, state = 'ruled' WHERE id = $2`, []any{rule, ids.message}},
+		{`UPDATE actions SET proposed_by = 'rule' WHERE id = $1`, []any{ids.action}},
+	})
+}
+
 // The role of the server reads and changes only the rows of the person of the transaction, also
 // with a query without a filter.
 func TestRowLevelSecurity(t *testing.T) {
@@ -145,6 +160,8 @@ func TestRowLevelSecurity(t *testing.T) {
 	alice, bob := seed(t, owner, "alice"), seed(t, owner, "bob")
 	seedCleanup(t, owner, alice)
 	seedCleanup(t, owner, bob)
+	seedRules(t, owner, alice)
+	seedRules(t, owner, bob)
 
 	asUser := func(user uuid.UUID, fn func(tx pgx.Tx)) {
 		tx, err := app.Begin(t.Context())
@@ -301,12 +318,13 @@ func TestMigrationsUpDownUp(t *testing.T) {
 		}
 		apply(true)
 		up := snapshot(t, p)
-		// Down of the first migration dropped its rows, so the second one needs rows of its own.
+		// "Down" of the first migration empties the database, so each one gets rows of its own.
+		ids := seed(t, p, fmt.Sprintf("rows %d", i))
 		switch i {
-		case 0:
-			seed(t, p, "rows")
 		case 1:
-			seedCleanup(t, p, seed(t, p, "rows"))
+			seedRules(t, p, ids)
+		case 2:
+			seedCleanup(t, p, ids)
 		}
 		apply(false)
 		if diff := cmp.Diff(before, snapshot(t, p)); diff != "" {
