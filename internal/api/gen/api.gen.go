@@ -19,16 +19,19 @@ import (
 
 // Defines values for ActionProposedBy.
 const (
-	Model  ActionProposedBy = "model"
-	Person ActionProposedBy = "person"
+	ActionProposedByModel  ActionProposedBy = "model"
+	ActionProposedByPerson ActionProposedBy = "person"
+	ActionProposedByRule   ActionProposedBy = "rule"
 )
 
 // Valid indicates whether the value is a known member of the ActionProposedBy enum.
 func (e ActionProposedBy) Valid() bool {
 	switch e {
-	case Model:
+	case ActionProposedByModel:
 		return true
-	case Person:
+	case ActionProposedByPerson:
+		return true
+	case ActionProposedByRule:
 		return true
 	default:
 		return false
@@ -161,6 +164,30 @@ func (e CleanupState) Valid() bool {
 	}
 }
 
+// Defines values for GitHubKind.
+const (
+	Ci          GitHubKind = "ci"
+	Issue       GitHubKind = "issue"
+	PullRequest GitHubKind = "pull_request"
+	Release     GitHubKind = "release"
+)
+
+// Valid indicates whether the value is a known member of the GitHubKind enum.
+func (e GitHubKind) Valid() bool {
+	switch e {
+	case Ci:
+		return true
+	case Issue:
+		return true
+	case PullRequest:
+		return true
+	case Release:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Group.
 const (
 	GroupAutomated     Group = "automated"
@@ -229,6 +256,7 @@ const (
 	MessageStateFailed     MessageState = "failed"
 	MessageStateGrouped    MessageState = "grouped"
 	MessageStatePending    MessageState = "pending"
+	MessageStateRuled      MessageState = "ruled"
 	MessageStateSummarized MessageState = "summarized"
 )
 
@@ -240,6 +268,8 @@ func (e MessageState) Valid() bool {
 	case MessageStateGrouped:
 		return true
 	case MessageStatePending:
+		return true
+	case MessageStateRuled:
 		return true
 	case MessageStateSummarized:
 		return true
@@ -271,6 +301,7 @@ const (
 	ProblemCodeNotFound           ProblemCode = "not_found"
 	ProblemCodeRateLimited        ProblemCode = "rate_limited"
 	ProblemCodeRecipientUnknown   ProblemCode = "recipient_unknown"
+	ProblemCodeRuleLimit          ProblemCode = "rule_limit"
 	ProblemCodeScanNeeded         ProblemCode = "scan_needed"
 	ProblemCodeSenderUnknown      ProblemCode = "sender_unknown"
 	ProblemCodeSignInFailed       ProblemCode = "sign_in_failed"
@@ -326,6 +357,8 @@ func (e ProblemCode) Valid() bool {
 		return true
 	case ProblemCodeRecipientUnknown:
 		return true
+	case ProblemCodeRuleLimit:
+		return true
 	case ProblemCodeScanNeeded:
 		return true
 	case ProblemCodeSenderUnknown:
@@ -374,6 +407,48 @@ func (e ResultResult) Valid() bool {
 	case ResultResultNotFound:
 		return true
 	case ResultResultNotOpen:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RuleAction.
+const (
+	RuleActionArchive  RuleAction = "archive"
+	RuleActionKeep     RuleAction = "keep"
+	RuleActionMarkRead RuleAction = "mark_read"
+	RuleActionMove     RuleAction = "move"
+)
+
+// Valid indicates whether the value is a known member of the RuleAction enum.
+func (e RuleAction) Valid() bool {
+	switch e {
+	case RuleActionArchive:
+		return true
+	case RuleActionKeep:
+		return true
+	case RuleActionMarkRead:
+		return true
+	case RuleActionMove:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RulePlace.
+const (
+	First RulePlace = "first"
+	Last  RulePlace = "last"
+)
+
+// Valid indicates whether the value is a known member of the RulePlace enum.
+func (e RulePlace) Valid() bool {
+	switch e {
+	case First:
+		return true
+	case Last:
 		return true
 	default:
 		return false
@@ -654,7 +729,7 @@ type Content struct {
 
 // Day One day.
 type Day struct {
-	// Counts How many messages each group has. The messages of lists count as automated.
+	// Counts How many messages each group has. A message counts in its category. The messages of lists count as automated unless a rule says otherwise.
 	Counts DayCounts `json:"counts"`
 
 	// Date The day.
@@ -669,7 +744,7 @@ type Day struct {
 	Mailboxes []Mailbox `json:"mailboxes"`
 }
 
-// DayCounts How many messages each group has. The messages of lists count as automated.
+// DayCounts How many messages each group has. A message counts in its category. The messages of lists count as automated unless a rule says otherwise.
 type DayCounts struct {
 	// Automated Automatic messages.
 	//
@@ -713,6 +788,11 @@ type DayList struct {
 	//
 	// Example: project.example.github.com
 	ListId string `json:"list_id"`
+
+	// OpenProposals Messages with a proposal that waits for a click.
+	//
+	// Example: 400
+	OpenProposals int `json:"open_proposals"`
 
 	// Unread Not read yet.
 	//
@@ -759,6 +839,19 @@ type Folder struct {
 	Trash bool `json:"trash"`
 }
 
+// FolderCreate A new folder.
+type FolderCreate struct {
+	// Name The name without the separator of the server.
+	//
+	// Example: GitHub
+	Name string `json:"name"`
+
+	// Parent The folder it goes into.
+	//
+	// Example: Archive
+	Parent *string `json:"parent,omitempty"`
+}
+
 // FolderList The folders without the inbox.
 type FolderList struct {
 	// Items The folders.
@@ -769,6 +862,11 @@ type FolderList struct {
 	// Example: true
 	MoveSupported bool `json:"move_supported"`
 }
+
+// GitHubKind What a mail of GitHub is about.
+//
+// Example: release
+type GitHubKind string
 
 // Group A category, or the messages without a summary.
 //
@@ -995,10 +1093,25 @@ type Message struct {
 	// Example: needs_you
 	Category *Category `json:"category,omitempty"`
 
-	// GithubReason Why GitHub sent it.
+	// GithubKind What a mail of GitHub is about.
 	//
-	// Example: ci_activity
+	// Example: release
+	GithubKind *GitHubKind `json:"github_kind,omitempty"`
+
+	// GithubOwner The owner of the repository, from the List-Id.
+	//
+	// Example: example
+	GithubOwner *string `json:"github_owner,omitempty"`
+
+	// GithubReason Why GitHub sent it. Several reasons are separated by spaces.
+	//
+	// Example: mention subscribed
 	GithubReason *string `json:"github_reason,omitempty"`
+
+	// GithubRepository The repository, from the List-Id.
+	//
+	// Example: project
+	GithubRepository *string `json:"github_repository,omitempty"`
 
 	// Id The id.
 	//
@@ -1030,6 +1143,16 @@ type Message struct {
 	// Example: 2026-12-25T08:00:00Z
 	ReceivedAt time.Time `json:"received_at"`
 
+	// Recipients The addresses of To and Cc.
+	//
+	// Example: ["user@example.com"]
+	Recipients []string `json:"recipients"`
+
+	// RuleId The rule that decided.
+	//
+	// Example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e72
+	RuleId *openapi_types.UUID `json:"rule_id,omitempty"`
+
 	// Seen Read in the mailbox.
 	//
 	// Example: false
@@ -1045,7 +1168,7 @@ type Message struct {
 	// Example: Jamie
 	SenderName string `json:"sender_name"`
 
-	// State grouped is a message of a list, which gets no summary. The model sees it only when a person asks for a reply to it.
+	// State grouped is a message of a list, which gets no summary. ruled is a message that a rule decided, which gets no summary either. The model sees both only when a person asks for a reply.
 	//
 	// Example: summarized
 	State MessageState `json:"state"`
@@ -1072,10 +1195,38 @@ type MessagePage struct {
 	NextCursor *string `json:"next_cursor,omitempty"`
 }
 
-// MessageState grouped is a message of a list, which gets no summary. The model sees it only when a person asks for a reply to it.
+// MessageState grouped is a message of a list, which gets no summary. ruled is a message that a rule decided, which gets no summary either. The model sees both only when a person asks for a reply.
 //
 // Example: summarized
 type MessageState string
+
+// PreviewMessage A mail a rule matches.
+type PreviewMessage struct {
+	// Id The id.
+	//
+	// Example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e70
+	Id openapi_types.UUID `json:"id"`
+
+	// ReceivedAt When it arrived.
+	//
+	// Example: 2026-12-25T08:00:00Z
+	ReceivedAt time.Time `json:"received_at"`
+
+	// SenderAddress The address of the sender.
+	//
+	// Example: jamie@example.com
+	SenderAddress string `json:"sender_address"`
+
+	// SenderName The name of the sender.
+	//
+	// Example: Jamie
+	SenderName string `json:"sender_name"`
+
+	// Subject The subject.
+	//
+	// Example: Invoice 42
+	Subject string `json:"subject"`
+}
 
 // Problem An error with a stable code.
 type Problem struct {
@@ -1163,6 +1314,371 @@ type ResultResult string
 type ResultList struct {
 	// Items The results in the order of the request.
 	Items []Result `json:"items"`
+}
+
+// Rule A rule.
+type Rule struct {
+	// Action What a rule proposes. keep leaves the mail in the inbox.
+	//
+	// Example: keep
+	Action RuleAction `json:"action"`
+
+	// Category What a message is.
+	//
+	// Example: needs_you
+	Category Category `json:"category"`
+
+	// GithubKind What a mail of GitHub is about.
+	//
+	// Example: release
+	GithubKind *GitHubKind `json:"github_kind,omitempty"`
+
+	// GithubOwner The owner of the repository.
+	//
+	// Example: example
+	GithubOwner *string `json:"github_owner,omitempty"`
+
+	// GithubReason One reason GitHub names.
+	//
+	// Example: mention
+	GithubReason *string `json:"github_reason,omitempty"`
+
+	// GithubRepository The repository. Needs its owner.
+	//
+	// Example: project
+	GithubRepository *string `json:"github_repository,omitempty"`
+
+	// Id The id.
+	//
+	// Example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e72
+	Id openapi_types.UUID `json:"id"`
+
+	// ListId The List-Id.
+	//
+	// Example: project.example.github.com
+	ListId *string `json:"list_id,omitempty"`
+
+	// MailboxId Only this mailbox. Required for move.
+	//
+	// Example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f
+	MailboxId *openapi_types.UUID `json:"mailbox_id,omitempty"`
+
+	// Recipient An address or a domain of To or Cc.
+	//
+	// Example: team@example.com
+	Recipient *string `json:"recipient,omitempty"`
+
+	// Sender An address or a domain with its subdomains.
+	//
+	// Example: notifications@github.com
+	Sender *string `json:"sender,omitempty"`
+
+	// Subject Text the subject holds.
+	//
+	// Example: Release
+	Subject *string `json:"subject,omitempty"`
+
+	// TargetFolder Required for move and only for move.
+	//
+	// Example: GitHub
+	TargetFolder *string `json:"target_folder,omitempty"`
+}
+
+// RuleAction What a rule proposes. keep leaves the mail in the inbox.
+//
+// Example: keep
+type RuleAction string
+
+// RuleCreate A new rule.
+type RuleCreate struct {
+	// Action What a rule proposes. keep leaves the mail in the inbox.
+	//
+	// Example: keep
+	Action RuleAction `json:"action"`
+
+	// Category What a message is.
+	//
+	// Example: needs_you
+	Category Category `json:"category"`
+
+	// GithubKind What a mail of GitHub is about.
+	//
+	// Example: release
+	GithubKind *GitHubKind `json:"github_kind,omitempty"`
+
+	// GithubOwner The owner of the repository.
+	//
+	// Example: example
+	GithubOwner *string `json:"github_owner,omitempty"`
+
+	// GithubReason One reason GitHub names.
+	//
+	// Example: mention
+	GithubReason *string `json:"github_reason,omitempty"`
+
+	// GithubRepository The repository. Needs its owner.
+	//
+	// Example: project
+	GithubRepository *string `json:"github_repository,omitempty"`
+
+	// ListId The List-Id.
+	//
+	// Example: project.example.github.com
+	ListId *string `json:"list_id,omitempty"`
+
+	// MailboxId Only this mailbox. Required for move.
+	//
+	// Example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f
+	MailboxId *openapi_types.UUID `json:"mailbox_id,omitempty"`
+
+	// Place Where a new rule goes in the order.
+	//
+	// Example: last
+	Place RulePlace `json:"place"`
+
+	// Recipient An address or a domain of To or Cc.
+	//
+	// Example: team@example.com
+	Recipient *string `json:"recipient,omitempty"`
+
+	// Sender An address or a domain with its subdomains.
+	//
+	// Example: notifications@github.com
+	Sender *string `json:"sender,omitempty"`
+
+	// Subject Text the subject holds.
+	//
+	// Example: Release
+	Subject *string `json:"subject,omitempty"`
+
+	// TargetFolder Required for move and only for move.
+	//
+	// Example: GitHub
+	TargetFolder *string `json:"target_folder,omitempty"`
+}
+
+// RuleDecision A decision a suggestion rests on.
+type RuleDecision struct {
+	// Action What a rule proposes. keep leaves the mail in the inbox.
+	//
+	// Example: keep
+	Action RuleAction `json:"action"`
+
+	// DecidedAt When you decided.
+	//
+	// Example: 2026-12-25T08:00:00Z
+	DecidedAt time.Time `json:"decided_at"`
+
+	// MessageId The mail.
+	//
+	// Example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e70
+	MessageId openapi_types.UUID `json:"message_id"`
+
+	// SenderAddress The address of the sender.
+	//
+	// Example: jamie@example.com
+	SenderAddress string `json:"sender_address"`
+
+	// SenderName The name of the sender.
+	//
+	// Example: Jamie
+	SenderName string `json:"sender_name"`
+
+	// Subject The subject.
+	//
+	// Example: Weekly news
+	Subject string `json:"subject"`
+}
+
+// RuleInput The conditions of a rule, all of which must match, and what the rule says about the mail. At least one condition is set. Upper and lower case do not matter.
+type RuleInput struct {
+	// Action What a rule proposes. keep leaves the mail in the inbox.
+	//
+	// Example: keep
+	Action RuleAction `json:"action"`
+
+	// Category What a message is.
+	//
+	// Example: needs_you
+	Category Category `json:"category"`
+
+	// GithubKind What a mail of GitHub is about.
+	//
+	// Example: release
+	GithubKind *GitHubKind `json:"github_kind,omitempty"`
+
+	// GithubOwner The owner of the repository.
+	//
+	// Example: example
+	GithubOwner *string `json:"github_owner,omitempty"`
+
+	// GithubReason One reason GitHub names.
+	//
+	// Example: mention
+	GithubReason *string `json:"github_reason,omitempty"`
+
+	// GithubRepository The repository. Needs its owner.
+	//
+	// Example: project
+	GithubRepository *string `json:"github_repository,omitempty"`
+
+	// ListId The List-Id.
+	//
+	// Example: project.example.github.com
+	ListId *string `json:"list_id,omitempty"`
+
+	// MailboxId Only this mailbox. Required for move.
+	//
+	// Example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f
+	MailboxId *openapi_types.UUID `json:"mailbox_id,omitempty"`
+
+	// Recipient An address or a domain of To or Cc.
+	//
+	// Example: team@example.com
+	Recipient *string `json:"recipient,omitempty"`
+
+	// Sender An address or a domain with its subdomains.
+	//
+	// Example: notifications@github.com
+	Sender *string `json:"sender,omitempty"`
+
+	// Subject Text the subject holds.
+	//
+	// Example: Release
+	Subject *string `json:"subject,omitempty"`
+
+	// TargetFolder Required for move and only for move.
+	//
+	// Example: GitHub
+	TargetFolder *string `json:"target_folder,omitempty"`
+}
+
+// RuleList The rules in their order.
+type RuleList struct {
+	// Items The rules.
+	Items []Rule `json:"items"`
+}
+
+// RuleMove The new place.
+type RuleMove struct {
+	// Index The place in the list from 0.
+	//
+	// Example: 0
+	Index int `json:"index"`
+}
+
+// RulePlace Where a new rule goes in the order.
+//
+// Example: last
+type RulePlace string
+
+// RulePreview What a rule would match.
+type RulePreview struct {
+	// DecidedEarlier Those of them that an earlier rule decides.
+	//
+	// Example: 2
+	DecidedEarlier int `json:"decided_earlier"`
+
+	// Matches Mails that match.
+	//
+	// Example: 12
+	Matches int `json:"matches"`
+
+	// Sample The newest 5 matches.
+	Sample []PreviewMessage `json:"sample"`
+}
+
+// RulePreviewRequest A rule to try.
+type RulePreviewRequest struct {
+	// Action What a rule proposes. keep leaves the mail in the inbox.
+	//
+	// Example: keep
+	Action RuleAction `json:"action"`
+
+	// Category What a message is.
+	//
+	// Example: needs_you
+	Category Category `json:"category"`
+
+	// GithubKind What a mail of GitHub is about.
+	//
+	// Example: release
+	GithubKind *GitHubKind `json:"github_kind,omitempty"`
+
+	// GithubOwner The owner of the repository.
+	//
+	// Example: example
+	GithubOwner *string `json:"github_owner,omitempty"`
+
+	// GithubReason One reason GitHub names.
+	//
+	// Example: mention
+	GithubReason *string `json:"github_reason,omitempty"`
+
+	// GithubRepository The repository. Needs its owner.
+	//
+	// Example: project
+	GithubRepository *string `json:"github_repository,omitempty"`
+
+	// ListId The List-Id.
+	//
+	// Example: project.example.github.com
+	ListId *string `json:"list_id,omitempty"`
+
+	// MailboxId Only this mailbox. Required for move.
+	//
+	// Example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f
+	MailboxId *openapi_types.UUID `json:"mailbox_id,omitempty"`
+
+	// Place Where a new rule goes in the order.
+	//
+	// Example: last
+	Place *RulePlace `json:"place,omitempty"`
+
+	// Recipient An address or a domain of To or Cc.
+	//
+	// Example: team@example.com
+	Recipient *string `json:"recipient,omitempty"`
+
+	// RuleId The rule that is changed.
+	//
+	// Example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e72
+	RuleId *openapi_types.UUID `json:"rule_id,omitempty"`
+
+	// Sender An address or a domain with its subdomains.
+	//
+	// Example: notifications@github.com
+	Sender *string `json:"sender,omitempty"`
+
+	// Subject Text the subject holds.
+	//
+	// Example: Release
+	Subject *string `json:"subject,omitempty"`
+
+	// TargetFolder Required for move and only for move.
+	//
+	// Example: GitHub
+	TargetFolder *string `json:"target_folder,omitempty"`
+}
+
+// RuleSuggestion A rule the decisions point to.
+type RuleSuggestion struct {
+	// Decisions The 5 latest decisions, the newest first.
+	Decisions []RuleDecision `json:"decisions"`
+
+	// Id The hash of the conditions and the action.
+	//
+	// Example: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+	Id string `json:"id"`
+
+	// Rule A new rule.
+	Rule RuleCreate `json:"rule"`
+}
+
+// RuleSuggestionList The suggestions.
+type RuleSuggestionList struct {
+	// Items The suggestions.
+	Items []RuleSuggestion `json:"items"`
 }
 
 // Scan One reading of the whole inbox.
@@ -1284,6 +1800,9 @@ type MailboxID = openapi_types.UUID
 // MessageID defines model for MessageID.
 type MessageID = openapi_types.UUID
 
+// RuleID defines model for RuleID.
+type RuleID = openapi_types.UUID
+
 // ListSendersParams defines parameters for ListSenders.
 type ListSendersParams struct {
 	// Limit The most senders of one answer.
@@ -1332,6 +1851,9 @@ type UpdateMailboxJSONRequestBody = MailboxUpdate
 // CreateCleanupJSONRequestBody defines body for CreateCleanup for application/json ContentType.
 type CreateCleanupJSONRequestBody = CleanupCreate
 
+// CreateFolderJSONRequestBody defines body for CreateFolder for application/json ContentType.
+type CreateFolderJSONRequestBody = FolderCreate
+
 // UpdateMeJSONRequestBody defines body for UpdateMe for application/json ContentType.
 type UpdateMeJSONRequestBody = MeUpdate
 
@@ -1343,6 +1865,18 @@ type CreateDraftJSONRequestBody = DraftCreate
 
 // ProposeReplyJSONRequestBody defines body for ProposeReply for application/json ContentType.
 type ProposeReplyJSONRequestBody = ReplyProposalCreate
+
+// CreateRuleJSONRequestBody defines body for CreateRule for application/json ContentType.
+type CreateRuleJSONRequestBody = RuleCreate
+
+// PreviewRuleJSONRequestBody defines body for PreviewRule for application/json ContentType.
+type PreviewRuleJSONRequestBody = RulePreviewRequest
+
+// UpdateRuleJSONRequestBody defines body for UpdateRule for application/json ContentType.
+type UpdateRuleJSONRequestBody = RuleInput
+
+// MoveRuleJSONRequestBody defines body for MoveRule for application/json ContentType.
+type MoveRuleJSONRequestBody = RuleMove
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -1388,6 +1922,9 @@ type ServerInterface interface {
 	// ListFolders The folders of a mailbox
 	// (GET /v1/mailboxes/{mailbox_id}/folders)
 	ListFolders(w http.ResponseWriter, r *http.Request, mailboxId MailboxID)
+	// CreateFolder Create a folder
+	// (POST /v1/mailboxes/{mailbox_id}/folders)
+	CreateFolder(w http.ResponseWriter, r *http.Request, mailboxId MailboxID)
 	// GetScan The scan of the inbox
 	// (GET /v1/mailboxes/{mailbox_id}/scan)
 	GetScan(w http.ResponseWriter, r *http.Request, mailboxId MailboxID)
@@ -1430,6 +1967,30 @@ type ServerInterface interface {
 	// ProposeReply Ask the model for a reply
 	// (POST /v1/messages/{message_id}/reply-proposals)
 	ProposeReply(w http.ResponseWriter, r *http.Request, messageId MessageID)
+	// ListRuleSuggestions Suggested rules
+	// (GET /v1/rule-suggestions)
+	ListRuleSuggestions(w http.ResponseWriter, r *http.Request)
+	// DismissRuleSuggestion Do not suggest a rule again
+	// (POST /v1/rule-suggestions/{suggestion_id}/dismiss)
+	DismissRuleSuggestion(w http.ResponseWriter, r *http.Request, suggestionId string)
+	// ListRules The rules
+	// (GET /v1/rules)
+	ListRules(w http.ResponseWriter, r *http.Request)
+	// CreateRule Add a rule
+	// (POST /v1/rules)
+	CreateRule(w http.ResponseWriter, r *http.Request)
+	// PreviewRule What a rule would match
+	// (POST /v1/rules/preview)
+	PreviewRule(w http.ResponseWriter, r *http.Request)
+	// DeleteRule Delete a rule
+	// (DELETE /v1/rules/{rule_id})
+	DeleteRule(w http.ResponseWriter, r *http.Request, ruleId RuleID)
+	// UpdateRule Change a rule
+	// (PUT /v1/rules/{rule_id})
+	UpdateRule(w http.ResponseWriter, r *http.Request, ruleId RuleID)
+	// MoveRule Change the order
+	// (POST /v1/rules/{rule_id}/move)
+	MoveRule(w http.ResponseWriter, r *http.Request, ruleId RuleID)
 	// GetUnsubscribe Where to unsubscribe
 	// (GET /v1/senders/{sender_id}/unsubscribe)
 	GetUnsubscribe(w http.ResponseWriter, r *http.Request, senderId openapi_types.UUID)
@@ -1739,6 +2300,32 @@ func (siw *ServerInterfaceWrapper) ListFolders(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListFolders(w, r, mailboxId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateFolder operation middleware
+func (siw *ServerInterfaceWrapper) CreateFolder(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "mailbox_id" -------------
+	var mailboxId MailboxID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "mailbox_id", r.PathValue("mailbox_id"), &mailboxId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mailbox_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateFolder(w, r, mailboxId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2177,6 +2764,166 @@ func (siw *ServerInterfaceWrapper) ProposeReply(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// ListRuleSuggestions operation middleware
+func (siw *ServerInterfaceWrapper) ListRuleSuggestions(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRuleSuggestions(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DismissRuleSuggestion operation middleware
+func (siw *ServerInterfaceWrapper) DismissRuleSuggestion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "suggestion_id" -------------
+	var suggestionId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "suggestion_id", r.PathValue("suggestion_id"), &suggestionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "suggestion_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DismissRuleSuggestion(w, r, suggestionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListRules operation middleware
+func (siw *ServerInterfaceWrapper) ListRules(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRules(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateRule operation middleware
+func (siw *ServerInterfaceWrapper) CreateRule(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateRule(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewRule operation middleware
+func (siw *ServerInterfaceWrapper) PreviewRule(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewRule(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteRule operation middleware
+func (siw *ServerInterfaceWrapper) DeleteRule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "rule_id" -------------
+	var ruleId RuleID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "rule_id", r.PathValue("rule_id"), &ruleId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "rule_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteRule(w, r, ruleId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateRule operation middleware
+func (siw *ServerInterfaceWrapper) UpdateRule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "rule_id" -------------
+	var ruleId RuleID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "rule_id", r.PathValue("rule_id"), &ruleId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "rule_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateRule(w, r, ruleId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MoveRule operation middleware
+func (siw *ServerInterfaceWrapper) MoveRule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "rule_id" -------------
+	var ruleId RuleID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "rule_id", r.PathValue("rule_id"), &ruleId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "rule_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MoveRule(w, r, ruleId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetUnsubscribe operation middleware
 func (siw *ServerInterfaceWrapper) GetUnsubscribe(w http.ResponseWriter, r *http.Request) {
 
@@ -2333,6 +3080,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/mailboxes/{mailbox_id}", wrapper.UpdateMailbox)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/mailboxes/{mailbox_id}/sync", wrapper.SyncMailbox)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/mailboxes/{mailbox_id}/folders", wrapper.ListFolders)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/mailboxes/{mailbox_id}/folders", wrapper.CreateFolder)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/mailboxes/{mailbox_id}/scan", wrapper.GetScan)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/mailboxes/{mailbox_id}/scan", wrapper.StartScan)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/mailboxes/{mailbox_id}/scan/stop", wrapper.StopScan)
@@ -2352,6 +3100,14 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/actions", wrapper.CreateActions)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/actions/confirm", wrapper.ConfirmActions)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/actions/dismiss", wrapper.DismissActions)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/rules", wrapper.ListRules)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/rules", wrapper.CreateRule)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/rules/preview", wrapper.PreviewRule)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/rules/{rule_id}", wrapper.DeleteRule)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/rules/{rule_id}", wrapper.UpdateRule)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/rules/{rule_id}/move", wrapper.MoveRule)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/rule-suggestions", wrapper.ListRuleSuggestions)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/rule-suggestions/{suggestion_id}/dismiss", wrapper.DismissRuleSuggestion)
 
 	return m
 }
@@ -2899,6 +3655,46 @@ func (response ListFoldersdefaultApplicationProblemPlusJSONResponse) VisitListFo
 	return err
 }
 
+type CreateFolderRequestObject struct {
+	MailboxId MailboxID `json:"mailbox_id"`
+	Body      *CreateFolderJSONRequestBody
+}
+
+type CreateFolderResponseObject interface {
+	VisitCreateFolderResponse(w http.ResponseWriter) error
+}
+
+type CreateFolder201JSONResponse Folder
+
+func (response CreateFolder201JSONResponse) VisitCreateFolderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateFolderdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateFolderdefaultApplicationProblemPlusJSONResponse) VisitCreateFolderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetScanRequestObject struct {
 	MailboxId MailboxID `json:"mailbox_id"`
 }
@@ -3429,6 +4225,306 @@ func (response ProposeReplydefaultApplicationProblemPlusJSONResponse) VisitPropo
 	return err
 }
 
+type ListRuleSuggestionsRequestObject struct {
+}
+
+type ListRuleSuggestionsResponseObject interface {
+	VisitListRuleSuggestionsResponse(w http.ResponseWriter) error
+}
+
+type ListRuleSuggestions200JSONResponse RuleSuggestionList
+
+func (response ListRuleSuggestions200JSONResponse) VisitListRuleSuggestionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRuleSuggestionsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListRuleSuggestionsdefaultApplicationProblemPlusJSONResponse) VisitListRuleSuggestionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DismissRuleSuggestionRequestObject struct {
+	SuggestionId string `json:"suggestion_id"`
+}
+
+type DismissRuleSuggestionResponseObject interface {
+	VisitDismissRuleSuggestionResponse(w http.ResponseWriter) error
+}
+
+type DismissRuleSuggestion204Response struct {
+}
+
+func (response DismissRuleSuggestion204Response) VisitDismissRuleSuggestionResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DismissRuleSuggestiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DismissRuleSuggestiondefaultApplicationProblemPlusJSONResponse) VisitDismissRuleSuggestionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRulesRequestObject struct {
+}
+
+type ListRulesResponseObject interface {
+	VisitListRulesResponse(w http.ResponseWriter) error
+}
+
+type ListRules200JSONResponse RuleList
+
+func (response ListRules200JSONResponse) VisitListRulesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRulesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListRulesdefaultApplicationProblemPlusJSONResponse) VisitListRulesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRuleRequestObject struct {
+	Body *CreateRuleJSONRequestBody
+}
+
+type CreateRuleResponseObject interface {
+	VisitCreateRuleResponse(w http.ResponseWriter) error
+}
+
+type CreateRule201JSONResponse Rule
+
+func (response CreateRule201JSONResponse) VisitCreateRuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRuledefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateRuledefaultApplicationProblemPlusJSONResponse) VisitCreateRuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewRuleRequestObject struct {
+	Body *PreviewRuleJSONRequestBody
+}
+
+type PreviewRuleResponseObject interface {
+	VisitPreviewRuleResponse(w http.ResponseWriter) error
+}
+
+type PreviewRule200JSONResponse RulePreview
+
+func (response PreviewRule200JSONResponse) VisitPreviewRuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewRuledefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response PreviewRuledefaultApplicationProblemPlusJSONResponse) VisitPreviewRuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteRuleRequestObject struct {
+	RuleId RuleID `json:"rule_id"`
+}
+
+type DeleteRuleResponseObject interface {
+	VisitDeleteRuleResponse(w http.ResponseWriter) error
+}
+
+type DeleteRule204Response struct {
+}
+
+func (response DeleteRule204Response) VisitDeleteRuleResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteRuledefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DeleteRuledefaultApplicationProblemPlusJSONResponse) VisitDeleteRuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateRuleRequestObject struct {
+	RuleId RuleID `json:"rule_id"`
+	Body   *UpdateRuleJSONRequestBody
+}
+
+type UpdateRuleResponseObject interface {
+	VisitUpdateRuleResponse(w http.ResponseWriter) error
+}
+
+type UpdateRule200JSONResponse Rule
+
+func (response UpdateRule200JSONResponse) VisitUpdateRuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateRuledefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response UpdateRuledefaultApplicationProblemPlusJSONResponse) VisitUpdateRuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MoveRuleRequestObject struct {
+	RuleId RuleID `json:"rule_id"`
+	Body   *MoveRuleJSONRequestBody
+}
+
+type MoveRuleResponseObject interface {
+	VisitMoveRuleResponse(w http.ResponseWriter) error
+}
+
+type MoveRule200JSONResponse RuleList
+
+func (response MoveRule200JSONResponse) VisitMoveRuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MoveRuledefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response MoveRuledefaultApplicationProblemPlusJSONResponse) VisitMoveRuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetUnsubscribeRequestObject struct {
 	SenderId openapi_types.UUID `json:"sender_id"`
 }
@@ -3512,6 +4608,9 @@ type StrictServerInterface interface {
 	// ListFolders The folders of a mailbox
 	// (GET /v1/mailboxes/{mailbox_id}/folders)
 	ListFolders(ctx context.Context, request ListFoldersRequestObject) (ListFoldersResponseObject, error)
+	// CreateFolder Create a folder
+	// (POST /v1/mailboxes/{mailbox_id}/folders)
+	CreateFolder(ctx context.Context, request CreateFolderRequestObject) (CreateFolderResponseObject, error)
 	// GetScan The scan of the inbox
 	// (GET /v1/mailboxes/{mailbox_id}/scan)
 	GetScan(ctx context.Context, request GetScanRequestObject) (GetScanResponseObject, error)
@@ -3554,6 +4653,30 @@ type StrictServerInterface interface {
 	// ProposeReply Ask the model for a reply
 	// (POST /v1/messages/{message_id}/reply-proposals)
 	ProposeReply(ctx context.Context, request ProposeReplyRequestObject) (ProposeReplyResponseObject, error)
+	// ListRuleSuggestions Suggested rules
+	// (GET /v1/rule-suggestions)
+	ListRuleSuggestions(ctx context.Context, request ListRuleSuggestionsRequestObject) (ListRuleSuggestionsResponseObject, error)
+	// DismissRuleSuggestion Do not suggest a rule again
+	// (POST /v1/rule-suggestions/{suggestion_id}/dismiss)
+	DismissRuleSuggestion(ctx context.Context, request DismissRuleSuggestionRequestObject) (DismissRuleSuggestionResponseObject, error)
+	// ListRules The rules
+	// (GET /v1/rules)
+	ListRules(ctx context.Context, request ListRulesRequestObject) (ListRulesResponseObject, error)
+	// CreateRule Add a rule
+	// (POST /v1/rules)
+	CreateRule(ctx context.Context, request CreateRuleRequestObject) (CreateRuleResponseObject, error)
+	// PreviewRule What a rule would match
+	// (POST /v1/rules/preview)
+	PreviewRule(ctx context.Context, request PreviewRuleRequestObject) (PreviewRuleResponseObject, error)
+	// DeleteRule Delete a rule
+	// (DELETE /v1/rules/{rule_id})
+	DeleteRule(ctx context.Context, request DeleteRuleRequestObject) (DeleteRuleResponseObject, error)
+	// UpdateRule Change a rule
+	// (PUT /v1/rules/{rule_id})
+	UpdateRule(ctx context.Context, request UpdateRuleRequestObject) (UpdateRuleResponseObject, error)
+	// MoveRule Change the order
+	// (POST /v1/rules/{rule_id}/move)
+	MoveRule(ctx context.Context, request MoveRuleRequestObject) (MoveRuleResponseObject, error)
 	// GetUnsubscribe Where to unsubscribe
 	// (GET /v1/senders/{sender_id}/unsubscribe)
 	GetUnsubscribe(ctx context.Context, request GetUnsubscribeRequestObject) (GetUnsubscribeResponseObject, error)
@@ -3997,6 +5120,39 @@ func (sh *strictHandler) ListFolders(w http.ResponseWriter, r *http.Request, mai
 	}
 }
 
+// CreateFolder operation middleware
+func (sh *strictHandler) CreateFolder(w http.ResponseWriter, r *http.Request, mailboxId MailboxID) {
+	var request CreateFolderRequestObject
+
+	request.MailboxId = mailboxId
+
+	var body CreateFolderJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateFolder(ctx, request.(CreateFolderRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateFolder")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateFolderResponseObject); ok {
+		if err := validResponse.VisitCreateFolderResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetScan operation middleware
 func (sh *strictHandler) GetScan(w http.ResponseWriter, r *http.Request, mailboxId MailboxID) {
 	var request GetScanRequestObject
@@ -4377,6 +5533,234 @@ func (sh *strictHandler) ProposeReply(w http.ResponseWriter, r *http.Request, me
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ProposeReplyResponseObject); ok {
 		if err := validResponse.VisitProposeReplyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListRuleSuggestions operation middleware
+func (sh *strictHandler) ListRuleSuggestions(w http.ResponseWriter, r *http.Request) {
+	var request ListRuleSuggestionsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListRuleSuggestions(ctx, request.(ListRuleSuggestionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListRuleSuggestions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListRuleSuggestionsResponseObject); ok {
+		if err := validResponse.VisitListRuleSuggestionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DismissRuleSuggestion operation middleware
+func (sh *strictHandler) DismissRuleSuggestion(w http.ResponseWriter, r *http.Request, suggestionId string) {
+	var request DismissRuleSuggestionRequestObject
+
+	request.SuggestionId = suggestionId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DismissRuleSuggestion(ctx, request.(DismissRuleSuggestionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DismissRuleSuggestion")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DismissRuleSuggestionResponseObject); ok {
+		if err := validResponse.VisitDismissRuleSuggestionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListRules operation middleware
+func (sh *strictHandler) ListRules(w http.ResponseWriter, r *http.Request) {
+	var request ListRulesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListRules(ctx, request.(ListRulesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListRules")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListRulesResponseObject); ok {
+		if err := validResponse.VisitListRulesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateRule operation middleware
+func (sh *strictHandler) CreateRule(w http.ResponseWriter, r *http.Request) {
+	var request CreateRuleRequestObject
+
+	var body CreateRuleJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateRule(ctx, request.(CreateRuleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateRule")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateRuleResponseObject); ok {
+		if err := validResponse.VisitCreateRuleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PreviewRule operation middleware
+func (sh *strictHandler) PreviewRule(w http.ResponseWriter, r *http.Request) {
+	var request PreviewRuleRequestObject
+
+	var body PreviewRuleJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PreviewRule(ctx, request.(PreviewRuleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PreviewRule")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PreviewRuleResponseObject); ok {
+		if err := validResponse.VisitPreviewRuleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteRule operation middleware
+func (sh *strictHandler) DeleteRule(w http.ResponseWriter, r *http.Request, ruleId RuleID) {
+	var request DeleteRuleRequestObject
+
+	request.RuleId = ruleId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteRule(ctx, request.(DeleteRuleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteRule")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteRuleResponseObject); ok {
+		if err := validResponse.VisitDeleteRuleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateRule operation middleware
+func (sh *strictHandler) UpdateRule(w http.ResponseWriter, r *http.Request, ruleId RuleID) {
+	var request UpdateRuleRequestObject
+
+	request.RuleId = ruleId
+
+	var body UpdateRuleJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateRule(ctx, request.(UpdateRuleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateRule")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateRuleResponseObject); ok {
+		if err := validResponse.VisitUpdateRuleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// MoveRule operation middleware
+func (sh *strictHandler) MoveRule(w http.ResponseWriter, r *http.Request, ruleId RuleID) {
+	var request MoveRuleRequestObject
+
+	request.RuleId = ruleId
+
+	var body MoveRuleJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.MoveRule(ctx, request.(MoveRuleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "MoveRule")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(MoveRuleResponseObject); ok {
+		if err := validResponse.VisitMoveRuleResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

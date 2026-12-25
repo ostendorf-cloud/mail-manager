@@ -434,7 +434,8 @@
       "draftsUnknown": "Es ist kein Entwurfsordner gewählt, oder es gibt ihn nicht mehr. Wähle ihn unter Postfächer bei Antworten.",
       "draftUnconfirmed": "Die Verbindung endete beim Speichern. Sieh im Entwurfsordner nach, bevor du erneut speicherst.",
       "modelUnavailable": "Das Modell hat nicht geantwortet. Versuche es in ein paar Minuten erneut.",
-      "modelUnusable": "Die Antwort des Modells ist nicht brauchbar. Lass neu vorschlagen oder ändere deinen Hinweis."
+      "modelUnusable": "Die Antwort des Modells ist nicht brauchbar. Lass neu vorschlagen oder ändere deinen Hinweis.",
+      "ruleLimit": "Du hast 200 Regeln, mehr geht nicht. Lösche zuerst eine."
     }
   }
 }

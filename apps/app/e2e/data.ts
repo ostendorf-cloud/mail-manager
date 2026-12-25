@@ -90,6 +90,7 @@ export function seed(): State {
       received_at: new Date().toISOString(),
       seen: false,
       in_inbox: true,
+      recipients: [],
       state: values.list_id ? 'grouped' : 'summarized',
       group,
       ...(group === 'not_summarized' ? { state: 'failed' } : {}),

@@ -14,6 +14,7 @@ const message = (n: number, action?: Message['action']): Message => ({
   seen: false,
   in_inbox: true,
   state: 'summarized',
+  recipients: [],
   ...(action ? { action } : {}),
 })
 

@@ -116,7 +116,7 @@ func (a *api) CreateAction(ctx context.Context, r gen.CreateActionRequestObject)
 	}
 	a.publish(ctx, events.Messages)
 	return gen.CreateAction201JSONResponse{
-		Id: id, Kind: r.Body.Kind, TargetFolder: folder, ProposedBy: gen.Person, State: gen.ActionStateConfirmed,
+		Id: id, Kind: r.Body.Kind, TargetFolder: folder, ProposedBy: gen.ActionProposedByPerson, State: gen.ActionStateConfirmed,
 	}, nil
 }
 

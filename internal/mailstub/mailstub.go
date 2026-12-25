@@ -43,6 +43,8 @@ type Options struct {
 	NoTrash bool
 	// NoDrafts leaves out the folder of drafts.
 	NoDrafts bool
+	// NoArchive marks no folder as the archive.
+	NoArchive bool
 	// Addr is where the server listens, 127.0.0.1:0 when empty.
 	Addr string
 }
@@ -369,12 +371,12 @@ func (s *session) List(w *imapserver.ListWriter, _ string, patterns []string, _ 
 	defer s.stub.mu.Unlock()
 	for _, name := range s.stub.folders {
 		data := &imap.ListData{Mailbox: name, Delim: '/'}
-		switch name {
-		case Archive:
+		switch {
+		case name == Archive && !s.stub.options.NoArchive:
 			data.Attrs = []imap.MailboxAttr{imap.MailboxAttrArchive}
-		case Trash:
+		case name == Trash:
 			data.Attrs = []imap.MailboxAttr{imap.MailboxAttrTrash}
-		case Drafts:
+		case name == Drafts:
 			data.Attrs = []imap.MailboxAttr{imap.MailboxAttrDrafts}
 		}
 		if err := w.WriteList(data); err != nil {

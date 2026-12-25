@@ -28,6 +28,8 @@ tags:
     description: What happens in the mailbox after a click.
   - name: cleanup
     description: The overview of an inbox and what clears it after a click.
+  - name: rules
+    description: Rules that sort mail by fixed conditions. A rule only proposes.
   - name: auth
     description: Sign-in with redirects and cookies.
   - name: events
@@ -68,8 +70,8 @@ paths:
       operationId: deleteMe
       summary: Delete the account
       description: >-
-        Deletes the person, the mailboxes, everything stored about them and every session.
-        Nothing changes in a mailbox.
+        Deletes the person, the mailboxes, everything stored about them, also the rules and refused
+        suggestions, and every session. Nothing changes in a mailbox.
       responses:
         "204":
           description: Everything is deleted.
@@ -144,7 +146,9 @@ paths:
       tags: [mailboxes]
       operationId: deleteMailbox
       summary: Remove a mailbox
-      description: Deletes what is stored about it. Nothing changes in the mailbox.
+      description: >-
+        Deletes what is stored about it, with the rules and refused suggestions of this mailbox.
+        Nothing changes in the mailbox.
       responses:
         "204":
           description: Removed.
@@ -175,6 +179,25 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/FolderList" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [mailboxes]
+      operationId: createFolder
+      summary: Create a folder
+      description: >-
+        Creates a folder at the server and subscribes to it. A folder that exists already counts as
+        created. No folder is renamed or deleted.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FolderCreate" }
+      responses:
+        "201":
+          description: The folder is there.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Folder" }
         default: { $ref: "#/components/responses/Problem" }
   /v1/mailboxes/{mailbox_id}/scan:
     parameters:
@@ -361,8 +384,8 @@ paths:
       operationId: listMessages
       summary: The messages of a day
       description: >-
-        Newest first. With a category the messages of lists are left out. With a list_id only the
-        messages of that list are returned.
+        Newest first. With a category the messages of grouped lists are left out. With a list_id
+        only the grouped messages of that list are returned.
       parameters:
         - name: date
           in: query
@@ -556,6 +579,142 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ResultList" }
         default: { $ref: "#/components/responses/Problem" }
+  /v1/rules:
+    get:
+      tags: [rules]
+      operationId: listRules
+      summary: The rules
+      description: >-
+        In their order, the first that matches a mail decides. A person has at most 200 rules, so
+        the list has no pages.
+      responses:
+        "200":
+          description: The rules.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RuleList" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [rules]
+      operationId: createRule
+      summary: Add a rule
+      description: >-
+        The rule also applies to the mail of the last 7 days that is still in the inbox and that you
+        have not decided about.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RuleCreate" }
+      responses:
+        "201":
+          description: The rule.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Rule" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/rules/preview:
+    post:
+      tags: [rules]
+      operationId: previewRule
+      summary: What a rule would match
+      description: >-
+        Counts the mail of the last 7 days that is still in the inbox and not decided. Send a place
+        for a new rule, or the rule_id of the rule you change. Nothing is stored.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RulePreviewRequest" }
+      responses:
+        "200":
+          description: The numbers and the newest matches.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RulePreview" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/rules/{rule_id}:
+    parameters:
+      - $ref: "#/components/parameters/RuleID"
+    put:
+      tags: [rules]
+      operationId: updateRule
+      summary: Change a rule
+      description: >-
+        Replaces the conditions, the category and the action. The place in the order stays.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RuleInput" }
+      responses:
+        "200":
+          description: The rule after the change.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Rule" }
+        default: { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [rules]
+      operationId: deleteRule
+      summary: Delete a rule
+      description: Open proposals of the rule no longer apply. Nothing changes in a mailbox.
+      responses:
+        "204":
+          description: Deleted.
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/rules/{rule_id}/move:
+    parameters:
+      - $ref: "#/components/parameters/RuleID"
+    post:
+      tags: [rules]
+      operationId: moveRule
+      summary: Change the order
+      description: Puts the rule at a place of the list.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RuleMove" }
+      responses:
+        "200":
+          description: The rules in their new order.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RuleList" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/rule-suggestions:
+    get:
+      tags: [rules]
+      operationId: listRuleSuggestions
+      summary: Suggested rules
+      description: >-
+        Worked out from your decisions when they are read. When the 5 latest decisions about similar
+        mail are equal, a rule is suggested. At most 20, so the list has no pages.
+      responses:
+        "200":
+          description: The suggestions, the newest decision first.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RuleSuggestionList" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/rule-suggestions/{suggestion_id}/dismiss:
+    parameters:
+      - name: suggestion_id
+        in: path
+        required: true
+        description: The id of the suggestion.
+        schema: { type: string, pattern: "^[0-9a-f]{64}$" }
+        example: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+    post:
+      tags: [rules]
+      operationId: dismissRuleSuggestion
+      summary: Do not suggest a rule again
+      description: Stores a hash of the conditions and the action.
+      responses:
+        "204":
+          description: The rule is not suggested again.
+        default: { $ref: "#/components/responses/Problem" }
   /v1/auth/login:
     get:
       tags: [auth]
@@ -648,6 +807,13 @@ components:
       description: The cleanup.
       schema: { type: string, format: uuid }
       example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e73
+    RuleID:
+      name: rule_id
+      in: path
+      required: true
+      description: The rule.
+      schema: { type: string, format: uuid }
+      example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e72
   responses:
     Problem:
       description: Why the request failed.
@@ -698,6 +864,7 @@ components:
         - draft_unconfirmed
         - model_unavailable
         - model_unusable
+        - rule_limit
     Locale:
       type: string
       description: A language of mail-manager.
@@ -822,7 +989,9 @@ components:
       example: needs_you
     DayCounts:
       type: object
-      description: How many messages each group has. The messages of lists count as automated.
+      description: >-
+        How many messages each group has. A message counts in its category. The messages of lists
+        count as automated unless a rule says otherwise.
       required: [needs_you, info, newsletter, automated, not_summarized]
       properties:
         needs_you: { type: integer, description: Messages that need you., example: 2 }
@@ -833,12 +1002,13 @@ components:
     DayList:
       type: object
       description: The messages of one mailing list on one day.
-      required: [list_id, count, unread, in_inbox]
+      required: [list_id, count, unread, in_inbox, open_proposals]
       properties:
         list_id: { type: string, description: The List-Id., example: project.example.github.com }
         count: { type: integer, description: All messages of the day., example: 412 }
         unread: { type: integer, description: Not read yet., example: 400 }
         in_inbox: { type: integer, description: Still in the inbox., example: 410 }
+        open_proposals: { type: integer, description: Messages with a proposal that waits for a click., example: 400 }
     Day:
       type: object
       description: One day.
@@ -872,7 +1042,7 @@ components:
         id: { type: string, format: uuid, description: The id., example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e71 }
         kind: { $ref: "#/components/schemas/ActionKind" }
         target_folder: { type: string, description: The folder of a move., example: Invoices }
-        proposed_by: { type: string, enum: [model, person], description: Who proposed it., example: model }
+        proposed_by: { type: string, enum: [model, person, rule], description: Who proposed it., example: model }
         state: { $ref: "#/components/schemas/ActionState" }
         error_code: { type: string, description: Why it failed., example: move_not_supported }
     ActionCreate:
@@ -931,14 +1101,14 @@ components:
     MessageState:
       type: string
       description: >-
-        grouped is a message of a list, which gets no summary. The model sees it only when a person
-        asks for a reply to it.
-      enum: [pending, summarized, failed, grouped]
+        grouped is a message of a list, which gets no summary. ruled is a message that a rule decided,
+        which gets no summary either. The model sees both only when a person asks for a reply.
+      enum: [pending, summarized, failed, grouped, ruled]
       example: summarized
     Message:
       type: object
       description: What is stored about a mail.
-      required: [id, mailbox_id, sender_name, sender_address, subject, received_at, seen, in_inbox, state]
+      required: [id, mailbox_id, sender_name, sender_address, subject, received_at, seen, in_inbox, state, recipients]
       properties:
         id: { type: string, format: uuid, description: The id., example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e70 }
         mailbox_id: { type: string, format: uuid, description: The mailbox., example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f }
@@ -953,7 +1123,16 @@ components:
         summary: { type: string, description: The summary of the model., example: An invoice of 42 euros is due on January 8. }
         model: { type: string, description: The model of the summary., example: "llama3.2:3b" }
         list_id: { type: string, description: The List-Id., example: project.example.github.com }
-        github_reason: { type: string, description: Why GitHub sent it., example: ci_activity }
+        github_reason: { type: string, description: "Why GitHub sent it. Several reasons are separated by spaces.", example: mention subscribed }
+        github_kind: { $ref: "#/components/schemas/GitHubKind" }
+        github_owner: { type: string, description: "The owner of the repository, from the List-Id.", example: example }
+        github_repository: { type: string, description: "The repository, from the List-Id.", example: project }
+        recipients:
+          type: array
+          description: The addresses of To and Cc.
+          items: { type: string }
+          example: [user@example.com]
+        rule_id: { type: string, format: uuid, description: The rule that decided., example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e72 }
         action: { $ref: "#/components/schemas/Action" }
     MessagePage:
       type: object
@@ -972,6 +1151,138 @@ components:
       properties:
         text: { type: string, description: Plain text., example: "Hello, the invoice is attached." }
         truncated: { type: boolean, description: The mail is longer than what was read., example: false }
+    FolderCreate:
+      type: object
+      description: A new folder.
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 500, description: The name without the separator of the server., example: GitHub }
+        parent: { type: string, maxLength: 500, description: The folder it goes into., example: Archive }
+    GitHubKind:
+      type: string
+      description: What a mail of GitHub is about.
+      enum: [issue, pull_request, release, ci]
+      example: release
+    RuleAction:
+      type: string
+      description: What a rule proposes. keep leaves the mail in the inbox.
+      enum: [keep, archive, move, mark_read]
+      example: keep
+    RuleInput:
+      type: object
+      description: >-
+        The conditions of a rule, all of which must match, and what the rule says about the mail. At
+        least one condition is set. Upper and lower case do not matter.
+      required: [category, action]
+      properties:
+        mailbox_id: { type: string, format: uuid, description: "Only this mailbox. Required for move.", example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f }
+        sender: { type: string, maxLength: 320, description: An address or a domain with its subdomains., example: notifications@github.com }
+        recipient: { type: string, maxLength: 320, description: An address or a domain of To or Cc., example: team@example.com }
+        subject: { type: string, maxLength: 200, description: Text the subject holds., example: Release }
+        list_id: { type: string, maxLength: 255, description: The List-Id., example: project.example.github.com }
+        github_owner: { type: string, maxLength: 100, description: The owner of the repository., example: example }
+        github_repository: { type: string, maxLength: 100, description: "The repository. Needs its owner.", example: project }
+        github_reason: { type: string, maxLength: 64, description: One reason GitHub names., example: mention }
+        github_kind: { $ref: "#/components/schemas/GitHubKind" }
+        category: { $ref: "#/components/schemas/Category" }
+        action: { $ref: "#/components/schemas/RuleAction" }
+        target_folder: { type: string, maxLength: 500, description: Required for move and only for move., example: GitHub }
+    RulePlace:
+      type: string
+      description: Where a new rule goes in the order.
+      enum: [first, last]
+      example: last
+    RuleCreate:
+      description: A new rule.
+      allOf:
+        - $ref: "#/components/schemas/RuleInput"
+        - type: object
+          required: [place]
+          properties:
+            place: { $ref: "#/components/schemas/RulePlace" }
+    RulePreviewRequest:
+      description: A rule to try.
+      allOf:
+        - $ref: "#/components/schemas/RuleInput"
+        - type: object
+          properties:
+            place: { $ref: "#/components/schemas/RulePlace" }
+            rule_id: { type: string, format: uuid, description: The rule that is changed., example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e72 }
+    Rule:
+      description: A rule.
+      allOf:
+        - $ref: "#/components/schemas/RuleInput"
+        - type: object
+          required: [id]
+          properties:
+            id: { type: string, format: uuid, description: The id., example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e72 }
+    RuleList:
+      type: object
+      description: The rules in their order.
+      required: [items]
+      properties:
+        items:
+          type: array
+          description: The rules.
+          items: { $ref: "#/components/schemas/Rule" }
+    RuleMove:
+      type: object
+      description: The new place.
+      required: [index]
+      properties:
+        index: { type: integer, minimum: 0, description: The place in the list from 0., example: 0 }
+    PreviewMessage:
+      type: object
+      description: A mail a rule matches.
+      required: [id, sender_name, sender_address, subject, received_at]
+      properties:
+        id: { type: string, format: uuid, description: The id., example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e70 }
+        sender_name: { type: string, description: The name of the sender., example: Jamie }
+        sender_address: { type: string, description: The address of the sender., example: jamie@example.com }
+        subject: { type: string, description: The subject., example: Invoice 42 }
+        received_at: { type: string, format: date-time, description: When it arrived., example: "2026-12-25T08:00:00Z" }
+    RulePreview:
+      type: object
+      description: What a rule would match.
+      required: [matches, decided_earlier, sample]
+      properties:
+        matches: { type: integer, description: Mails that match., example: 12 }
+        decided_earlier: { type: integer, description: Those of them that an earlier rule decides., example: 2 }
+        sample:
+          type: array
+          description: The newest 5 matches.
+          items: { $ref: "#/components/schemas/PreviewMessage" }
+    RuleDecision:
+      type: object
+      description: A decision a suggestion rests on.
+      required: [message_id, sender_name, sender_address, subject, decided_at, action]
+      properties:
+        message_id: { type: string, format: uuid, description: The mail., example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e70 }
+        sender_name: { type: string, description: The name of the sender., example: Jamie }
+        sender_address: { type: string, description: The address of the sender., example: jamie@example.com }
+        subject: { type: string, description: The subject., example: Weekly news }
+        decided_at: { type: string, format: date-time, description: When you decided., example: "2026-12-25T08:00:00Z" }
+        action: { $ref: "#/components/schemas/RuleAction" }
+    RuleSuggestion:
+      type: object
+      description: A rule the decisions point to.
+      required: [id, rule, decisions]
+      properties:
+        id: { type: string, description: The hash of the conditions and the action., example: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08 }
+        rule: { $ref: "#/components/schemas/RuleCreate" }
+        decisions:
+          type: array
+          description: The 5 latest decisions, the newest first.
+          items: { $ref: "#/components/schemas/RuleDecision" }
+    RuleSuggestionList:
+      type: object
+      description: The suggestions.
+      required: [items]
+      properties:
+        items:
+          type: array
+          description: The suggestions.
+          items: { $ref: "#/components/schemas/RuleSuggestion" }
     ScanState:
       type: string
       description: What a scan does.

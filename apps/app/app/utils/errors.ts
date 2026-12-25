@@ -34,6 +34,7 @@ const byCode: Record<ErrorCode, string> = {
   draft_unconfirmed: messageKey('errors.code.draftUnconfirmed'),
   model_unavailable: messageKey('errors.code.modelUnavailable'),
   model_unusable: messageKey('errors.code.modelUnusable'),
+  rule_limit: messageKey('errors.code.ruleLimit'),
 }
 
 /**

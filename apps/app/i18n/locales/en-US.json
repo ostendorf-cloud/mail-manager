@@ -434,7 +434,8 @@
       "draftsUnknown": "No drafts folder is chosen, or it no longer exists. Choose one under Mailboxes, with Replies.",
       "draftUnconfirmed": "The connection ended while saving. Look into your drafts folder before you save again.",
       "modelUnavailable": "The model did not answer. Try again in a few minutes.",
-      "modelUnusable": "The answer of the model cannot be used. Propose a reply again, or change your note."
+      "modelUnusable": "The answer of the model cannot be used. Propose a reply again, or change your note.",
+      "ruleLimit": "You have 200 rules, which is the most. Delete one first."
     }
   }
 }

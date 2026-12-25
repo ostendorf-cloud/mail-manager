@@ -59,6 +59,7 @@ function day(date: string) {
         count: all.length,
         unread: all.filter((message) => !message.seen).length,
         in_inbox: all.filter((message) => message.in_inbox).length,
+        open_proposals: all.filter((message) => message.action?.state === 'proposed').length,
       }
     })
     .sort((a, b) => b.count - a.count)

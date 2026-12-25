@@ -93,6 +93,14 @@ type fakeModel struct {
 	content  string
 	delay    time.Duration
 	requests []ai.Request
+	// meanwhile runs once while the next request waits for its answer.
+	meanwhile func()
+}
+
+func (f *fakeModel) during(fn func()) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.meanwhile = fn
 }
 
 func (f *fakeModel) Model() string { return "fake" }
@@ -105,6 +113,13 @@ func (f *fakeModel) Complete(ctx context.Context, req ai.Request) (string, error
 	case <-time.After(delay):
 	case <-ctx.Done():
 		return "", &ai.ProviderError{Err: ctx.Err()}
+	}
+	f.mu.Lock()
+	meanwhile := f.meanwhile
+	f.meanwhile = nil
+	f.mu.Unlock()
+	if meanwhile != nil {
+		meanwhile()
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
