@@ -24,9 +24,9 @@ in the registry is only signed if it has no signature.
 Usage:
     python scripts/release.py verify
     python scripts/release.py verify-release
-    python scripts/release.py image api|web|docs
-    python scripts/release.py image-platform api|web|docs linux/amd64|linux/arm64
-    python scripts/release.py image-manifest api|web|docs
+    python scripts/release.py image api|web|docs|landing
+    python scripts/release.py image-platform api|web|docs|landing linux/amd64|linux/arm64
+    python scripts/release.py image-manifest api|web|docs|landing
     python scripts/release.py [--publish] chart
     python scripts/release.py publish
 """
@@ -54,6 +54,7 @@ IMAGES = {
     "api": ("build/api/Containerfile", "mail-manager-api"),
     "web": ("build/app/Containerfile", "mail-manager-web"),
     "docs": ("build/docs/Containerfile", "mail-manager-docs"),
+    "landing": ("build/landing/Containerfile", "mail-manager-landing"),
 }
 IMAGE_PLATFORMS = ("linux/amd64", "linux/arm64")
 DIGEST_DIR = Path(__file__).resolve().parent.parent / "dist" / "digests"

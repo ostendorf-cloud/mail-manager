@@ -9,7 +9,8 @@
 // `POST /__mock/no-model` takes the model away and `POST /__mock/second-mailbox` adds a mailbox.
 // A cleanup stays running until it is stopped. `POST /__mock/github` adds two lists with proposals of
 // a rule, `POST /__mock/suggest` adds a suggested rule and `POST /__mock/two-mailboxes` adds a
-// mailbox and a rule for each of the two. `GET /__mock/calls` lists the changing requests.
+// mailbox and a rule for each of the two, and `POST /__mock/example?locale=de-DE` loads the invented
+// day of the screenshots. `GET /__mock/calls` lists the changing requests.
 import { createHash } from 'node:crypto'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import {
@@ -24,6 +25,7 @@ import {
   type State,
   type StoredMessage,
 } from './data.ts'
+import { exampleDay } from './example-day.ts'
 
 const port = Number(process.env.E2E_API_PORT ?? 8791)
 const appOrigin = process.env.E2E_APP_ORIGIN ?? 'http://127.0.0.1:4191'
@@ -137,6 +139,9 @@ createServer(async (request, response) => {
       })
     }
     if (action === 'github') addGitHubLists(state)
+    if (action === 'example') {
+      state = exampleDay(url.searchParams.get('locale') === 'de-DE' ? 'de-DE' : 'en-US')
+    }
     if (action === 'two-mailboxes') addSecondMailbox(state)
     if (action === 'suggest') state.suggestions = [suggestion(state)]
     if (action === 'arrive') {

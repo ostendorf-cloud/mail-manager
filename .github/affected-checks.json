@@ -193,6 +193,55 @@
     ".dockerignore",
     "scripts/image_run.py"
   ],
+  "landing-build": [
+    "apps/landing/**",
+    "apps/app/scripts/**",
+    "package.json",
+    "pnpm-lock.yaml",
+    "pnpm-workspace.yaml",
+    ".npmrc",
+    "build/landing/**"
+  ],
+  "landing-e2e": [
+    "apps/landing/**",
+    "package.json",
+    "pnpm-lock.yaml",
+    "pnpm-workspace.yaml",
+    ".npmrc",
+    "build/landing/**"
+  ],
+  "landing-i18n": [
+    "apps/landing/**",
+    "apps/app/scripts/**",
+    "package.json",
+    "pnpm-lock.yaml",
+    "pnpm-workspace.yaml",
+    ".npmrc"
+  ],
+  "landing-lint": [
+    "apps/landing/**",
+    "apps/app/scripts/**",
+    "package.json",
+    "pnpm-lock.yaml",
+    "pnpm-workspace.yaml",
+    ".npmrc"
+  ],
+  "landing-test": [
+    "apps/landing/**",
+    "apps/app/scripts/**",
+    "package.json",
+    "pnpm-lock.yaml",
+    "pnpm-workspace.yaml",
+    ".npmrc"
+  ],
+  "landing-typecheck": [
+    "apps/landing/**",
+    "apps/app/scripts/**",
+    "package.json",
+    "pnpm-lock.yaml",
+    "pnpm-workspace.yaml",
+    ".npmrc"
+  ],
   "web-build": [
     "apps/app/**",
     "packages/api-client/**",

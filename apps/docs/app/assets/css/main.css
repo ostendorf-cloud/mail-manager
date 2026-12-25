@@ -2,8 +2,9 @@
 /*
  * The brand of mail-manager is calm neutral grays and one restrained accent in teal. The accent is the
  * role `primary`: it marks the main action, the focus ring and the brand mark, and nothing else.
- * The tokens override those of the duxt layer. The web app and the documentation use the same values:
- * apps/app/app/assets/css/app.css and apps/docs/app/assets/css/main.css. Keep the two files in step.
+ * The tokens override those of the duxt layer. The web app, the landing page and the documentation
+ * use the same values: apps/app/app/assets/css/app.css, apps/landing/app/assets/css/landing.css and
+ * apps/docs/app/assets/css/main.css. Keep the three files in step.
  * This file is the only place of its app with color values.
  */
 :root {

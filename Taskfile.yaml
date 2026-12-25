@@ -44,6 +44,12 @@ tasks:
       - check:go-vuln
       - check:image-build
       - check:image-run
+      - check:landing-build
+      - check:landing-e2e
+      - check:landing-i18n
+      - check:landing-lint
+      - check:landing-test
+      - check:landing-typecheck
       - check:web-build
       - check:web-e2e
       - check:web-format
@@ -222,11 +228,12 @@ tasks:
       - govulncheck ./...
 
   check:image-build:
-    desc: Builds the container images of the API, the web app and the docs. Needs a container engine
+    desc: Builds the container images of the API, the web app, the docs and the landing page. Needs a container engine
     cmds:
       - task: image:api
       - task: image:web
       - task: image:docs
+      - task: image:landing
 
   check:image-run:
     desc: Builds the API image, starts it read-only and without capabilities against a PostgreSQL of its own, calls the probes, the API and the metrics, and sends SIGTERM. Needs a container engine
@@ -329,7 +336,7 @@ tasks:
       - python scripts/release.py verify-release
 
   release:image:
-    desc: Build one release image (api, web or docs) locally for amd64 and arm64 with QEMU, without pushing. Needs RELEASE_TAG and REPO_OWNER.
+    desc: Build one release image (api, web, docs or landing) locally for amd64 and arm64 with QEMU, without pushing. Needs RELEASE_TAG and REPO_OWNER.
     vars:
       NAME: '{{.NAME | default "api"}}'
     cmds:
@@ -375,6 +382,7 @@ tasks:
     deps:
       - build:api
       - build:docs
+      - build:landing
       - build:web
 
   build:api:
@@ -399,6 +407,7 @@ tasks:
     deps:
       - image:api
       - image:docs
+      - image:landing
       - image:web
 
   image:api:
@@ -578,7 +587,74 @@ tasks:
     cmds:
       - pnpm --filter @mail-manager/docs exec tsc -p .
 
+  prepare:landing:
+    desc: Generate the types and the ESLint config of the landing page
+    run: once
+    deps: [install:web]
+    cmds:
+      - pnpm --filter @mail-manager/landing exec nuxt prepare
+
+  dev:landing:
+    desc: Start the landing page with reload on 127.0.0.1
+    deps: [prepare:landing]
+    vars:
+      LANDING_PORT: '{{.LANDING_PORT | default "3200"}}'
+    cmds:
+      - pnpm --filter @mail-manager/landing exec nuxt dev --host 127.0.0.1 --port {{.LANDING_PORT}}
+
+  build:landing:
+    desc: Build the landing page as static files in apps/landing/.output/public, with the placeholders of its image
+    run: once
+    deps: [prepare:landing]
+    dotenv: [build/landing/build.env]
+    cmds:
+      - pnpm --filter @mail-manager/landing exec nuxt generate
+
+  image:landing:
+    desc: Build the landing page image as localhost/mail-manager-landing:dev on the static-server base image
+    vars:
+      ENGINE: '{{.ENGINE | default "podman"}}'
+      VERSION: '{{.VERSION | default "dev"}}'
+    cmds:
+      - "{{.ENGINE}} build --file build/landing/Containerfile --build-arg VERSION={{.VERSION}} --tag localhost/mail-manager-landing:dev ."
+
+  check:landing-build:
+    desc: The landing page builds as static files with the placeholders of its image
+    cmds:
+      - task: build:landing
+
+  check:landing-e2e:
+    desc: Playwright tests with axe of the built landing page, in Chromium
+    deps: [build:landing]
+    cmds:
+      - pnpm --filter @mail-manager/landing exec playwright install chromium
+      - pnpm --filter @mail-manager/landing exec playwright test
+
+  check:landing-i18n:
+    desc: Both languages of the landing page have the same keys and placeholders, no key is unused and no template holds fixed text
+    deps: [install:web]
+    cmds:
+      - pnpm --filter @mail-manager/landing exec node scripts/check-i18n.ts
+
+  check:landing-lint:
+    desc: ESLint of the landing page
+    deps: [build:landing]
+    cmds:
+      - pnpm --filter @mail-manager/landing exec eslint .
+
+  check:landing-test:
+    desc: Vitest tests of the landing page
+    deps: [build:landing]
+    cmds:
+      - pnpm --filter @mail-manager/landing exec vitest run
+
+  check:landing-typecheck:
+    desc: Type check of the landing page
+    deps: [build:landing]
+    cmds:
+      - pnpm --filter @mail-manager/landing exec vue-tsc --noEmit
+
   clean:
     desc: Remove build output
     cmds:
-      - rm -rf .tmp apps/app/.output apps/app/.nuxt apps/docs/.output apps/docs/.nuxt apps/docs/.data
+      - rm -rf .tmp apps/app/.output apps/app/.nuxt apps/docs/.output apps/docs/.nuxt apps/docs/.data apps/landing/.output apps/landing/.nuxt

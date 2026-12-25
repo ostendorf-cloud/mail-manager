@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: Elastic-2.0
+mode: site
+
+variables:
+  # The page needs both: its buttons and its commands name them. The image holds their defaults.
+  docs_url: {type: url, required: true}
+  repository_url: {type: url, required: true}
+  app_url: {type: url}
+  imprint_url: {type: url}
+  privacy_url: {type: url}
+
+csp:
+  # The pages of the build hold a few style attributes.
+  style_attributes: true
+
+cache:
+  immutable: [_nuxt/]
+  revalidate: [_nuxt/builds/]
