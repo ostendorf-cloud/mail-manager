@@ -50,14 +50,16 @@ func (r *returning) put(session *mailbox.Session, moved bool) error {
 	return session.Find(wanted, func(found []mailbox.Found) error {
 		var uids, unread []uint32
 		var ids []uuid.UUID
+		// A mail stays in left until it is stored as back: a failure before that leaves it to do.
+		taken := map[uuid.UUID]bool{}
 		for _, f := range found {
-			i := slices.IndexFunc(r.left, func(m back) bool { return string(m.hash) == string(f.Hash) })
+			i := slices.IndexFunc(r.left, func(m back) bool { return !taken[m.id] && string(m.hash) == string(f.Hash) })
 			uids = append(uids, f.UID)
 			if r.left[i].wasUnread {
 				unread = append(unread, f.UID)
 			}
 			ids = append(ids, r.left[i].id)
-			r.left = slices.Delete(r.left, i, i+1)
+			taken[r.left[i].id] = true
 		}
 		if err := session.MarkUnread(unread); err != nil {
 			return err
@@ -72,6 +74,7 @@ func (r *returning) put(session *mailbox.Session, moved bool) error {
 				return err
 			}
 		}
+		r.left = slices.DeleteFunc(r.left, func(m back) bool { return taken[m.id] })
 		return r.renew(r.left)
 	})
 }

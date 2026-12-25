@@ -74,6 +74,8 @@ type Server struct {
 	appends int // The same for appends.
 	saved   []Saved
 	junk    []string
+	// refuseMoves answers every MOVE with NO.
+	refuseMoves bool
 }
 
 // MarkJunk marks a folder for junk from now on.
@@ -116,6 +118,20 @@ func (s *Server) DropAtMove(n int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.moves = n
+}
+
+// RefuseMoves answers every MOVE with NO from now on, until it is false.
+func (s *Server) RefuseMoves(refuse bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.refuseMoves = refuse
+}
+
+// refusesMoves reports whether MOVE is answered with NO.
+func (s *Server) refusesMoves() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.refuseMoves
 }
 
 // DropAtFetch cuts the connection instead of the n-th FETCH from now, once.
@@ -315,6 +331,9 @@ type session struct {
 func (s *session) Move(w *imapserver.MoveWriter, numSet imap.NumSet, dest string) error {
 	if s.stub.drops(&s.stub.moves) {
 		return s.conn.NetConn().Close()
+	}
+	if s.stub.refusesMoves() {
+		return &imap.Error{Type: imap.StatusResponseTypeNo, Text: "moves are refused"}
 	}
 	return s.UserSession.Move(w, numSet, dest)
 }

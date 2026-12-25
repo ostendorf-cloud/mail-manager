@@ -469,6 +469,47 @@ func TestUndoOfWhatARuleDid(t *testing.T) {
 	}
 }
 
+// An undo that keeps failing ends as failed and can be asked for again.
+func TestUndoThatFails(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		code string
+		turn func(*mailstub.Server)
+		mend func(*mailstub.Server)
+	}{
+		"dropped moves": {"connect_failed", func(s *mailstub.Server) { s.DropAtMove(1) }, func(*mailstub.Server) {}},
+		"refused move": {
+			"mailbox_unavailable", func(s *mailstub.Server) { s.RefuseMoves(true) }, func(s *mailstub.Server) { s.RefuseMoves(false) },
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a := newAutomated(t, options{})
+			e, c := a.e, a.c
+			c.switchOn(a.moveRule("acme").Id)
+			e.pulls("acme", 0, 2)
+			e.sync()
+			ids := []uuid.UUID{c.messages()["Pull 0"].Action.Id, c.messages()["Pull 1"].Action.Id}
+			c.undo(gen.ResultResultUndoRequested, ids...)
+			for range 3 {
+				tc.turn(e.mail)
+				e.drain()
+				e.clock.Advance(5 * time.Minute)
+			}
+			if n := e.count("SELECT count(*) FROM actions WHERE undo_state = 'failed' AND undo_error_code = '" + tc.code + "'"); n != 2 {
+				t.Fatalf("%d failed", n)
+			}
+			tc.mend(e.mail)
+			c.undo(gen.ResultResultUndoRequested, ids...)
+			e.drain()
+			e.mails(map[string]int{mailstub.Inbox: 2, folderGitHub: 0})
+			if n := e.count("SELECT count(*) FROM actions WHERE undo_state = 'done'"); n != 2 {
+				t.Errorf("%d done", n)
+			}
+		})
+	}
+}
+
 func TestUndoOfAGoneMailAndADeletedRule(t *testing.T) {
 	t.Parallel()
 	a := newAutomated(t, options{})
