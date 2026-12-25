@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
-import { CalendarDays, Mail, Settings } from '@lucide/vue'
+import { BrushCleaning, CalendarDays, Mail, Settings } from '@lucide/vue'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -8,6 +8,7 @@ const localePath = useLocalePath()
 
 const items = [
   { to: '/', icon: CalendarDays, labelKey: 'nav.today' },
+  { to: '/cleanup', icon: BrushCleaning, labelKey: 'nav.cleanup' },
   { to: '/mailboxes', icon: Mail, labelKey: 'nav.mailboxes' },
   { to: '/settings', icon: Settings, labelKey: 'nav.settings' },
 ]

@@ -122,3 +122,72 @@ export function useFoldersQuery(
       ),
   })
 }
+
+export function useScanQuery(mailboxId: MaybeRefOrGetter<string>) {
+  const { $api } = useNuxtApp()
+  return useQuery({
+    key: () => ['cleanup', 'scan', toValue(mailboxId)],
+    enabled: () => toValue(mailboxId) !== '',
+    query: async ({ signal }) =>
+      body(
+        await $api.GET('/v1/mailboxes/{mailbox_id}/scan', {
+          params: { path: { mailbox_id: toValue(mailboxId) } },
+          signal,
+        }),
+      ),
+  })
+}
+
+export function useSendersQuery(mailboxId: MaybeRefOrGetter<string>) {
+  const { $api } = useNuxtApp()
+  return useInfiniteQuery({
+    key: () => ['cleanup', 'senders', toValue(mailboxId)],
+    enabled: () => toValue(mailboxId) !== '',
+    query: async ({ pageParam, signal }) =>
+      body(
+        await $api.GET('/v1/mailboxes/{mailbox_id}/senders', {
+          params: {
+            path: { mailbox_id: toValue(mailboxId) },
+            query: { limit: pageSize, ...(pageParam ? { cursor: pageParam } : {}) },
+          },
+          signal,
+        }),
+      ),
+    initialPageParam: '',
+    getNextPageParam: (page) => page.next_cursor,
+  })
+}
+
+export function useCleanupsQuery(mailboxId: MaybeRefOrGetter<string>) {
+  const { $api } = useNuxtApp()
+  return useQuery({
+    key: () => ['cleanup', 'list', toValue(mailboxId)],
+    enabled: () => toValue(mailboxId) !== '',
+    query: async ({ signal }) =>
+      body(
+        await $api.GET('/v1/mailboxes/{mailbox_id}/cleanups', {
+          params: { path: { mailbox_id: toValue(mailboxId) } },
+          signal,
+        }),
+      ).items,
+  })
+}
+
+/** The addresses to unsubscribe. They often hold a token of the reader, so they are not kept. */
+export function useUnsubscribeQuery(senderId: MaybeRefOrGetter<string>, wanted: MaybeRefOrGetter<boolean>) {
+  const { $api } = useNuxtApp()
+  return useQuery({
+    key: () => ['unsubscribe', toValue(senderId)],
+    enabled: () => toValue(wanted) && toValue(senderId) !== '',
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    query: async ({ signal }) =>
+      body(
+        await $api.GET('/v1/senders/{sender_id}/unsubscribe', {
+          params: { path: { sender_id: toValue(senderId) } },
+          signal,
+        }),
+      ),
+  })
+}

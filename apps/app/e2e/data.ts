@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: Elastic-2.0
 
 // The example data of the mock API. The types are those of the contract.
-import type { Mailbox, Message, Group } from '../../../packages/api-client/src/index.ts'
+import type {
+  Cleanup,
+  Group,
+  Mailbox,
+  MailboxScan,
+  Message,
+  Sender,
+} from '../../../packages/api-client/src/index.ts'
 
 export const timeZone = 'Europe/Berlin'
 
@@ -26,9 +33,39 @@ export interface State {
   me: { id: string; email: string; name: string; locale: 'en-US' | 'de-DE'; time_zone: string }
   mailboxes: Mailbox[]
   messages: StoredMessage[]
+  scan: MailboxScan
+  senders: Sender[]
+  cleanups: Cleanup[]
+  noTrash?: boolean
 }
 
 export const mailboxId = id(1)
+
+export const htmlSender = '<img src=x onerror="alert(1)"> <b>Bold</b> News'
+
+/** The senders of the scan of the mock, the largest first. */
+export const senders = (): Sender[] => [
+  {
+    id: id(30_001),
+    sender_name: 'Weekly News',
+    sender_address: 'news@shop.example.com',
+    total: 120,
+    unread: 80,
+    oldest: '2026-01-05T08:00:00Z',
+    newest: '2026-12-20T08:00:00Z',
+    unsubscribable: true,
+  },
+  {
+    id: id(30_002),
+    sender_name: htmlSender,
+    sender_address: 'letter@kitchen.example.org',
+    total: 30,
+    unread: 2,
+    oldest: '2026-03-01T08:00:00Z',
+    newest: '2026-12-01T08:00:00Z',
+    unsubscribable: false,
+  },
+]
 
 export function seed(): State {
   const messages: StoredMessage[] = []
@@ -102,6 +139,9 @@ export function seed(): State {
   add('not_summarized', { subject: 'Hard to read' })
 
   return {
+    scan: {},
+    senders: [],
+    cleanups: [],
     me: { id: id(2), email: 'alex@example.com', name: 'Alex Example', locale: 'en-US', time_zone: timeZone },
     mailboxes: [
       {

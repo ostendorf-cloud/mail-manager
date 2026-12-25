@@ -35,7 +35,7 @@ describe('the form of a mailbox', () => {
 describe('folderNames', () => {
   it('keeps a chosen folder that the server no longer lists', () => {
     const mailbox = { proposal_folders: ['Old'], archive_folder: 'Archive' }
-    const folders = [{ name: 'Archive', archive: true }]
+    const folders = [{ name: 'Archive', archive: true, trash: false }]
     expect(folderNames(folders, mailbox as never)).toEqual(['Archive', 'Old'])
   })
 })

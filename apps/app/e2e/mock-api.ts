@@ -4,9 +4,10 @@
 // app and keeps the changes in memory. It is not a server.
 // `POST /__mock/reset` puts the data back, `POST /__mock/empty` removes the mailboxes and messages,
 // `POST /__mock/sign-in-failed` breaks the mailbox, `POST /__mock/no-move` takes away moving,
-// `POST /__mock/arrive` reports a new message. `GET /__mock/calls` lists the changing requests.
+// `POST /__mock/arrive` reports a new message, `POST /__mock/no-trash` takes away the trash and
+// `POST /__mock/second-mailbox` adds a mailbox. A cleanup stays running until it is stopped. `GET /__mock/calls` lists the changing requests.
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
-import { id, mailboxId, seed, today, type State, type StoredMessage } from './data.ts'
+import { id, mailboxId, seed, senders, today, type State, type StoredMessage } from './data.ts'
 
 const port = Number(process.env.E2E_API_PORT ?? 8791)
 const appOrigin = process.env.E2E_APP_ORIGIN ?? 'http://127.0.0.1:4191'
@@ -18,7 +19,7 @@ let counter = 50_000
 let calls: { method: string; path: string; body: unknown }[] = []
 const streams = new Set<ServerResponse>()
 
-function publish(event: 'messages' | 'mailboxes') {
+function publish(event: 'messages' | 'mailboxes' | 'cleanup') {
   for (const stream of streams) stream.write(`event: ${event}\ndata: {}\n\n`)
 }
 
@@ -102,6 +103,10 @@ createServer(async (request, response) => {
       state.mailboxes[0]!.error_code = 'sign_in_failed'
     }
     if (action === 'no-move') state.mailboxes[0]!.move_supported = false
+    if (action === 'no-trash') state.noTrash = true
+    if (action === 'second-mailbox') {
+      state.mailboxes.push({ ...state.mailboxes[0]!, id: id(counter++), name: 'Work' })
+    }
     if (action === 'arrive') {
       const first = state.messages[0]!
       state.messages.unshift({ ...first, id: id(counter++), subject: 'Just arrived', action: undefined })
@@ -213,6 +218,25 @@ createServer(async (request, response) => {
     return send(response, 200, { items })
   }
 
+  if (resource === 'senders') {
+    return send(response, 200, {
+      web_url: 'https://shop.example.com/unsubscribe?reader=1',
+      mail_url: 'mailto:leave@shop.example.com?subject=unsubscribe',
+    })
+  }
+
+  if (resource === 'cleanups') {
+    const cleanup = state.cleanups.find((c) => c.id === item)
+    if (!cleanup) return problem(response, 404, 'not_found')
+    if (action === 'confirm' && cleanup.state === 'preview') {
+      cleanup.state = 'running'
+      cleanup.processed_count = 100
+    }
+    if (action === 'stop' && cleanup.state === 'running') cleanup.state = 'stopped'
+    publish('cleanup')
+    return send(response, 200, cleanup)
+  }
+
   if (resource === 'mailboxes') {
     if (!item) {
       if (method === 'GET') return send(response, 200, { items: state.mailboxes })
@@ -232,9 +256,61 @@ createServer(async (request, response) => {
     const mailbox = state.mailboxes.find((m) => m.id === item)
     if (!mailbox) return problem(response, 404, 'not_found')
     if (action === 'sync') return send(response, 202)
+    // Only the first mailbox has an inbox that was scanned.
+    const first = mailbox.id === mailboxId
+    if (action === 'scan') {
+      if (path.endsWith('/stop')) {
+        delete state.scan.current
+        publish('cleanup')
+        return send(response, 204)
+      }
+      if (method === 'GET') return send(response, 200, first ? state.scan : {})
+      // The mock reads the inbox at once: the finished scan is there with the next read.
+      const scan = { read_count: 150, total_count: 150, started_at: new Date().toISOString() }
+      state.scan = { finished: { ...scan, state: 'done', finished_at: scan.started_at } }
+      state.senders = senders()
+      publish('cleanup')
+      return send(response, 202, state.scan.finished)
+    }
+    if (action === 'senders') return send(response, 200, { items: first ? state.senders : [] })
+    if (action === 'cleanups') {
+      if (method === 'GET') {
+        const items = first ? state.cleanups.filter((c) => c.state !== 'preview') : []
+        return send(response, 200, { items })
+      }
+      const sender = state.senders.find((s) => s.id === body.sender_id)
+      const created = {
+        id: id(counter++),
+        kind: body.kind as 'delete',
+        state: 'preview' as const,
+        ...(body.kind === 'delete' ? { target_folder: 'Trash' } : {}),
+        ...(sender ? { sender_address: sender.sender_address } : {}),
+        ...(body.older_than ? { older_than: body.older_than as string } : {}),
+        total_count: sender?.total ?? 150,
+        processed_count: 0,
+        skipped_count: 0,
+        created_at: new Date().toISOString(),
+      }
+      state.cleanups.unshift(created)
+      return send(response, 201, {
+        ...created,
+        sample: [
+          {
+            sender_name: 'Weekly News',
+            sender_address: 'news@shop.example.com',
+            subject: '<b>Issue</b> 52',
+            received_at: '2026-12-20T08:00:00Z',
+          },
+        ],
+      })
+    }
     if (action === 'folders') {
       return send(response, 200, {
-        items: ['Archive', 'Invoices', 'Travel'].map((name) => ({ name, archive: name === 'Archive' })),
+        items: ['Archive', 'Invoices', 'Travel', ...(state.noTrash ? [] : ['Trash'])].map((name) => ({
+          name,
+          archive: name === 'Archive',
+          trash: name === 'Trash',
+        })),
         move_supported: mailbox.move_supported,
       })
     }

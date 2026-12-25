@@ -10,6 +10,7 @@
     "sidebar": "Sidebar",
     "toggle": "Toggle the sidebar",
     "today": "Today",
+    "cleanup": "Clean up",
     "mailboxes": "Mailboxes",
     "settings": "Settings"
   },
@@ -124,6 +125,87 @@
       "moveNotSupported": "{count} message stays where it is, because its mail server cannot move mail. | {count} messages stay where they are, because their mail server cannot move mail.",
       "archiveUnknown": "{count} message stays where it is. Choose an archive folder under Mailboxes first. | {count} messages stay where they are. Choose an archive folder under Mailboxes first.",
       "actionOpen": "{count} message already has an action that is still running. | {count} messages already have an action that is still running."
+    }
+  },
+  "cleanup": {
+    "intro": "See which senders fill your inbox, then archive, move or delete their mail. Each cleanup shows its number first and runs after your click.",
+    "noMailbox": {
+      "title": "No mailbox connected yet",
+      "text": "Connect your IMAP mailbox. Then you can read its inbox here and clean it up."
+    },
+    "scan": {
+      "label": "Reading of the inbox",
+      "empty": {
+        "title": "The inbox is not read yet",
+        "text": "mail-manager reads the sender, arrival and read state of every mail in the inbox. No model gets them."
+      },
+      "start": "Read inbox",
+      "stop": "Stop reading",
+      "running": "Reading the inbox",
+      "progress": "{done} of {total} mails read",
+      "finished": "Inbox read on {time}.",
+      "failed": "The inbox was not read"
+    },
+    "senders": {
+      "title": "Senders",
+      "empty": "The inbox had no mail with a sender when it was read.",
+      "count": "{count} mail | {count} mails",
+      "oldest": "Oldest: {date}",
+      "newest": "Newest: {date}"
+    },
+    "older": "Clean up older mail",
+    "dialog": {
+      "sender": "Clean up mail of one sender",
+      "senderText": "Choose what happens to the mail of this sender. You see the number before anything changes.",
+      "olderText": "Choose what happens to all mail that arrived before a date. You see the number before anything changes.",
+      "action": "Action",
+      "olderThan": "Older than",
+      "olderHint": "Only mail that arrived before this day. Leave it empty to take all mail of the sender.",
+      "olderRequired": "Only mail that arrived before this day, for example the first day of this year.",
+      "noTrash": "Moving to the trash is not offered, because the mail server names no folder as its trash.",
+      "preview": "Show number"
+    },
+    "confirm": {
+      "move": "Move {count} mail? | Move {count} mails?",
+      "delete": "Move {count} mail to the trash? | Move {count} mails to the trash?",
+      "target": "Target folder:",
+      "olderThan": "Arrived before {date}.",
+      "sample": "The newest mail | The newest {count} mails",
+      "sampleLabel": "Sample"
+    },
+    "effect": {
+      "archive": "The mails leave the inbox for your archive folder.",
+      "move": "The mails leave the inbox for the folder below.",
+      "mark_read": "The mails stay in the inbox and are marked as read.",
+      "delete": "The mails move to the trash of your mailbox. Many providers empty the trash after a while, and then the mails are gone."
+    },
+    "kind": {
+      "archive": "Archive",
+      "move": "Move to a folder",
+      "mark_read": "Mark as read",
+      "delete": "Move to trash"
+    },
+    "state": {
+      "preview": "not started",
+      "running": "running",
+      "done": "done",
+      "failed": "failed",
+      "stopped": "stopped"
+    },
+    "started": "The cleanup is running.",
+    "stop": "Stop cleanup",
+    "stopped": "The cleanup is stopped.",
+    "list": {
+      "title": "Cleanups",
+      "progress": "{done} of {total} mails done",
+      "skipped": "{count} mail had left the inbox before. | {count} mails had left the inbox before."
+    },
+    "unsubscribe": {
+      "action": "Unsubscribe",
+      "text": "The sender learns of your visit when you open the web page. A mail to unsubscribe is one you send from your own mail program.",
+      "web": "Open web page",
+      "mail": "Write mail",
+      "none": "The newest mail of this sender names no address to unsubscribe."
     }
   },
   "actionKind": {
@@ -311,7 +393,9 @@
       "moveNotSupported": "This mail server cannot move mail. You can mark the message as read.",
       "archiveUnknown": "No archive folder is chosen. Choose one under Mailboxes.",
       "actionOpen": "An action for this message is still running. Wait until it is done.",
-      "unavailable": "The server cannot do this right now. Try again in a moment."
+      "unavailable": "The server cannot do this right now. Try again in a moment.",
+      "trashUnknown": "The mail server names no folder as its trash. Archive or move the mails instead.",
+      "scanNeeded": "No matching mail is in the inbox, or the inbox has changed. Read the inbox again, then try again."
     }
   }
 }

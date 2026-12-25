@@ -24,6 +24,17 @@ export type ActionKind = Schemas['ActionKind']
 export type ActionState = Schemas['ActionState']
 export type Result = Schemas['Result']
 export type ResultCode = Result['result']
+export type Scan = Schemas['Scan']
+export type ScanState = Schemas['ScanState']
+export type MailboxScan = Schemas['MailboxScan']
+export type Sender = Schemas['Sender']
+export type SenderPage = Schemas['SenderPage']
+export type Unsubscribe = Schemas['Unsubscribe']
+export type Cleanup = Schemas['Cleanup']
+export type CleanupCreate = Schemas['CleanupCreate']
+export type CleanupKind = Schemas['CleanupKind']
+export type CleanupState = Schemas['CleanupState']
+export type CleanupSample = Schemas['CleanupSample']
 
 // The values of the enums of the contract. `satisfies` fails the type check when one is wrong.
 export const groups = [
@@ -44,6 +55,19 @@ export const actionStates = [
 ] as const satisfies readonly ActionState[]
 export const mailboxStates = ['active', 'sign_in_failed'] as const satisfies readonly MailboxState[]
 export const securities = ['tls', 'starttls'] as const satisfies readonly Security[]
+export const cleanupKinds = [
+  'archive',
+  'move',
+  'mark_read',
+  'delete',
+] as const satisfies readonly CleanupKind[]
+export const cleanupStates = [
+  'preview',
+  'running',
+  'done',
+  'failed',
+  'stopped',
+] as const satisfies readonly CleanupState[]
 
 /** Error thrown for every answer that is not successful. Carries the status and, when the API sent one, the problem. */
 export class ApiError extends Error {

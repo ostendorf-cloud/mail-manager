@@ -10,6 +10,7 @@
     "sidebar": "Seitenleiste",
     "toggle": "Seitenleiste umschalten",
     "today": "Heute",
+    "cleanup": "Aufräumen",
     "mailboxes": "Postfächer",
     "settings": "Einstellungen"
   },
@@ -124,6 +125,87 @@
       "moveNotSupported": "{count} Nachricht bleibt liegen, weil ihr Mailserver keine Mail verschieben kann. | {count} Nachrichten bleiben liegen, weil ihr Mailserver keine Mail verschieben kann.",
       "archiveUnknown": "{count} Nachricht bleibt liegen. Wähle zuerst unter Postfächer einen Archivordner. | {count} Nachrichten bleiben liegen. Wähle zuerst unter Postfächer einen Archivordner.",
       "actionOpen": "Für {count} Nachricht läuft schon eine Aktion. | Für {count} Nachrichten läuft schon eine Aktion."
+    }
+  },
+  "cleanup": {
+    "intro": "Hier siehst du, welche Absender deinen Posteingang füllen, und kannst ihre Mail archivieren, verschieben oder löschen. Vorher siehst du immer, wie viele Mails es sind, und erst dein Klick startet das Aufräumen.",
+    "noMailbox": {
+      "title": "Noch kein Postfach verbunden",
+      "text": "Verbinde dein IMAP-Postfach, damit du hier den Posteingang einlesen und aufräumen kannst."
+    },
+    "scan": {
+      "label": "Einlesen des Posteingangs",
+      "empty": {
+        "title": "Der Posteingang ist noch nicht eingelesen",
+        "text": "mail-manager liest von jeder Mail im Posteingang den Absender, den Zeitpunkt der Ankunft und ob sie gelesen ist. Kein Modell bekommt diese Angaben."
+      },
+      "start": "Posteingang einlesen",
+      "stop": "Einlesen anhalten",
+      "running": "Posteingang wird eingelesen",
+      "progress": "{done} von {total} Mails gelesen",
+      "finished": "Posteingang eingelesen am {time}.",
+      "failed": "Der Posteingang wurde nicht eingelesen"
+    },
+    "senders": {
+      "title": "Absender",
+      "empty": "Beim Einlesen lag keine Mail mit Absender im Posteingang.",
+      "count": "{count} Mail | {count} Mails",
+      "oldest": "Älteste: {date}",
+      "newest": "Neueste: {date}"
+    },
+    "older": "Ältere Mail aufräumen",
+    "dialog": {
+      "sender": "Mail eines Absenders aufräumen",
+      "senderText": "Wähle, was mit der Mail dieses Absenders passiert. Bevor sich etwas ändert, siehst du, wie viele Mails es sind.",
+      "olderText": "Wähle, was mit aller Mail passiert, die vor einem Datum angekommen ist. Bevor sich etwas ändert, siehst du, wie viele Mails es sind.",
+      "action": "Aktion",
+      "olderThan": "Älter als",
+      "olderHint": "Nimmt nur Mail, die vor diesem Tag angekommen ist. Bleibt das Feld leer, ist alle Mail des Absenders gemeint.",
+      "olderRequired": "Nimmt nur Mail, die vor diesem Tag angekommen ist, zum Beispiel vor dem 1. Januar dieses Jahres.",
+      "noTrash": "In den Papierkorb kannst du hier nichts verschieben, weil der Mailserver keinen Ordner als Papierkorb angibt.",
+      "preview": "Anzahl anzeigen"
+    },
+    "confirm": {
+      "move": "{count} Mail verschieben? | {count} Mails verschieben?",
+      "delete": "{count} Mail in den Papierkorb verschieben? | {count} Mails in den Papierkorb verschieben?",
+      "target": "Zielordner:",
+      "olderThan": "Angekommen vor dem {date}.",
+      "sample": "Die neueste Mail | Die neuesten {count} Mails",
+      "sampleLabel": "Beispiele"
+    },
+    "effect": {
+      "archive": "Die Mails werden aus dem Posteingang in deinen Archivordner verschoben.",
+      "move": "Die Mails werden aus dem Posteingang in den Ordner unten verschoben.",
+      "mark_read": "Die Mails bleiben im Posteingang und werden als gelesen markiert.",
+      "delete": "Die Mails werden in den Papierkorb deines Postfachs verschoben. Viele Anbieter leeren den Papierkorb nach einiger Zeit, und dann sind die Mails weg."
+    },
+    "kind": {
+      "archive": "Archivieren",
+      "move": "In einen Ordner verschieben",
+      "mark_read": "Als gelesen markieren",
+      "delete": "In den Papierkorb"
+    },
+    "state": {
+      "preview": "nicht gestartet",
+      "running": "läuft",
+      "done": "fertig",
+      "failed": "fehlgeschlagen",
+      "stopped": "angehalten"
+    },
+    "started": "Das Aufräumen läuft.",
+    "stop": "Aufräumen anhalten",
+    "stopped": "Das Aufräumen ist angehalten.",
+    "list": {
+      "title": "Aufräumläufe",
+      "progress": "{done} von {total} Mails bearbeitet",
+      "skipped": "{count} Mail lag schon nicht mehr im Posteingang. | {count} Mails lagen schon nicht mehr im Posteingang."
+    },
+    "unsubscribe": {
+      "action": "Abbestellen",
+      "text": "Wenn du die Webseite öffnest, erfährt der Absender von deinem Besuch. Eine Mail zum Abbestellen schickst du selbst aus deinem Mailprogramm.",
+      "web": "Webseite öffnen",
+      "mail": "Mail schreiben",
+      "none": "Die neueste Mail dieses Absenders nennt keine Adresse zum Abbestellen."
     }
   },
   "actionKind": {
@@ -311,7 +393,9 @@
       "moveNotSupported": "Dieser Mailserver kann keine Mail verschieben. Du kannst die Nachricht als gelesen markieren.",
       "archiveUnknown": "Es ist kein Archivordner gewählt. Wähle einen unter Postfächer.",
       "actionOpen": "Für diese Nachricht läuft noch eine Aktion. Warte, bis sie fertig ist.",
-      "unavailable": "Der Server kann das gerade nicht. Versuche es in einem Moment erneut."
+      "unavailable": "Der Server kann das gerade nicht. Versuche es in einem Moment erneut.",
+      "trashUnknown": "Der Mailserver gibt keinen Ordner als Papierkorb an. Archiviere oder verschiebe die Mails stattdessen.",
+      "scanNeeded": "Im Posteingang liegt keine passende Mail, oder er hat sich geändert. Lies den Posteingang neu ein und versuche es dann noch einmal."
     }
   }
 }

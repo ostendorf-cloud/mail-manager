@@ -9,6 +9,8 @@ import { fileURLToPath } from 'node:url'
 import {
   actionKinds,
   actionStates,
+  cleanupKinds,
+  cleanupStates,
   groups,
   mailboxStates,
   securities,
@@ -71,6 +73,8 @@ const findings: Finding[] = [
     { prefix: 'mailboxState', values: mailboxStates },
     { prefix: 'security', values: securities },
     { prefix: 'bulk.effect', values: actionKinds },
+    { prefix: 'cleanup.kind', values: cleanupKinds },
+    { prefix: 'cleanup.state', values: cleanupStates },
   ]),
 ]
 const defined = new Set(sourceKeys)
