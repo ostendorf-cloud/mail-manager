@@ -93,15 +93,12 @@ func TestEveryTableHasTimesAndAnIndexPerForeignKey(t *testing.T) {
 	}
 }
 
-type person struct{ user, mailbox, message, action uuid.UUID }
+type person struct{ user, mailbox, message, action, scan, scanMail, cleanup uuid.UUID }
 
 func seed(t *testing.T, p *pgxpool.Pool, name string) person {
 	t.Helper()
-	ids := person{uuid.New(), uuid.New(), uuid.New(), uuid.New()}
-	for _, step := range []struct {
-		sql  string
-		args []any
-	}{
+	ids := person{uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()}
+	insert(t, p, []statement{
 		{`INSERT INTO users (id, issuer, subject, email) VALUES ($1, 'i', $2, $2)`, []any{ids.user, name}},
 		{`INSERT INTO mailboxes (id, user_id, name, host, port, security, username, password, key_id)
 			VALUES ($1, $2, 'm', 'h', 993, 'tls', 'u', 'x', 'k')`, []any{ids.mailbox, ids.user}},
@@ -109,12 +106,34 @@ func seed(t *testing.T, p *pgxpool.Pool, name string) person {
 			VALUES ($1, $2, $3, 1, 1, 'h', now())`, []any{ids.message, ids.user, ids.mailbox}},
 		{`INSERT INTO actions (id, user_id, message_id, kind, proposed_by, state)
 			VALUES ($1, $2, $3, 'mark_read', 'model', 'proposed')`, []any{ids.action, ids.user, ids.message}},
-	} {
+	})
+	return ids
+}
+
+type statement struct {
+	sql  string
+	args []any
+}
+
+func insert(t *testing.T, p *pgxpool.Pool, statements []statement) {
+	t.Helper()
+	for _, step := range statements {
 		if _, err := p.Exec(t.Context(), step.sql, step.args...); err != nil {
 			t.Fatal(err)
 		}
 	}
-	return ids
+}
+
+// seedCleanup adds a row to each table of the cleanup, for a person that seed made.
+func seedCleanup(t *testing.T, p *pgxpool.Pool, ids person) {
+	t.Helper()
+	insert(t, p, []statement{
+		{`INSERT INTO inbox_scans (id, user_id, mailbox_id) VALUES ($1, $2, $3)`, []any{ids.scan, ids.user, ids.mailbox}},
+		{`INSERT INTO scan_mails (id, user_id, scan_id, uid, received_at, seen, unsubscribable)
+			VALUES ($1, $2, $3, 1, now(), false, false)`, []any{ids.scanMail, ids.user, ids.scan}},
+		{`INSERT INTO cleanups (id, user_id, mailbox_id, kind, sender_address, uid_validity, uids, total_count)
+			VALUES ($1, $2, $3, 'mark_read', 'a@example.com', 1, '{1}', 1)`, []any{ids.cleanup, ids.user, ids.mailbox}},
+	})
 }
 
 // The role of the server reads and changes only the rows of the person of the transaction, also
@@ -124,6 +143,8 @@ func TestRowLevelSecurity(t *testing.T) {
 	database := dbtest.NewMigrated(t)
 	owner, app := pool(t, database.Owner), pool(t, database.App)
 	alice, bob := seed(t, owner, "alice"), seed(t, owner, "bob")
+	seedCleanup(t, owner, alice)
+	seedCleanup(t, owner, bob)
 
 	asUser := func(user uuid.UUID, fn func(tx pgx.Tx)) {
 		tx, err := app.Begin(t.Context())
@@ -280,8 +301,12 @@ func TestMigrationsUpDownUp(t *testing.T) {
 		}
 		apply(true)
 		up := snapshot(t, p)
-		if i == 0 {
+		// Down of the first migration dropped its rows, so the second one needs rows of its own.
+		switch i {
+		case 0:
 			seed(t, p, "rows")
+		case 1:
+			seedCleanup(t, p, seed(t, p, "rows"))
 		}
 		apply(false)
 		if diff := cmp.Diff(before, snapshot(t, p)); diff != "" {
@@ -317,5 +342,77 @@ func TestMigrateAppliesALowerVersionLate(t *testing.T) {
 	}
 	if got := column(t, pool(t, database.Owner), "SELECT to_regclass('earlier') IS NOT NULL || ''"); got[0] != "true" {
 		t.Error("the lower version is not applied")
+	}
+}
+
+func TestBackgroundFunctionsOfTheCleanup(t *testing.T) {
+	t.Parallel()
+	database := dbtest.NewMigrated(t)
+	owner, app := pool(t, database.Owner), pool(t, database.App)
+	alice, bob := seed(t, owner, "alice"), seed(t, owner, "bob")
+	seedCleanup(t, owner, alice)
+	seedCleanup(t, owner, bob)
+	q := sqlcgen.New(app)
+	now := time.Now().Add(time.Minute)
+	lease := now.Add(time.Minute)
+
+	scans := map[uuid.UUID]uuid.UUID{}
+	for range 3 {
+		rows, err := q.ClaimScan(t.Context(), sqlcgen.ClaimScanParams{Now: now, LeaseUntil: lease})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range rows {
+			scans[r.ID] = r.UserID
+		}
+	}
+	if diff := cmp.Diff(map[uuid.UUID]uuid.UUID{alice.scan: alice.user, bob.scan: bob.user}, scans); diff != "" {
+		t.Errorf("claimed scans:\n%s", diff)
+	}
+
+	claim := func() []sqlcgen.ClaimCleanupRow {
+		rows, err := q.ClaimCleanup(t.Context(), sqlcgen.ClaimCleanupParams{Now: now, LeaseUntil: lease})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return rows
+	}
+	if rows := claim(); len(rows) != 0 {
+		t.Errorf("a preview is claimed: %v", rows)
+	}
+	if _, err := owner.Exec(t.Context(), "UPDATE cleanups SET state = 'running' WHERE id = $1", alice.cleanup); err == nil {
+		t.Error("a cleanup runs without a click")
+	}
+	if _, err := owner.Exec(t.Context(), "UPDATE cleanups SET state = 'running', confirmed_at = now() WHERE id = $1", alice.cleanup); err != nil {
+		t.Fatal(err)
+	}
+	want := []sqlcgen.ClaimCleanupRow{{ID: alice.cleanup, UserID: alice.user, MailboxID: alice.mailbox}}
+	if diff := cmp.Diff(want, claim()); diff != "" {
+		t.Errorf("claimed cleanup:\n%s", diff)
+	}
+	if rows := claim(); len(rows) != 0 {
+		t.Errorf("claimed twice: %v", rows)
+	}
+
+	gone := func(before, previewsBefore time.Time) int64 {
+		n, err := q.DeleteOldCleanup(t.Context(), sqlcgen.DeleteOldCleanupParams{Before: before, PreviewsBefore: previewsBefore})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	past := time.Now().Add(-time.Hour)
+	if n := gone(past, past); n != 0 {
+		t.Errorf("new rows are deleted: %d", n)
+	}
+	// The preview of bob goes, the running cleanup of alice stays.
+	if n := gone(past, now); n != 1 {
+		t.Errorf("previews: %d", n)
+	}
+	if n := gone(now, past); n != 3 {
+		t.Errorf("old rows: %d", n)
+	}
+	if left := column(t, owner, "SELECT id::text FROM scan_mails"); len(left) != 0 {
+		t.Errorf("mails of a scan are left: %v", left)
 	}
 }
