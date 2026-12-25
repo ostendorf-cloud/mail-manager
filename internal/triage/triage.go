@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Elastic-2.0
 
 // Package triage asks the model about one mail: what it is, what it says, what could be done with it
-// and, on request, how a reply could read. The model sees one mail per request, so one mail cannot change what is said about
-// another. What it returns is checked field by field and is only ever a proposal.
+// and, on request, how a reply could read. The model sees one mail per request, so one mail cannot
+// change what is said about another. What it returns is checked field by field and is only ever a
+// proposal.
 package triage
 
 import (

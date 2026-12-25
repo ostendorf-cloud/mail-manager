@@ -4,7 +4,7 @@ description: Dein Postfach als eine Seite pro Tag, mit Zusammenfassungen und Vor
 icon: lucide:house
 ---
 
-mail-manager liest deine Postfächer per IMAP und zeigt jeden Tag sortiert: was dich braucht, was gut zu wissen ist, was Werbung ist und was Programme geschickt haben. Ein Modell fasst jede Mail kurz zusammen und darf eine Aktion vorschlagen. Auf Wunsch schlägt es eine Antwort vor und speichert sie als Entwurf. Ohne deinen Klick passiert nichts.
+mail-manager liest deine Postfächer per IMAP und zeigt jeden Tag sortiert: was dich braucht, was gut zu wissen ist, was Werbung ist und was Programme geschickt haben. Ein Modell fasst jede Mail kurz zusammen und darf eine Aktion vorschlagen. Auf Wunsch schlägt es eine Antwort vor, die du bearbeitest und als Entwurf in deinem Postfach speicherst. Ohne deinen Klick passiert nichts.
 
 - [mail-manager starten](/de/getting-started/run-mail-manager), auf deinem Rechner mit Compose.
 - [Postfach verbinden](/de/guides/connect-a-mailbox) und [Modell wählen](/de/guides/choose-a-model), dann [auf eine Mail antworten](/de/guides/reply-to-a-mail).
