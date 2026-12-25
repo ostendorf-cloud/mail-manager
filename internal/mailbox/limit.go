@@ -86,6 +86,8 @@ func (m *meter) Read(p []byte) (int, error) {
 // The places a scanner can be in.
 const (
 	inHead    = iota // the words that say what a line is
+	inStatus         // the first byte after the name of a status
+	inCode           // the code of a status, in brackets
 	inText           // the free text of a status, to the end of the line
 	inData           // an answer with a structure
 	inQuoted         // a quoted string
@@ -98,6 +100,11 @@ const (
 // scanner follows the answers of a server just far enough to count the nesting. A parenthesis in a
 // quoted string or a literal, such as in a subject or a text, does not count. Nor does the free
 // text of a status, where a quote or a brace starts nothing.
+//
+// It must never take for a string or a text what the library reads as a structure. Where it cannot
+// tell, it refuses the answer. The library skips the rest of an unknown code of a status up to the
+// next "]", also over the end of a line, so a code has to be closed on its line. It takes a name of
+// any length, so a longer one than the scanner keeps is refused.
 type scanner struct {
 	place, depth, size int
 	// head is the start of the current line.
@@ -110,13 +117,31 @@ var status = [][]byte{[]byte("OK"), []byte("NO"), []byte("BAD"), []byte("BYE"), 
 // maxHead is longer than a tag, a number and the name of an answer.
 const maxHead = 64
 
-// read reports false when the nesting is too deep.
+// read reports false when the nesting is too deep or the scanner cannot follow the answer.
 func (s *scanner) read(p []byte) bool {
 	for i := 0; i < len(p); i++ {
 		c := p[i]
 		switch s.place {
 		case inHead:
-			s.readHead(c)
+			if !s.readHead(c) {
+				return false
+			}
+		case inStatus:
+			switch c {
+			case '[':
+				s.place = inCode
+			case '\n':
+				s.endLine()
+			default:
+				s.place = inText
+			}
+		case inCode:
+			switch c {
+			case ']':
+				s.place = inText
+			case '\n':
+				return false
+			}
 		case inText:
 			if c == '\n' {
 				s.endLine()
@@ -174,29 +199,28 @@ func (s *scanner) read(p []byte) bool {
 	return true
 }
 
-// readHead collects "tag name" or "tag number name" and decides what follows.
-func (s *scanner) readHead(c byte) {
+// readHead collects "tag name" or "tag number name" and decides what follows. It reports false when
+// those words are too long to be read.
+func (s *scanner) readHead(c byte) bool {
 	if len(s.head) == 0 && c == '+' {
 		s.place = inText
-		return
+		return true
 	}
 	if c != ' ' && c != '\r' && c != '\n' && c != '(' {
-		if len(s.head) < maxHead {
-			s.head = append(s.head, c)
-		}
-		return
+		s.head = append(s.head, c)
+		return len(s.head) <= maxHead
 	}
 	words := bytes.Fields(s.head)
 	number := len(words) == 2 && bytes.Trim(words[1], "0123456789") == nil
 	if c == ' ' && (len(words) < 2 || number) {
 		s.head = append(s.head, c)
-		return
+		return len(s.head) <= maxHead
 	}
 	s.place = inData
 	if len(words) > 1 {
 		for _, name := range status {
 			if bytes.EqualFold(words[len(words)-1], name) {
-				s.place = inText
+				s.place = inStatus
 			}
 		}
 	}
@@ -204,10 +228,14 @@ func (s *scanner) readHead(c byte) {
 	case '\n':
 		s.endLine()
 	case '(':
-		if s.place == inData {
+		switch s.place {
+		case inData:
 			s.depth++
+		case inStatus:
+			s.place = inText
 		}
 	}
+	return true
 }
 
 func (s *scanner) endLine() {

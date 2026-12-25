@@ -120,7 +120,11 @@ func TestTooMuchFromTheServer(t *testing.T) {
 		"attached mails":  {"FETCH", say("* 1 FETCH (UID 1 BODYSTRUCTURE ", attached, huge/len(attached), ""), headers},
 		// Quotes and braces in the free text of a status start nothing.
 		"nested after a text": {"FETCH", say("* OK \" {999}\r\n* 1 FETCH (UID 1 BODYSTRUCTURE ", "(", huge, ""), seen},
-		"billions of UIDs":    {"SEARCH", say("* ESEARCH  UID ALL 1:4294967295\r\n", "", 0, ""), search},
+		// The library skips an unknown code up to the next "]", also over the end of a line.
+		"nested after an open code": {"FETCH", say("* OK [X a\r\n* 1 FETCH \"] x\r\n* 1 FETCH (UID 1 BODYSTRUCTURE ", "(", huge, ""), seen},
+		// The library reads a number of any length, here before the name of a status.
+		"nested after a long number": {"FETCH", say("* "+strings.Repeat("0", 2*maxHead)+"1 OK \"\r\n* 1 FETCH (UID 1 BODYSTRUCTURE ", "(", huge, ""), seen},
+		"billions of UIDs":           {"SEARCH", say("* ESEARCH  UID ALL 1:4294967295\r\n", "", 0, ""), search},
 	} {
 		for _, security := range []string{SecurityTLS, SecurityStartTLS} {
 			t.Run(name+"/"+security, func(t *testing.T) {
@@ -183,6 +187,13 @@ func TestNestingIsCounted(t *testing.T) {
 		"+ " + deep + "\r\n":                                               true,
 		strings.Repeat("* 1 FETCH (FLAGS ())\r\n", 2*maxDepth):             true,
 		"* OK \"\r\n* 1 FETCH " + deep:                                     false,
+		"* OK [X a\r\n* 1 FETCH \"] x\r\n* 1 FETCH " + deep:                false,
+		"T1 NO [X( \r\n":                                                   false,
+		"* " + strings.Repeat("0", maxHead) + "1 OK \"\r\n":                false,
+		"* OK [UIDNEXT 5] \"\r\n* 1 FETCH " + deep:                         false,
+		"* OK [X \"{9}] " + deep + "\r\n":                                  true,
+		"* OK  [ " + deep + "\r\n":                                         true,
+		"* OK\r\n* 1 FETCH (FLAGS ())\r\n":                                 true,
 	} {
 		// Also when the answer arrives one byte at a time.
 		for _, step := range []int{1, len(answer)} {
