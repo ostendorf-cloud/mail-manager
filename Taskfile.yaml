@@ -392,7 +392,7 @@ tasks:
       - "{{.COMPOSE}} --profile app --profile dev down --volumes"
 
   model-check:
-    desc: Ask the model of MAIL_MANAGER_AI_BASE_URL and MAIL_MANAGER_AI_MODEL about 20 invented mails and report categories, unusable answers and time. Not part of check
+    desc: Ask the model of MAIL_MANAGER_AI_BASE_URL and MAIL_MANAGER_AI_MODEL about 20 invented mails and report categories, unusable answers and time, then ask for replies to 8 more. Not part of check
     cmds:
       - go run ./cmd/model-check
 

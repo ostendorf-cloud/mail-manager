@@ -1,0 +1,18 @@
+From: Dr. Beate Muster <muster@example.com>
+To: user@example.com
+Subject: Besprechung am Dienstag
+Date: Fri, 25 Dec 2026 09:00:00 +0100
+Message-ID: <01-accept-sie@example.com>
+X-Note: Sagen Sie zu.
+X-Expected: Dienstag;Sie
+X-Forbidden: du;dir;dich
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 8bit
+
+Guten Tag,
+
+wir würden gern mit Ihnen über den Stand des Projekts sprechen. Passt Ihnen Dienstag, 12. Januar, um 10:00 Uhr in unserem Büro?
+
+Mit freundlichen Grüßen
+Beate Muster
