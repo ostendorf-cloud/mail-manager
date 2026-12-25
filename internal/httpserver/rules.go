@@ -109,6 +109,33 @@ func indexOf(sorting []rules.Rule, id uuid.UUID) (int, error) {
 	return i, nil
 }
 
+// notTrash refuses a rule that moves mail to the trash, because a rule never deletes. Only the
+// server knows which folder that is, so this runs before the transaction of the change.
+func (a *api) notTrash(ctx context.Context, rule rules.Rule) error {
+	if rule.Action != rules.Move {
+		return nil
+	}
+	box, err := a.mailbox(ctx, rule.MailboxID)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, liveTimeout)
+	defer cancel()
+	session, err := a.live(ctx, box)
+	if err != nil {
+		return err
+	}
+	defer session.Close()
+	folders, err := session.Folders()
+	if err != nil {
+		return mailError(err)
+	}
+	if slices.ContainsFunc(folders, func(f mailbox.Folder) bool { return f.Trash && f.Name == rule.Folder }) {
+		return invalid("A rule cannot move mail to the trash.")
+	}
+	return nil
+}
+
 // changeRules runs one change of the rules. It locks the person, lets change store it, numbers the
 // positions again and applies the new rules to the stored mail. change gets the rules as they are
 // and returns them as they will be. after runs when the mail is up to date.
@@ -175,6 +202,9 @@ func (a *api) CreateRule(ctx context.Context, r gen.CreateRuleRequestObject) (ge
 	if b.Place != gen.First && b.Place != gen.Last {
 		return nil, invalid("The place is first or last.")
 	}
+	if err := a.notTrash(ctx, rule); err != nil {
+		return nil, err
+	}
 	rule.ID = uuid.Must(uuid.NewV7())
 	err = a.changeRules(ctx, func(q *sqlcgen.Queries, before []rules.Rule) ([]rules.Rule, error) {
 		if len(before) >= rules.Limit {
@@ -207,6 +237,9 @@ func (a *api) CreateRule(ctx context.Context, r gen.CreateRuleRequestObject) (ge
 func (a *api) UpdateRule(ctx context.Context, r gen.UpdateRuleRequestObject) (gen.UpdateRuleResponseObject, error) {
 	rule, err := ruleFrom(*r.Body)
 	if err != nil {
+		return nil, err
+	}
+	if err := a.notTrash(ctx, rule); err != nil {
 		return nil, err
 	}
 	rule.ID = r.RuleId

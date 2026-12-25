@@ -600,7 +600,7 @@ paths:
       summary: Add a rule
       description: >-
         The rule also applies to the mail of the last 7 days that is still in the inbox and that you
-        have not decided about.
+        have not decided about. The trash is refused as the folder of a move.
       requestBody:
         required: true
         content:
@@ -641,7 +641,8 @@ paths:
       operationId: updateRule
       summary: Change a rule
       description: >-
-        Replaces the conditions, the category and the action. The place in the order stays.
+        Replaces the conditions, the category and the action. The place in the order stays. The trash
+        is refused as the folder of a move.
       requestBody:
         required: true
         content:
@@ -658,7 +659,9 @@ paths:
       tags: [rules]
       operationId: deleteRule
       summary: Delete a rule
-      description: Open proposals of the rule no longer apply. Nothing changes in a mailbox.
+      description: >-
+        Open proposals of the rule for mail of the last 7 days no longer apply. Proposals for older
+        mail stay open. Nothing changes in a mailbox.
       responses:
         "204":
           description: Deleted.

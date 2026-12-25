@@ -578,7 +578,7 @@ export interface paths {
         put?: never;
         /**
          * Add a rule
-         * @description The rule also applies to the mail of the last 7 days that is still in the inbox and that you have not decided about.
+         * @description The rule also applies to the mail of the last 7 days that is still in the inbox and that you have not decided about. The trash is refused as the folder of a move.
          */
         post: operations["createRule"];
         delete?: never;
@@ -623,13 +623,13 @@ export interface paths {
         get?: never;
         /**
          * Change a rule
-         * @description Replaces the conditions, the category and the action. The place in the order stays.
+         * @description Replaces the conditions, the category and the action. The place in the order stays. The trash is refused as the folder of a move.
          */
         put: operations["updateRule"];
         post?: never;
         /**
          * Delete a rule
-         * @description Open proposals of the rule no longer apply. Nothing changes in a mailbox.
+         * @description Open proposals of the rule for mail of the last 7 days no longer apply. Proposals for older mail stay open. Nothing changes in a mailbox.
          */
         delete: operations["deleteRule"];
         options?: never;

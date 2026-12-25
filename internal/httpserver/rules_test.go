@@ -333,6 +333,24 @@ func TestRulesWithoutWhatTheyNeed(t *testing.T) {
 	}
 }
 
+// A rule never deletes, so it cannot name the trash as its folder.
+func TestRuleCannotMoveToTheTrash(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, options{})
+	c := e.signIn(ada)
+	box := c.connectMailbox()
+	input := map[string]any{"subject": "s", "category": "info", "action": "move", "target_folder": mailstub.Trash, "mailbox_id": box.Id, "place": "last"}
+	c.call(http.MethodPost, "/v1/rules", input, http.StatusBadRequest, nil)
+	if got := c.rules(); len(got) != 0 {
+		t.Errorf("rules: %v", got)
+	}
+	rule := c.rule(map[string]any{"subject": "s", "action": "move", "target_folder": "Invoices", "mailbox_id": box.Id})
+	c.call(http.MethodPut, "/v1/rules/"+rule.Id.String(), input, http.StatusBadRequest, nil)
+	if got := c.rules(); len(got) != 1 || *got[0].TargetFolder != "Invoices" {
+		t.Errorf("rules: %v", got)
+	}
+}
+
 // decideFive delivers five mails of one sender and confirms or dismisses what is proposed.
 func (c *browser) decideFive(run string, confirm bool) {
 	c.e.t.Helper()
