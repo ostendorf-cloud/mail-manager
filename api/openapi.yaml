@@ -68,7 +68,7 @@ paths:
       operationId: deleteMe
       summary: Delete the account
       description: >-
-        Deletes the person, the mailboxes, the stored messages, the actions and every session.
+        Deletes the person, the mailboxes, everything stored about them and every session.
         Nothing changes in a mailbox.
       responses:
         "204":

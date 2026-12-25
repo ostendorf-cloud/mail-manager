@@ -21,9 +21,9 @@
 
 ## ✨ What it is
 
-mail-manager is a self-hosted service for people with a full inbox. It reads your mailboxes by IMAP and shows each day sorted: what needs you, what is good to know, what is advertising and what programs sent. A model of your choice writes a short summary of each mail and may propose to archive it, move it or mark it as read. Nothing happens until you click.
+mail-manager is a self-hosted service for people with a full inbox. It reads your mailboxes by IMAP and shows each day sorted: what needs you, what is good to know, what is advertising and what programs sent. A model of your choice writes a short summary of each mail and may propose to archive it, move it or mark it as read. Nothing happens until you click. For a full inbox it lists who fills it, and archives, moves or deletes all mail of a sender after you have seen the number.
 
-It is not a mail client, and a mail client is the better tool to read, search and write. mail-manager keeps no copy of your mail and never sends or deletes one.
+It is not a mail client, and a mail client is the better tool to read, search and write. mail-manager keeps no copy of your mail and never sends one. It deletes only when you confirm a cleanup, by moving the mails to your trash.
 
 The source is available under the Elastic License 2.0.
 

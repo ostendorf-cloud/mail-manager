@@ -17,7 +17,7 @@ export interface paths {
         post?: never;
         /**
          * Delete the account
-         * @description Deletes the person, the mailboxes, the stored messages, the actions and every session. Nothing changes in a mailbox.
+         * @description Deletes the person, the mailboxes, everything stored about them and every session. Nothing changes in a mailbox.
          */
         delete: operations["deleteMe"];
         options?: never;

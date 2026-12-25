@@ -8,11 +8,12 @@ mail-manager liest deine Postfächer per IMAP und zeigt jeden Tag sortiert: was 
 
 - [mail-manager starten](/de/getting-started/run-mail-manager), auf deinem Rechner mit Compose.
 - [Postfach verbinden](/de/guides/connect-a-mailbox) und [Modell wählen](/de/guides/choose-a-model).
+- [Postfach aufräumen](/de/guides/clean-up-a-mailbox), wenn es voll von alter Mail und Newslettern ist.
 - [Wie ein Tag entsteht](/de/concepts/how-a-day-is-made) und [was gespeichert wird](/de/concepts/what-is-stored).
 - [Einstellungen](/de/reference/settings), [Befehle](/de/reference/commands) und [Betrieb](/de/operations/database-roles).
 
 ## Grenzen
 
 - Es ist kein Mailprogramm. Du kannst nicht schreiben, suchen oder Ordner durchsehen.
-- Es verschickt und löscht nie eine Mail.
+- Es verschickt nie eine Mail. Gelöscht wird nur, wenn du ein Aufräumen bestätigst, und dann wandern die Mails in den Papierkorb deines Postfachs.
 - Was aus einer Mail abgeleitet wurde, bleibt 90 Tage. Ältere Tage sind leer.
