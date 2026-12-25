@@ -251,3 +251,25 @@ func TestUnusableAnswersCountForAutomaticMail(t *testing.T) {
 		t.Errorf("asked %d times", n)
 	}
 }
+
+// A stranger's mail with headers beyond the limit of a command does not stop the mailbox.
+func TestHeadersTooLargeDoNotStopTheMailbox(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, options{})
+	c := e.signIn(ada)
+	e.deliver("1", strings.Repeat("a ", 17<<20), "1")
+	e.deliver("2", "Normal", "2")
+	c.connectMailbox()
+	e.drain()
+
+	messages := c.messages()
+	if len(messages) != 2 || messages["Normal"].SenderAddress == "" {
+		t.Errorf("%d messages: %s", len(messages), e.logs)
+	}
+	if day := c.day(); day.Counts.NotSummarized != 1 {
+		t.Errorf("%+v", day.Counts)
+	}
+	if n := e.count("SELECT count(*) FROM mailboxes WHERE error_code IS NULL AND last_uid = 2"); n != 1 {
+		t.Errorf("the position is not saved: %s", e.logs)
+	}
+}

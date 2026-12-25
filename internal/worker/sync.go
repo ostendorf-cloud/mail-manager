@@ -309,7 +309,11 @@ func (w *Worker) store(ctx context.Context, box sqlcgen.Mailbox, validity int64,
 				continue
 			}
 			state, category := "pending", (*string)(nil)
-			if h.ListID != "" {
+			switch {
+			case h.TooLarge:
+				// Nothing to tell the model about, so it is listed as not summarized.
+				state = "failed"
+			case h.ListID != "":
 				automated := triage.Automated
 				state, category = "grouped", &automated
 			}

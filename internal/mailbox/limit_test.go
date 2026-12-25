@@ -12,10 +12,12 @@ import (
 	"net"
 	"net/http/httptest"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/ostendorf-cloud/mail-manager/internal/mailstub"
 	"github.com/ostendorf-cloud/mail-manager/internal/secret"
 )
 
@@ -33,11 +35,7 @@ func hostile(t *testing.T, security string, a answers) *Session {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = listener.Close() })
-	go func() {
-		conn, err := listener.Accept()
-		if err != nil {
-			return
-		}
+	serve := func(conn net.Conn) {
 		defer func() { _ = conn.Close() }()
 		if security == SecurityTLS {
 			conn = tls.Server(conn, config)
@@ -67,6 +65,15 @@ func hostile(t *testing.T, security string, a answers) *Session {
 				conn = tls.Server(conn, config)
 				lines = bufio.NewReader(conn)
 			}
+		}
+	}
+	go func() {
+		for {
+			conn, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			go serve(conn)
 		}
 	}()
 	roots := x509.NewCertPool()
@@ -215,5 +222,60 @@ func TestSearchForEverything(t *testing.T) {
 	s := hostile(t, SecurityTLS, answers{"SEARCH": say("* SEARCH 1 0\r\n", "", 0, "")})
 	if uids, err := s.SearchAbove(0); err == nil {
 		t.Error(uids)
+	}
+}
+
+// Senders choose how large headers are. A batch that is too large is read in parts.
+// It does not run in parallel, as other tests measure what the process allocates.
+func TestHeadersBeyondTheLimit(t *testing.T) {
+	long := strings.Repeat("a ", 90<<10)
+	for name, tc := range map[string]struct {
+		subjects []string
+		tooLarge int
+	}{
+		"many large headers":   {append(slices.Repeat([]string{long}, 200), "Normal"), 0},
+		"one mail beyond them": {[]string{"Before", strings.Repeat(long, headerBytes/len(long)+1), "Normal"}, 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			server, dialer, login := start(t, mailstub.Options{})
+			dialer.Timeout = time.Minute
+			for i, subject := range tc.subjects {
+				raw := fmt.Sprintf("From: j@example.com\nSubject: %s\nMessage-ID: <%d@x>\n\nHello\n", subject, i)
+				if _, err := server.Append(mailstub.Inbox, []byte(raw), time.Now()); err != nil {
+					t.Fatal(err)
+				}
+			}
+			s := connect(t, dialer, login)
+			if _, err := s.SelectInbox(false); err != nil {
+				t.Fatal(err)
+			}
+			uids, err := s.SearchAbove(0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			headers, err := s.Headers(uids)
+			if err != nil || len(headers) != len(uids) {
+				t.Fatalf("%d of %d headers, %v", len(headers), len(uids), err)
+			}
+			tooLarge := 0
+			for i, h := range headers {
+				if h.UID != uids[i] || h.ReceivedAt.IsZero() {
+					t.Fatalf("header %d: %+v", i, h)
+				}
+				if h.TooLarge {
+					tooLarge++
+					// An action on it can still be checked and carried out.
+					if err := s.Verify(h.UID, h.MessageIDHash); err != nil {
+						t.Error(err)
+					}
+					if err := s.MarkRead(h.UID); err != nil {
+						t.Error(err)
+					}
+				}
+			}
+			if tooLarge != tc.tooLarge || headers[len(headers)-1].Subject != "Normal" {
+				t.Errorf("%d too large, last %q", tooLarge, headers[len(headers)-1].Subject)
+			}
+		})
 	}
 }

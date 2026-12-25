@@ -101,6 +101,11 @@ type Session struct {
 	meter   *meter
 	timeout time.Duration
 	stop    func() bool
+	// redial makes another connection to the same mailbox, after one was closed for too much.
+	redial func() (*Session, error)
+	// The inbox as it was opened.
+	readOnly bool
+	validity uint32
 }
 
 // Connect resolves the host once, dials a checked address and signs in. The connection closes when
@@ -174,6 +179,7 @@ func (d *Dialer) Connect(ctx context.Context, l Login) (*Session, error) {
 		return nil, ErrConnect
 	}
 	s := &Session{client: client, conn: conn, meter: limit, timeout: timeout}
+	s.redial = func() (*Session, error) { return d.Connect(ctx, l) }
 	s.stop = context.AfterFunc(ctx, func() { _ = conn.Close() })
 	return s, nil
 }
@@ -278,7 +284,32 @@ func (s *Session) SelectInbox(readOnly bool) (Inbox, error) {
 		}
 		return Inbox{}, err
 	}
+	s.readOnly, s.validity = readOnly, data.UIDValidity
 	return Inbox{UIDValidity: data.UIDValidity, UIDNext: uint32(data.UIDNext)}, nil
+}
+
+// reopen replaces a connection that was closed and opens the inbox again.
+func (s *Session) reopen() error {
+	fresh, err := s.redial()
+	if errors.Is(err, ErrSignIn) {
+		// The next look signs in from the start and marks the mailbox.
+		return ErrConnect
+	}
+	if err != nil {
+		return err
+	}
+	inbox, err := fresh.SelectInbox(s.readOnly)
+	if err == nil && inbox.UIDValidity != s.validity {
+		// The UIDs name other mails now.
+		err = ErrFailed
+	}
+	if err != nil {
+		fresh.Close()
+		return err
+	}
+	s.Close()
+	*s = *fresh
+	return nil
 }
 
 // SearchSince returns the UIDs of the mails that arrived on or after the day of since.
@@ -367,6 +398,8 @@ type Header struct {
 	ListID       string
 	GitHubReason string
 	Automated    bool
+	// TooLarge says that the headers are more than a command may receive. None of them is known.
+	TooLarge bool
 }
 
 var headerSection = &imap.FetchItemBodySection{
@@ -375,16 +408,46 @@ var headerSection = &imap.FetchItemBodySection{
 	Peek:         true,
 }
 
-// Headers reads the headers of the mails.
+// Headers reads the headers of the mails. Senders make them as long as they like, so those of many
+// mails can be more than a command may receive. They are then read again in halves, over a new
+// connection. Of a mail whose headers alone are too large, only what the server notes itself is
+// read, so it is still listed, see Header.TooLarge.
 func (s *Session) Headers(uids []uint32) ([]Header, error) {
 	if len(uids) == 0 {
 		return nil, nil
 	}
+	out, err := s.headers(uids, false)
+	if !errors.Is(err, ErrTooMuch) {
+		return out, err
+	}
+	if err := s.reopen(); err != nil {
+		return nil, err
+	}
+	if len(uids) == 1 {
+		return s.headers(uids, true)
+	}
+	first, err := s.Headers(uids[:len(uids)/2])
+	if err != nil {
+		return nil, err
+	}
+	rest, err := s.Headers(uids[len(uids)/2:])
+	if err != nil {
+		return nil, err
+	}
+	return append(first, rest...), nil
+}
+
+// headers reads the mails with one command, without any header when tooLarge.
+func (s *Session) headers(uids []uint32, tooLarge bool) ([]Header, error) {
 	defer s.begin(headerBytes)()
-	command := s.client.Fetch(uidSet(uids), &imap.FetchOptions{
-		UID: true, Flags: true, Envelope: true, InternalDate: true,
-		BodySection: []*imap.FetchItemBodySection{headerSection},
-	})
+	options := &imap.FetchOptions{UID: true, Flags: true, InternalDate: true}
+	if tooLarge {
+		options.RFC822Size = true
+	} else {
+		options.Envelope = true
+		options.BodySection = []*imap.FetchItemBodySection{headerSection}
+	}
+	command := s.client.Fetch(uidSet(uids), options)
 	asked := make(map[uint32]bool, len(uids))
 	for _, u := range uids {
 		asked[u] = true
@@ -396,14 +459,17 @@ func (s *Session) Headers(uids []uint32) ([]Header, error) {
 			break
 		}
 		// Only what was asked for, and each once, so an answer cannot grow the result.
-		if m.Envelope == nil || !asked[uint32(m.UID)] {
+		if (m.Envelope == nil && !tooLarge) || !asked[uint32(m.UID)] {
 			continue
 		}
 		delete(asked, uint32(m.UID))
-		h := Header{
-			UID: uint32(m.UID), MessageIDHash: identity(m.Envelope), Subject: clean(m.Envelope.Subject, 500),
-			ReceivedAt: m.InternalDate.UTC(), Seen: slices.Contains(m.Flags, imap.FlagSeen),
+		h := Header{UID: uint32(m.UID), ReceivedAt: m.InternalDate.UTC(), Seen: slices.Contains(m.Flags, imap.FlagSeen)}
+		if tooLarge {
+			h.TooLarge, h.MessageIDHash = true, identityWithoutHeaders(m.InternalDate, m.RFC822Size)
+			out = append(out, h)
+			continue
 		}
+		h.MessageIDHash, h.Subject = identity(m.Envelope), clean(m.Envelope.Subject, 500)
 		if len(m.Envelope.From) > 0 {
 			from := m.Envelope.From[0]
 			h.SenderName = clean(from.Name, 200)
@@ -432,6 +498,13 @@ func identity(e *imap.Envelope) []byte {
 		_, _ = fmt.Fprintf(h, "%d:%s", len(v), v)
 	}
 	return h.Sum(nil)
+}
+
+// identityWithoutHeaders identifies a mail whose headers are too large, by when the server got it
+// and how large it is. No value of identity starts like it, so neither can pass for the other.
+func identityWithoutHeaders(received time.Time, size int64) []byte {
+	sum := sha256.Sum256(fmt.Appendf(nil, "without headers %s %d", received.UTC().Format(time.RFC3339), size))
+	return sum[:]
 }
 
 func uidSet(uids []uint32) imap.UIDSet {

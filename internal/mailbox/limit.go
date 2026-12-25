@@ -20,7 +20,8 @@ const (
 	textBytes = 2 << 20
 	// inboxBytes is for the UIDs and flags of a whole inbox, several hundred thousand mails.
 	inboxBytes = 16 << 20
-	// headerBytes is for the headers of one batch, which senders make as long as they like.
+	// headerBytes is for the headers of one batch, which senders make as long as they like. A larger
+	// batch is read in parts.
 	headerBytes = 32 << 20
 )
 
