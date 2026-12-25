@@ -72,6 +72,10 @@ func (w *Worker) outcome(ctx context.Context, cause error, attempts int32) (next
 		return w.Now(), max(attempts-1, 0), ""
 	case errors.Is(cause, errScanNeeded):
 		return time.Time{}, 0, CodeScanNeeded
+	case errors.Is(cause, errRunOutdated):
+		return time.Time{}, 0, codeRunOutdated
+	case errors.Is(cause, errFolderNotAllowed):
+		return time.Time{}, 0, CodeFolderNotAllowed
 	case attempts < maxAttempts && slices.ContainsFunc(mailboxFailures, func(target error) bool { return errors.Is(cause, target) }):
 		return w.Now().Add(failedPause), attempts, ""
 	}

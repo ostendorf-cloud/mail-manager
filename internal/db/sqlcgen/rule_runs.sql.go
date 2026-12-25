@@ -731,6 +731,21 @@ func (q *Queries) ReturnRunMails(ctx context.Context, arg ReturnRunMailsParams) 
 	return err
 }
 
+const setRunMailStates = `-- name: SetRunMailStates :exec
+UPDATE rule_run_mails SET state = $1::text, updated_at = now() WHERE user_id = $2 AND id = ANY($3::uuid[])
+`
+
+type SetRunMailStatesParams struct {
+	State  string
+	UserID uuid.UUID
+	Ids    []uuid.UUID
+}
+
+func (q *Queries) SetRunMailStates(ctx context.Context, arg SetRunMailStatesParams) error {
+	_, err := q.db.Exec(ctx, setRunMailStates, arg.State, arg.UserID, arg.Ids)
+	return err
+}
+
 const setRunMails = `-- name: SetRunMails :exec
 UPDATE rule_run_mails SET state = o.state, was_unread = o.was_unread, updated_at = now()
 FROM (SELECT unnest($2::uuid[]) AS id, unnest($3::text[]) AS state, unnest($4::boolean[]) AS was_unread) AS o

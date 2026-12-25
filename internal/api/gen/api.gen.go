@@ -305,6 +305,7 @@ const (
 	ProblemCodeRateLimited           ProblemCode = "rate_limited"
 	ProblemCodeRecipientUnknown      ProblemCode = "recipient_unknown"
 	ProblemCodeRuleLimit             ProblemCode = "rule_limit"
+	ProblemCodeRunOpen               ProblemCode = "run_open"
 	ProblemCodeScanNeeded            ProblemCode = "scan_needed"
 	ProblemCodeSenderUnknown         ProblemCode = "sender_unknown"
 	ProblemCodeSignInFailed          ProblemCode = "sign_in_failed"
@@ -367,6 +368,8 @@ func (e ProblemCode) Valid() bool {
 	case ProblemCodeRecipientUnknown:
 		return true
 	case ProblemCodeRuleLimit:
+		return true
+	case ProblemCodeRunOpen:
 		return true
 	case ProblemCodeScanNeeded:
 		return true
@@ -461,6 +464,57 @@ func (e RulePlace) Valid() bool {
 	case First:
 		return true
 	case Last:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RuleRunState.
+const (
+	RuleRunStateCounting RuleRunState = "counting"
+	RuleRunStateDone     RuleRunState = "done"
+	RuleRunStateFailed   RuleRunState = "failed"
+	RuleRunStatePreview  RuleRunState = "preview"
+	RuleRunStateRunning  RuleRunState = "running"
+	RuleRunStateStopped  RuleRunState = "stopped"
+)
+
+// Valid indicates whether the value is a known member of the RuleRunState enum.
+func (e RuleRunState) Valid() bool {
+	switch e {
+	case RuleRunStateCounting:
+		return true
+	case RuleRunStateDone:
+		return true
+	case RuleRunStateFailed:
+		return true
+	case RuleRunStatePreview:
+		return true
+	case RuleRunStateRunning:
+		return true
+	case RuleRunStateStopped:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RuleRunUndoState.
+const (
+	RuleRunUndoStateDone    RuleRunUndoState = "done"
+	RuleRunUndoStateFailed  RuleRunUndoState = "failed"
+	RuleRunUndoStateRunning RuleRunUndoState = "running"
+)
+
+// Valid indicates whether the value is a known member of the RuleRunUndoState enum.
+func (e RuleRunUndoState) Valid() bool {
+	switch e {
+	case RuleRunUndoStateDone:
+		return true
+	case RuleRunUndoStateFailed:
+		return true
+	case RuleRunUndoStateRunning:
 		return true
 	default:
 		return false
@@ -1858,6 +1912,129 @@ type RulePreviewRequest struct {
 	TargetFolder *string `json:"target_folder,omitempty"`
 }
 
+// RuleRun A rule applied once to an inbox.
+type RuleRun struct {
+	// AlsoMarkRead The mails are also marked as read.
+	//
+	// Example: false
+	AlsoMarkRead bool `json:"also_mark_read"`
+
+	// CreatedAt When the count was started.
+	//
+	// Example: 2026-12-25T08:00:00Z
+	CreatedAt time.Time `json:"created_at"`
+
+	// ErrorCode Why it or its undo failed.
+	//
+	// Example: run_outdated
+	ErrorCode *string `json:"error_code,omitempty"`
+
+	// FinishedAt When it ended.
+	//
+	// Example: 2026-12-25T08:01:00Z
+	FinishedAt *time.Time `json:"finished_at,omitempty"`
+
+	// Id The id.
+	//
+	// Example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e74
+	Id openapi_types.UUID `json:"id"`
+
+	// InboxCount Mails to read while counting.
+	//
+	// Example: 1200
+	InboxCount int `json:"inbox_count"`
+
+	// Kind What happens in the mailbox.
+	//
+	// Example: archive
+	Kind ActionKind `json:"kind"`
+
+	// LostCount Mails the undo did not find.
+	//
+	// Example: 0
+	LostCount int `json:"lost_count"`
+
+	// MailboxId The mailbox.
+	//
+	// Example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f
+	MailboxId openapi_types.UUID `json:"mailbox_id"`
+
+	// ProcessedCount Mails that are done.
+	//
+	// Example: 100
+	ProcessedCount int `json:"processed_count"`
+
+	// ReadCount Mails read while counting.
+	//
+	// Example: 400
+	ReadCount int `json:"read_count"`
+
+	// RuleId Left out for a deleted rule.
+	//
+	// Example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e72
+	RuleId *openapi_types.UUID `json:"rule_id,omitempty"`
+
+	// SkippedCount Of those, mails that had left the inbox or were read before.
+	//
+	// Example: 2
+	SkippedCount int `json:"skipped_count"`
+
+	// State Only a click turns preview into running. A count of nothing is done.
+	//
+	// Example: preview
+	State RuleRunState `json:"state"`
+
+	// TargetFolder Where the mails go.
+	//
+	// Example: GitHub
+	TargetFolder *string `json:"target_folder,omitempty"`
+
+	// TotalCount The counted mails.
+	//
+	// Example: 320
+	TotalCount int `json:"total_count"`
+
+	// UndoState The undo of a run.
+	//
+	// Example: done
+	UndoState *RuleRunUndoState `json:"undo_state,omitempty"`
+
+	// UndoneCount Mails that are back.
+	//
+	// Example: 0
+	UndoneCount int `json:"undone_count"`
+}
+
+// RuleRunCreate Which inbox the rule is applied to.
+type RuleRunCreate struct {
+	// MailboxId The mailbox of the rule, or any for a rule of all.
+	//
+	// Example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f
+	MailboxId openapi_types.UUID `json:"mailbox_id"`
+}
+
+// RuleRunList The last runs.
+type RuleRunList struct {
+	// Items The runs, the newest first.
+	Items []RuleRun `json:"items"`
+}
+
+// RuleRunSample Some mails of a run.
+type RuleRunSample struct {
+	// Items The newest first.
+	Items []CleanupSample `json:"items"`
+}
+
+// RuleRunState Only a click turns preview into running. A count of nothing is done.
+//
+// Example: preview
+type RuleRunState string
+
+// RuleRunUndoState The undo of a run.
+//
+// Example: done
+type RuleRunUndoState string
+
 // RuleSuggestion A rule the decisions point to.
 type RuleSuggestion struct {
 	// Decisions The 5 latest decisions, the newest first.
@@ -2005,6 +2182,9 @@ type MessageID = openapi_types.UUID
 // RuleID defines model for RuleID.
 type RuleID = openapi_types.UUID
 
+// RunID defines model for RunID.
+type RunID = openapi_types.UUID
+
 // ListSendersParams defines parameters for ListSenders.
 type ListSendersParams struct {
 	// Limit The most senders of one answer.
@@ -2088,6 +2268,9 @@ type UpdateRuleJSONRequestBody = RuleInput
 
 // MoveRuleJSONRequestBody defines body for MoveRule for application/json ContentType.
 type MoveRuleJSONRequestBody = RuleMove
+
+// CreateRuleRunJSONRequestBody defines body for CreateRuleRun for application/json ContentType.
+type CreateRuleRunJSONRequestBody = RuleRunCreate
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -2190,6 +2373,21 @@ type ServerInterface interface {
 	// DeletePushSubscription Stop notifying a browser
 	// (DELETE /v1/push-subscriptions/{subscription_id})
 	DeletePushSubscription(w http.ResponseWriter, r *http.Request, subscriptionId openapi_types.UUID)
+	// ListRuleRuns The last runs
+	// (GET /v1/rule-runs)
+	ListRuleRuns(w http.ResponseWriter, r *http.Request)
+	// ConfirmRuleRun Carry out a run
+	// (POST /v1/rule-runs/{run_id}/confirm)
+	ConfirmRuleRun(w http.ResponseWriter, r *http.Request, runId RunID)
+	// GetRuleRunSample Some of the counted mails
+	// (GET /v1/rule-runs/{run_id}/sample)
+	GetRuleRunSample(w http.ResponseWriter, r *http.Request, runId RunID)
+	// StopRuleRun Stop a run
+	// (POST /v1/rule-runs/{run_id}/stop)
+	StopRuleRun(w http.ResponseWriter, r *http.Request, runId RunID)
+	// UndoRuleRun Undo a run
+	// (POST /v1/rule-runs/{run_id}/undo)
+	UndoRuleRun(w http.ResponseWriter, r *http.Request, runId RunID)
 	// ListRuleSuggestions Suggested rules
 	// (GET /v1/rule-suggestions)
 	ListRuleSuggestions(w http.ResponseWriter, r *http.Request)
@@ -2220,6 +2418,9 @@ type ServerInterface interface {
 	// PreviewRuleSwitch What a rule would have done
 	// (GET /v1/rules/{rule_id}/preview)
 	PreviewRuleSwitch(w http.ResponseWriter, r *http.Request, ruleId RuleID)
+	// CreateRuleRun Count what a rule would do to an inbox
+	// (POST /v1/rules/{rule_id}/runs)
+	CreateRuleRun(w http.ResponseWriter, r *http.Request, ruleId RuleID)
 	// SwitchRuleOff Stop a rule from acting by itself
 	// (POST /v1/rules/{rule_id}/switch-off)
 	SwitchRuleOff(w http.ResponseWriter, r *http.Request, ruleId RuleID)
@@ -3080,6 +3281,124 @@ func (siw *ServerInterfaceWrapper) DeletePushSubscription(w http.ResponseWriter,
 	handler.ServeHTTP(w, r)
 }
 
+// ListRuleRuns operation middleware
+func (siw *ServerInterfaceWrapper) ListRuleRuns(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRuleRuns(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ConfirmRuleRun operation middleware
+func (siw *ServerInterfaceWrapper) ConfirmRuleRun(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "run_id" -------------
+	var runId RunID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "run_id", r.PathValue("run_id"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "run_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConfirmRuleRun(w, r, runId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetRuleRunSample operation middleware
+func (siw *ServerInterfaceWrapper) GetRuleRunSample(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "run_id" -------------
+	var runId RunID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "run_id", r.PathValue("run_id"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "run_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRuleRunSample(w, r, runId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StopRuleRun operation middleware
+func (siw *ServerInterfaceWrapper) StopRuleRun(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "run_id" -------------
+	var runId RunID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "run_id", r.PathValue("run_id"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "run_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StopRuleRun(w, r, runId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UndoRuleRun operation middleware
+func (siw *ServerInterfaceWrapper) UndoRuleRun(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "run_id" -------------
+	var runId RunID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "run_id", r.PathValue("run_id"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "run_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UndoRuleRun(w, r, runId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListRuleSuggestions operation middleware
 func (siw *ServerInterfaceWrapper) ListRuleSuggestions(w http.ResponseWriter, r *http.Request) {
 
@@ -3283,6 +3602,32 @@ func (siw *ServerInterfaceWrapper) PreviewRuleSwitch(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PreviewRuleSwitch(w, r, ruleId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateRuleRun operation middleware
+func (siw *ServerInterfaceWrapper) CreateRuleRun(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "rule_id" -------------
+	var ruleId RuleID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "rule_id", r.PathValue("rule_id"), &ruleId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "rule_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateRuleRun(w, r, ruleId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3531,6 +3876,12 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/rules/{rule_id}/switch-on", wrapper.SwitchRuleOn)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/rules/{rule_id}/switch-off", wrapper.SwitchRuleOff)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/rules/{rule_id}/continue", wrapper.ContinueRule)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/rules/{rule_id}/runs", wrapper.CreateRuleRun)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/rule-runs", wrapper.ListRuleRuns)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/rule-runs/{run_id}/sample", wrapper.GetRuleRunSample)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/rule-runs/{run_id}/confirm", wrapper.ConfirmRuleRun)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/rule-runs/{run_id}/stop", wrapper.StopRuleRun)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/rule-runs/{run_id}/undo", wrapper.UndoRuleRun)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/rule-suggestions", wrapper.ListRuleSuggestions)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/rule-suggestions/{suggestion_id}/dismiss", wrapper.DismissRuleSuggestion)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/push-subscriptions", wrapper.ListPushSubscriptions)
@@ -4802,6 +5153,200 @@ func (response DeletePushSubscriptiondefaultApplicationProblemPlusJSONResponse) 
 	return err
 }
 
+type ListRuleRunsRequestObject struct {
+}
+
+type ListRuleRunsResponseObject interface {
+	VisitListRuleRunsResponse(w http.ResponseWriter) error
+}
+
+type ListRuleRuns200JSONResponse RuleRunList
+
+func (response ListRuleRuns200JSONResponse) VisitListRuleRunsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRuleRunsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListRuleRunsdefaultApplicationProblemPlusJSONResponse) VisitListRuleRunsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmRuleRunRequestObject struct {
+	RunId RunID `json:"run_id"`
+}
+
+type ConfirmRuleRunResponseObject interface {
+	VisitConfirmRuleRunResponse(w http.ResponseWriter) error
+}
+
+type ConfirmRuleRun200JSONResponse RuleRun
+
+func (response ConfirmRuleRun200JSONResponse) VisitConfirmRuleRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmRuleRundefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ConfirmRuleRundefaultApplicationProblemPlusJSONResponse) VisitConfirmRuleRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRuleRunSampleRequestObject struct {
+	RunId RunID `json:"run_id"`
+}
+
+type GetRuleRunSampleResponseObject interface {
+	VisitGetRuleRunSampleResponse(w http.ResponseWriter) error
+}
+
+type GetRuleRunSample200JSONResponse RuleRunSample
+
+func (response GetRuleRunSample200JSONResponse) VisitGetRuleRunSampleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRuleRunSampledefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetRuleRunSampledefaultApplicationProblemPlusJSONResponse) VisitGetRuleRunSampleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StopRuleRunRequestObject struct {
+	RunId RunID `json:"run_id"`
+}
+
+type StopRuleRunResponseObject interface {
+	VisitStopRuleRunResponse(w http.ResponseWriter) error
+}
+
+type StopRuleRun200JSONResponse RuleRun
+
+func (response StopRuleRun200JSONResponse) VisitStopRuleRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StopRuleRundefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response StopRuleRundefaultApplicationProblemPlusJSONResponse) VisitStopRuleRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UndoRuleRunRequestObject struct {
+	RunId RunID `json:"run_id"`
+}
+
+type UndoRuleRunResponseObject interface {
+	VisitUndoRuleRunResponse(w http.ResponseWriter) error
+}
+
+type UndoRuleRun200JSONResponse RuleRun
+
+func (response UndoRuleRun200JSONResponse) VisitUndoRuleRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UndoRuleRundefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response UndoRuleRundefaultApplicationProblemPlusJSONResponse) VisitUndoRuleRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListRuleSuggestionsRequestObject struct {
 }
 
@@ -5180,6 +5725,46 @@ func (response PreviewRuleSwitchdefaultApplicationProblemPlusJSONResponse) Visit
 	return err
 }
 
+type CreateRuleRunRequestObject struct {
+	RuleId RuleID `json:"rule_id"`
+	Body   *CreateRuleRunJSONRequestBody
+}
+
+type CreateRuleRunResponseObject interface {
+	VisitCreateRuleRunResponse(w http.ResponseWriter) error
+}
+
+type CreateRuleRun201JSONResponse RuleRun
+
+func (response CreateRuleRun201JSONResponse) VisitCreateRuleRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRuleRundefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateRuleRundefaultApplicationProblemPlusJSONResponse) VisitCreateRuleRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type SwitchRuleOffRequestObject struct {
 	RuleId RuleID `json:"rule_id"`
 }
@@ -5398,6 +5983,21 @@ type StrictServerInterface interface {
 	// DeletePushSubscription Stop notifying a browser
 	// (DELETE /v1/push-subscriptions/{subscription_id})
 	DeletePushSubscription(ctx context.Context, request DeletePushSubscriptionRequestObject) (DeletePushSubscriptionResponseObject, error)
+	// ListRuleRuns The last runs
+	// (GET /v1/rule-runs)
+	ListRuleRuns(ctx context.Context, request ListRuleRunsRequestObject) (ListRuleRunsResponseObject, error)
+	// ConfirmRuleRun Carry out a run
+	// (POST /v1/rule-runs/{run_id}/confirm)
+	ConfirmRuleRun(ctx context.Context, request ConfirmRuleRunRequestObject) (ConfirmRuleRunResponseObject, error)
+	// GetRuleRunSample Some of the counted mails
+	// (GET /v1/rule-runs/{run_id}/sample)
+	GetRuleRunSample(ctx context.Context, request GetRuleRunSampleRequestObject) (GetRuleRunSampleResponseObject, error)
+	// StopRuleRun Stop a run
+	// (POST /v1/rule-runs/{run_id}/stop)
+	StopRuleRun(ctx context.Context, request StopRuleRunRequestObject) (StopRuleRunResponseObject, error)
+	// UndoRuleRun Undo a run
+	// (POST /v1/rule-runs/{run_id}/undo)
+	UndoRuleRun(ctx context.Context, request UndoRuleRunRequestObject) (UndoRuleRunResponseObject, error)
 	// ListRuleSuggestions Suggested rules
 	// (GET /v1/rule-suggestions)
 	ListRuleSuggestions(ctx context.Context, request ListRuleSuggestionsRequestObject) (ListRuleSuggestionsResponseObject, error)
@@ -5428,6 +6028,9 @@ type StrictServerInterface interface {
 	// PreviewRuleSwitch What a rule would have done
 	// (GET /v1/rules/{rule_id}/preview)
 	PreviewRuleSwitch(ctx context.Context, request PreviewRuleSwitchRequestObject) (PreviewRuleSwitchResponseObject, error)
+	// CreateRuleRun Count what a rule would do to an inbox
+	// (POST /v1/rules/{rule_id}/runs)
+	CreateRuleRun(ctx context.Context, request CreateRuleRunRequestObject) (CreateRuleRunResponseObject, error)
 	// SwitchRuleOff Stop a rule from acting by itself
 	// (POST /v1/rules/{rule_id}/switch-off)
 	SwitchRuleOff(ctx context.Context, request SwitchRuleOffRequestObject) (SwitchRuleOffResponseObject, error)
@@ -6409,6 +7012,134 @@ func (sh *strictHandler) DeletePushSubscription(w http.ResponseWriter, r *http.R
 	}
 }
 
+// ListRuleRuns operation middleware
+func (sh *strictHandler) ListRuleRuns(w http.ResponseWriter, r *http.Request) {
+	var request ListRuleRunsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListRuleRuns(ctx, request.(ListRuleRunsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListRuleRuns")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListRuleRunsResponseObject); ok {
+		if err := validResponse.VisitListRuleRunsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ConfirmRuleRun operation middleware
+func (sh *strictHandler) ConfirmRuleRun(w http.ResponseWriter, r *http.Request, runId RunID) {
+	var request ConfirmRuleRunRequestObject
+
+	request.RunId = runId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ConfirmRuleRun(ctx, request.(ConfirmRuleRunRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ConfirmRuleRun")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ConfirmRuleRunResponseObject); ok {
+		if err := validResponse.VisitConfirmRuleRunResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetRuleRunSample operation middleware
+func (sh *strictHandler) GetRuleRunSample(w http.ResponseWriter, r *http.Request, runId RunID) {
+	var request GetRuleRunSampleRequestObject
+
+	request.RunId = runId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetRuleRunSample(ctx, request.(GetRuleRunSampleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetRuleRunSample")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetRuleRunSampleResponseObject); ok {
+		if err := validResponse.VisitGetRuleRunSampleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StopRuleRun operation middleware
+func (sh *strictHandler) StopRuleRun(w http.ResponseWriter, r *http.Request, runId RunID) {
+	var request StopRuleRunRequestObject
+
+	request.RunId = runId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StopRuleRun(ctx, request.(StopRuleRunRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StopRuleRun")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StopRuleRunResponseObject); ok {
+		if err := validResponse.VisitStopRuleRunResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UndoRuleRun operation middleware
+func (sh *strictHandler) UndoRuleRun(w http.ResponseWriter, r *http.Request, runId RunID) {
+	var request UndoRuleRunRequestObject
+
+	request.RunId = runId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UndoRuleRun(ctx, request.(UndoRuleRunRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UndoRuleRun")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UndoRuleRunResponseObject); ok {
+		if err := validResponse.VisitUndoRuleRunResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListRuleSuggestions operation middleware
 func (sh *strictHandler) ListRuleSuggestions(w http.ResponseWriter, r *http.Request) {
 	var request ListRuleSuggestionsRequestObject
@@ -6682,6 +7413,39 @@ func (sh *strictHandler) PreviewRuleSwitch(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(PreviewRuleSwitchResponseObject); ok {
 		if err := validResponse.VisitPreviewRuleSwitchResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateRuleRun operation middleware
+func (sh *strictHandler) CreateRuleRun(w http.ResponseWriter, r *http.Request, ruleId RuleID) {
+	var request CreateRuleRunRequestObject
+
+	request.RuleId = ruleId
+
+	var body CreateRuleRunJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateRuleRun(ctx, request.(CreateRuleRunRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateRuleRun")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateRuleRunResponseObject); ok {
+		if err := validResponse.VisitCreateRuleRunResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

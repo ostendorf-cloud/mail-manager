@@ -386,7 +386,7 @@ func (e *env) deliver(id, subject, text string, headers ...string) uint32 {
 // drain runs the background work until nothing is due.
 func (e *env) drain() {
 	e.t.Helper()
-	for _, step := range []func(context.Context) (bool, error){e.worker.SyncNext, e.worker.ActNext, e.worker.ScanNext, e.worker.CleanNext, e.worker.UndoNext} {
+	for _, step := range []func(context.Context) (bool, error){e.worker.SyncNext, e.worker.ActNext, e.worker.ScanNext, e.worker.CleanNext, e.worker.RunNext, e.worker.UndoNext} {
 		for i := 0; ; i++ {
 			busy, err := step(e.t.Context())
 			if err != nil {

@@ -784,6 +784,110 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Rule" }
         default: { $ref: "#/components/responses/Problem" }
+  /v1/rules/{rule_id}/runs:
+    parameters:
+      - $ref: "#/components/parameters/RuleID"
+    post:
+      tags: [rules]
+      operationId: createRuleRun
+      summary: Count what a rule would do to an inbox
+      description: >-
+        Counts the mails of the whole inbox that this rule decides first and that you have not
+        decided about, for mark_read only unread ones. The server counts afterwards and reports it on
+        the event stream. Nothing changes before you confirm. It replaces a count of the mailbox that
+        is not confirmed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RuleRunCreate" }
+      responses:
+        "201":
+          description: The run, which counts.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RuleRun" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/rule-runs:
+    get:
+      tags: [rules]
+      operationId: listRuleRuns
+      summary: The last runs
+      description: The newest 20, with those that count or wait for their click.
+      responses:
+        "200":
+          description: The runs.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RuleRunList" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/rule-runs/{run_id}/sample:
+    parameters:
+      - $ref: "#/components/parameters/RunID"
+    get:
+      tags: [rules]
+      operationId: getRuleRunSample
+      summary: Some of the counted mails
+      description: Up to ten of the newest, read from the server at the time of the request and not stored.
+      responses:
+        "200":
+          description: The mails.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RuleRunSample" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/rule-runs/{run_id}/confirm:
+    parameters:
+      - $ref: "#/components/parameters/RunID"
+    post:
+      tags: [rules]
+      operationId: confirmRuleRun
+      summary: Carry out a run
+      description: >-
+        Acts on exactly the counted mails. A run in any other state than preview is returned
+        unchanged.
+      responses:
+        "200":
+          description: The run.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RuleRun" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/rule-runs/{run_id}/stop:
+    parameters:
+      - $ref: "#/components/parameters/RunID"
+    post:
+      tags: [rules]
+      operationId: stopRuleRun
+      summary: Stop a run
+      description: >-
+        Stops a running one, what was done stays done. A run that counts or waits for its click is
+        deleted. A run in any other state is returned unchanged.
+      responses:
+        "200":
+          description: The run.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RuleRun" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/rule-runs/{run_id}/undo:
+    parameters:
+      - $ref: "#/components/parameters/RunID"
+    post:
+      tags: [rules]
+      operationId: undoRuleRun
+      summary: Undo a run
+      description: >-
+        Puts all mails of an ended run back into the inbox, unread again when the run made them read.
+        A run that cannot be undone is returned unchanged. run_open means that the mailbox still
+        works on a run: try again in a moment.
+      responses:
+        "200":
+          description: The run.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RuleRun" }
+        default: { $ref: "#/components/responses/Problem" }
   /v1/rule-suggestions:
     get:
       tags: [rules]
@@ -923,7 +1027,7 @@ paths:
       summary: What changed
       description: >-
         Server-sent events named messages, mailboxes and cleanup, without data. Read the resource
-        again when one arrives. cleanup stands for the scans and the cleanups.
+        again when one arrives. cleanup stands for the scans, the cleanups and the runs of rules.
       responses:
         "200":
           description: The stream.
@@ -967,6 +1071,13 @@ components:
       description: The rule.
       schema: { type: string, format: uuid }
       example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e72
+    RunID:
+      name: run_id
+      in: path
+      required: true
+      description: The run of a rule.
+      schema: { type: string, format: uuid }
+      example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e74
   responses:
     Problem:
       description: Why the request failed.
@@ -1021,6 +1132,7 @@ components:
         - push_off
         - push_subscription_limit
         - folder_not_allowed
+        - run_open
     Locale:
       type: string
       description: A language of mail-manager.
@@ -1631,6 +1743,63 @@ components:
           type: array
           description: The cleanups, the newest first.
           items: { $ref: "#/components/schemas/Cleanup" }
+    RuleRunCreate:
+      type: object
+      description: Which inbox the rule is applied to.
+      required: [mailbox_id]
+      properties:
+        mailbox_id: { type: string, format: uuid, description: "The mailbox of the rule, or any for a rule of all.", example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f }
+    RuleRunState:
+      type: string
+      description: Only a click turns preview into running. A count of nothing is done.
+      enum: [counting, preview, running, done, stopped, failed]
+      example: preview
+    RuleRunUndoState:
+      type: string
+      description: The undo of a run.
+      enum: [running, done, failed]
+      example: done
+    RuleRun:
+      type: object
+      description: A rule applied once to an inbox.
+      required: [id, mailbox_id, kind, also_mark_read, state, read_count, inbox_count, total_count, processed_count, skipped_count, undone_count, lost_count, created_at]
+      properties:
+        id: { type: string, format: uuid, description: The id., example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e74 }
+        mailbox_id: { type: string, format: uuid, description: The mailbox., example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f }
+        rule_id: { type: string, format: uuid, description: Left out for a deleted rule., example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e72 }
+        kind: { $ref: "#/components/schemas/ActionKind" }
+        target_folder: { type: string, description: Where the mails go., example: GitHub }
+        also_mark_read: { type: boolean, description: The mails are also marked as read., example: false }
+        state: { $ref: "#/components/schemas/RuleRunState" }
+        read_count: { type: integer, description: Mails read while counting., example: 400 }
+        inbox_count: { type: integer, description: Mails to read while counting., example: 1200 }
+        total_count: { type: integer, description: The counted mails., example: 320 }
+        processed_count: { type: integer, description: Mails that are done., example: 100 }
+        skipped_count: { type: integer, description: "Of those, mails that had left the inbox or were read before.", example: 2 }
+        undo_state: { $ref: "#/components/schemas/RuleRunUndoState" }
+        undone_count: { type: integer, description: Mails that are back., example: 0 }
+        lost_count: { type: integer, description: Mails the undo did not find., example: 0 }
+        created_at: { type: string, format: date-time, description: When the count was started., example: "2026-12-25T08:00:00Z" }
+        finished_at: { type: string, format: date-time, description: When it ended., example: "2026-12-25T08:01:00Z" }
+        error_code: { type: string, description: Why it or its undo failed., example: run_outdated }
+    RuleRunList:
+      type: object
+      description: The last runs.
+      required: [items]
+      properties:
+        items:
+          type: array
+          description: The runs, the newest first.
+          items: { $ref: "#/components/schemas/RuleRun" }
+    RuleRunSample:
+      type: object
+      description: Some mails of a run.
+      required: [items]
+      properties:
+        items:
+          type: array
+          description: The newest first.
+          items: { $ref: "#/components/schemas/CleanupSample" }
     ReplyProposalCreate:
       type: object
       description: What the reply shall say.

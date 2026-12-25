@@ -100,6 +100,9 @@ UPDATE rule_run_mails SET state = o.state, was_unread = o.was_unread, updated_at
 FROM (SELECT unnest(@ids::uuid[]) AS id, unnest(@states::text[]) AS state, unnest(@was_unreads::boolean[]) AS was_unread) AS o
 WHERE rule_run_mails.user_id = @user_id AND rule_run_mails.id = o.id;
 
+-- name: SetRunMailStates :exec
+UPDATE rule_run_mails SET state = @state::text, updated_at = now() WHERE user_id = @user_id AND id = ANY(@ids::uuid[]);
+
 -- name: AdvanceRun :one
 -- Counts a batch, also of a run that was stopped meanwhile.
 UPDATE rule_runs SET processed_count = processed_count + @processed::integer, skipped_count = skipped_count + @skipped::integer,

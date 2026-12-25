@@ -28,11 +28,14 @@ type automated struct {
 	box gen.Mailbox
 }
 
-func newAutomated(t *testing.T, o options) automated {
+func newAutomated(t *testing.T, o options, before ...func(*env)) automated {
 	t.Helper()
 	e := newEnv(t, o)
 	if err := e.mail.CreateFolder(folderGitHub); err != nil {
 		t.Fatal(err)
+	}
+	for _, f := range before {
+		f(e)
 	}
 	c := e.signIn(ada)
 	box := c.connectMailbox()

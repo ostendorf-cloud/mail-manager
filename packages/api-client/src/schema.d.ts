@@ -787,6 +787,156 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/rules/{rule_id}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The rule.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e72
+                 */
+                rule_id: components["parameters"]["RuleID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Count what a rule would do to an inbox
+         * @description Counts the mails of the whole inbox that this rule decides first and that you have not decided about, for mark_read only unread ones. The server counts afterwards and reports it on the event stream. Nothing changes before you confirm. It replaces a count of the mailbox that is not confirmed.
+         */
+        post: operations["createRuleRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rule-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The last runs
+         * @description The newest 20, with those that count or wait for their click.
+         */
+        get: operations["listRuleRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rule-runs/{run_id}/sample": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The run of a rule.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e74
+                 */
+                run_id: components["parameters"]["RunID"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Some of the counted mails
+         * @description Up to ten of the newest, read from the server at the time of the request and not stored.
+         */
+        get: operations["getRuleRunSample"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rule-runs/{run_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The run of a rule.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e74
+                 */
+                run_id: components["parameters"]["RunID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Carry out a run
+         * @description Acts on exactly the counted mails. A run in any other state than preview is returned unchanged.
+         */
+        post: operations["confirmRuleRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rule-runs/{run_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The run of a rule.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e74
+                 */
+                run_id: components["parameters"]["RunID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop a run
+         * @description Stops a running one, what was done stays done. A run that counts or waits for its click is deleted. A run in any other state is returned unchanged.
+         */
+        post: operations["stopRuleRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rule-runs/{run_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The run of a rule.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e74
+                 */
+                run_id: components["parameters"]["RunID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo a run
+         * @description Puts all mails of an ended run back into the inbox, unread again when the run made them read. A run that cannot be undone is returned unchanged. run_open means that the mailbox still works on a run: try again in a moment.
+         */
+        post: operations["undoRuleRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/rule-suggestions": {
         parameters: {
             query?: never;
@@ -952,7 +1102,7 @@ export interface paths {
         };
         /**
          * What changed
-         * @description Server-sent events named messages, mailboxes and cleanup, without data. Read the resource again when one arrives. cleanup stands for the scans and the cleanups.
+         * @description Server-sent events named messages, mailboxes and cleanup, without data. Read the resource again when one arrives. cleanup stands for the scans, the cleanups and the runs of rules.
          */
         get: operations["streamEvents"];
         put?: never;
@@ -991,7 +1141,7 @@ export interface components {
          * @example not_found
          * @enum {string}
          */
-        ProblemCode: "unauthenticated" | "forbidden" | "not_found" | "invalid_request" | "too_large" | "rate_limited" | "method_not_allowed" | "internal" | "unavailable" | "mailbox_limit" | "mailbox_exists" | "host_not_allowed" | "connect_failed" | "tls_failed" | "sign_in_failed" | "inbox_unavailable" | "mailbox_unavailable" | "message_gone" | "move_not_supported" | "archive_unknown" | "action_open" | "trash_unknown" | "scan_needed" | "recipient_unknown" | "sender_unknown" | "drafts_unknown" | "draft_unconfirmed" | "model_unavailable" | "model_unusable" | "rule_limit" | "push_off" | "push_subscription_limit" | "folder_not_allowed";
+        ProblemCode: "unauthenticated" | "forbidden" | "not_found" | "invalid_request" | "too_large" | "rate_limited" | "method_not_allowed" | "internal" | "unavailable" | "mailbox_limit" | "mailbox_exists" | "host_not_allowed" | "connect_failed" | "tls_failed" | "sign_in_failed" | "inbox_unavailable" | "mailbox_unavailable" | "message_gone" | "move_not_supported" | "archive_unknown" | "action_open" | "trash_unknown" | "scan_needed" | "recipient_unknown" | "sender_unknown" | "drafts_unknown" | "draft_unconfirmed" | "model_unavailable" | "model_unusable" | "rule_limit" | "push_off" | "push_subscription_limit" | "folder_not_allowed" | "run_open";
         /**
          * @description A language of mail-manager.
          * @example de-DE
@@ -2101,6 +2251,123 @@ export interface components {
             /** @description The cleanups, the newest first. */
             items: components["schemas"]["Cleanup"][];
         };
+        /** @description Which inbox the rule is applied to. */
+        RuleRunCreate: {
+            /**
+             * Format: uuid
+             * @description The mailbox of the rule, or any for a rule of all.
+             * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f
+             */
+            mailbox_id: string;
+        };
+        /**
+         * @description Only a click turns preview into running. A count of nothing is done.
+         * @example preview
+         * @enum {string}
+         */
+        RuleRunState: "counting" | "preview" | "running" | "done" | "stopped" | "failed";
+        /**
+         * @description The undo of a run.
+         * @example done
+         * @enum {string}
+         */
+        RuleRunUndoState: "running" | "done" | "failed";
+        /** @description A rule applied once to an inbox. */
+        RuleRun: {
+            /**
+             * Format: uuid
+             * @description The id.
+             * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e74
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The mailbox.
+             * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f
+             */
+            mailbox_id: string;
+            /**
+             * Format: uuid
+             * @description Left out for a deleted rule.
+             * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e72
+             */
+            rule_id?: string;
+            kind: components["schemas"]["ActionKind"];
+            /**
+             * @description Where the mails go.
+             * @example GitHub
+             */
+            target_folder?: string;
+            /**
+             * @description The mails are also marked as read.
+             * @example false
+             */
+            also_mark_read: boolean;
+            state: components["schemas"]["RuleRunState"];
+            /**
+             * @description Mails read while counting.
+             * @example 400
+             */
+            read_count: number;
+            /**
+             * @description Mails to read while counting.
+             * @example 1200
+             */
+            inbox_count: number;
+            /**
+             * @description The counted mails.
+             * @example 320
+             */
+            total_count: number;
+            /**
+             * @description Mails that are done.
+             * @example 100
+             */
+            processed_count: number;
+            /**
+             * @description Of those, mails that had left the inbox or were read before.
+             * @example 2
+             */
+            skipped_count: number;
+            undo_state?: components["schemas"]["RuleRunUndoState"];
+            /**
+             * @description Mails that are back.
+             * @example 0
+             */
+            undone_count: number;
+            /**
+             * @description Mails the undo did not find.
+             * @example 0
+             */
+            lost_count: number;
+            /**
+             * Format: date-time
+             * @description When the count was started.
+             * @example 2026-12-25T08:00:00Z
+             */
+            created_at: string;
+            /**
+             * Format: date-time
+             * @description When it ended.
+             * @example 2026-12-25T08:01:00Z
+             */
+            finished_at?: string;
+            /**
+             * @description Why it or its undo failed.
+             * @example run_outdated
+             */
+            error_code?: string;
+        };
+        /** @description The last runs. */
+        RuleRunList: {
+            /** @description The runs, the newest first. */
+            items: components["schemas"]["RuleRun"][];
+        };
+        /** @description Some mails of a run. */
+        RuleRunSample: {
+            /** @description The newest first. */
+            items: components["schemas"]["CleanupSample"][];
+        };
         /** @description What the reply shall say. */
         ReplyProposalCreate: {
             /**
@@ -2186,6 +2453,11 @@ export interface components {
          * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e72
          */
         RuleID: string;
+        /**
+         * @description The run of a rule.
+         * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e74
+         */
+        RunID: string;
     };
     requestBodies: never;
     headers: never;
@@ -3315,6 +3587,166 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Rule"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createRuleRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The rule.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e72
+                 */
+                rule_id: components["parameters"]["RuleID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleRunCreate"];
+            };
+        };
+        responses: {
+            /** @description The run, which counts. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleRun"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listRuleRuns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The runs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleRunList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getRuleRunSample: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The run of a rule.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e74
+                 */
+                run_id: components["parameters"]["RunID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The mails. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleRunSample"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    confirmRuleRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The run of a rule.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e74
+                 */
+                run_id: components["parameters"]["RunID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The run. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleRun"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    stopRuleRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The run of a rule.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e74
+                 */
+                run_id: components["parameters"]["RunID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The run. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleRun"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    undoRuleRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The run of a rule.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e74
+                 */
+                run_id: components["parameters"]["RunID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The run. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleRun"];
                 };
             };
             default: components["responses"]["Problem"];

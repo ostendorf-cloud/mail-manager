@@ -95,7 +95,7 @@ SELECT id::uuid AS id, user_id::uuid AS user_id, mailbox_id::uuid AS mailbox_id
 FROM mail_manager_claim_undo(@now::timestamptz, @lease_until::timestamptz);
 
 -- name: ListUndo :many
-SELECT a.id, a.message_id, a.moved_to, a.was_unread, a.undo_attempts, m.message_id_hash
+SELECT a.id, a.message_id, a.kind, a.also_mark_read, a.moved_to, a.was_unread, a.undo_attempts, m.message_id_hash
 FROM actions a JOIN messages m ON m.id = a.message_id AND m.user_id = a.user_id
 WHERE a.user_id = @user_id AND a.id = ANY(@ids::uuid[]) AND a.undo_state = 'requested'
 ORDER BY a.id LIMIT 500;

@@ -14,6 +14,7 @@ import (
 	"github.com/ostendorf-cloud/mail-manager/internal/db/sqlcgen"
 	"github.com/ostendorf-cloud/mail-manager/internal/events"
 	"github.com/ostendorf-cloud/mail-manager/internal/mailbox"
+	"github.com/ostendorf-cloud/mail-manager/internal/rules"
 )
 
 // The states of an undo that ended.
@@ -143,7 +144,9 @@ func (w *Worker) UndoNext(ctx context.Context) (bool, error) {
 	work := &returning{from: rows[0].MovedTo}
 	var attempts int32
 	for _, r := range rows {
-		work.left = append(work.left, back{id: r.ID, hash: r.MessageIDHash, wasUnread: r.WasUnread != nil && *r.WasUnread})
+		// Unread again only when the rule made it read.
+		marked := r.Kind == rules.MarkRead || r.AlsoMarkRead
+		work.left = append(work.left, back{id: r.ID, hash: r.MessageIDHash, wasUnread: marked && r.WasUnread != nil && *r.WasUnread})
 		attempts = max(attempts, r.UndoAttempts)
 	}
 	work.done = func(ids []uuid.UUID) error { return finish(ctx, ids, undoDone, "") }

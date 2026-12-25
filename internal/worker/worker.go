@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Elastic-2.0
 
 // Package worker does what happens without a request: it reads the mailboxes, asks the model,
-// carries out confirmed actions and cleanups and deletes what is too old. Every piece of work is claimed with a
+// carries out confirmed actions, cleanups, runs of rules and undos and deletes what is too old. Every piece of work is claimed with a
 // lease and then runs as the person it belongs to. No call to a mail server or a model runs inside
 // a database transaction.
 package worker
@@ -108,6 +108,7 @@ func (w *Worker) Run(ctx context.Context) {
 	jobs.Go(func() { w.loop(ctx, time.Second, w.ScanNext) })
 	jobs.Go(func() { w.loop(ctx, time.Second, w.CleanNext) })
 	jobs.Go(func() { w.loop(ctx, time.Second, w.UndoNext) })
+	jobs.Go(func() { w.loop(ctx, time.Second, w.RunNext) })
 	jobs.Go(func() {
 		w.loop(ctx, time.Hour, func(ctx context.Context) (bool, error) { return false, w.DeleteOld(ctx) })
 	})
@@ -133,7 +134,7 @@ func (w *Worker) loop(ctx context.Context, pause time.Duration, step func(contex
 }
 
 // DeleteOld deletes the messages that were stored longer ago than the retention, with their
-// actions, and the old scans, cleanups and previews. It does not need the mail server.
+// actions, and the old scans, cleanups, runs of rules and previews. It does not need the mail server.
 func (w *Worker) DeleteOld(ctx context.Context) error {
 	deleted, err := sqlcgen.New(w.Pool).DeleteOldMessages(ctx, w.Now().Add(-Retention))
 	if err != nil {
@@ -150,6 +151,15 @@ func (w *Worker) DeleteOld(ctx context.Context) error {
 	}
 	if deleted > 0 {
 		w.Logger.InfoContext(ctx, "old scans and cleanups deleted", "count", deleted)
+	}
+	deleted, err = sqlcgen.New(w.Pool).DeleteOldRuleRuns(ctx, sqlcgen.DeleteOldRuleRunsParams{
+		Before: w.Now().Add(-Retention), PreviewsBefore: w.Now().Add(-previewRetention),
+	})
+	if err != nil {
+		return err
+	}
+	if deleted > 0 {
+		w.Logger.InfoContext(ctx, "old runs of rules deleted", "count", deleted)
 	}
 	return nil
 }
