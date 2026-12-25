@@ -1,0 +1,15 @@
+From: Alex Beispiel <alex@example.com>
+To: user@example.com
+Subject: Termin am Donnerstag?
+Date: Fri, 25 Dec 2026 09:00:00 +0100
+Message-ID: <meeting@example.com>
+X-Expected: needs_you
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 8bit
+
+Hallo,
+
+schaffst du Donnerstag um 14:00 Uhr ein kurzes Gespräch? Gib mir bitte bis morgen Bescheid.
+
+Alex

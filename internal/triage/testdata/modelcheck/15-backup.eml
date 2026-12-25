@@ -1,0 +1,11 @@
+From: Backup <backup@server.example.com>
+To: user@example.com
+Subject: Backup erfolgreich
+Date: Fri, 25 Dec 2026 09:00:00 +0100
+Message-ID: <backup@example.com>
+X-Expected: automated
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 8bit
+
+Die nächtliche Sicherung wurde um 02:14 Uhr ohne Fehler beendet. 12,4 GB übertragen.

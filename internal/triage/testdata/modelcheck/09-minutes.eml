@@ -1,0 +1,11 @@
+From: Chris Beispiel <chris@verein.example.com>
+To: user@example.com
+Subject: Protokoll der Vorstandssitzung
+Date: Fri, 25 Dec 2026 09:00:00 +0100
+Message-ID: <minutes@example.com>
+X-Expected: info
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 8bit
+
+Im Anhang findest du das Protokoll zur Kenntnis. Die nächste Sitzung ist wie geplant im März.
