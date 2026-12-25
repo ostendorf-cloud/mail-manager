@@ -29,6 +29,22 @@ func (q *Queries) DeleteRule(ctx context.Context, arg DeleteRuleParams) (int64, 
 	return result.RowsAffected(), nil
 }
 
+const holdRule = `-- name: HoldRule :exec
+UPDATE rules SET held_at = $1::timestamptz, updated_at = now()
+WHERE user_id = $2 AND id = $3 AND automatic AND held_at IS NULL
+`
+
+type HoldRuleParams struct {
+	Now    time.Time
+	UserID uuid.UUID
+	ID     uuid.UUID
+}
+
+func (q *Queries) HoldRule(ctx context.Context, arg HoldRuleParams) error {
+	_, err := q.db.Exec(ctx, holdRule, arg.Now, arg.UserID, arg.ID)
+	return err
+}
+
 const insertRefusedSuggestion = `-- name: InsertRefusedSuggestion :exec
 INSERT INTO refused_suggestions (id, user_id, mailbox_id, fingerprint)
 VALUES ($1, $2, $3, $4)
@@ -54,9 +70,9 @@ func (q *Queries) InsertRefusedSuggestion(ctx context.Context, arg InsertRefused
 
 const insertRule = `-- name: InsertRule :exec
 INSERT INTO rules (id, user_id, mailbox_id, position, sender, recipient, subject, list_id, github_owner,
-    github_repository, github_reason, github_kind, category, action, target_folder, notify)
+    github_repository, github_reason, github_kind, category, action, target_folder, notify, also_mark_read)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9,
-    $10, $11, $12, $13, $14, $15, $16)
+    $10, $11, $12, $13, $14, $15, $16, $17)
 `
 
 type InsertRuleParams struct {
@@ -76,6 +92,7 @@ type InsertRuleParams struct {
 	Action           string
 	TargetFolder     *string
 	Notify           bool
+	AlsoMarkRead     bool
 }
 
 func (q *Queries) InsertRule(ctx context.Context, arg InsertRuleParams) error {
@@ -96,25 +113,29 @@ func (q *Queries) InsertRule(ctx context.Context, arg InsertRuleParams) error {
 		arg.Action,
 		arg.TargetFolder,
 		arg.Notify,
+		arg.AlsoMarkRead,
 	)
 	return err
 }
 
 const insertRuleProposals = `-- name: InsertRuleProposals :exec
-INSERT INTO actions (id, user_id, message_id, kind, target_folder, proposed_by, state, created_at)
-SELECT o.id, $1, o.message_id, o.kind, NULLIF(o.folder, ''), 'rule', 'proposed', $2
+INSERT INTO actions (id, user_id, message_id, kind, target_folder, proposed_by, state, created_at, rule_id, also_mark_read)
+SELECT o.id, $1, o.message_id, o.kind, NULLIF(o.folder, ''), 'rule', 'proposed', $2, o.rule_id, o.also_mark_read
 FROM (SELECT unnest($3::uuid[]) AS id, unnest($4::uuid[]) AS message_id,
-             unnest($5::text[]) AS kind, unnest($6::text[]) AS folder) AS o
+             unnest($5::text[]) AS kind, unnest($6::text[]) AS folder,
+             unnest($7::uuid[]) AS rule_id, unnest($8::boolean[]) AS also_mark_read) AS o
 ON CONFLICT (message_id) WHERE state IN ('proposed', 'confirmed') DO NOTHING
 `
 
 type InsertRuleProposalsParams struct {
-	UserID     uuid.UUID
-	CreatedAt  time.Time
-	Ids        []uuid.UUID
-	MessageIds []uuid.UUID
-	Kinds      []string
-	Folders    []string
+	UserID        uuid.UUID
+	CreatedAt     time.Time
+	Ids           []uuid.UUID
+	MessageIds    []uuid.UUID
+	Kinds         []string
+	Folders       []string
+	RuleIds       []uuid.UUID
+	AlsoMarkReads []bool
 }
 
 // An empty folder is null. One open action per message: a second one is not added.
@@ -126,8 +147,69 @@ func (q *Queries) InsertRuleProposals(ctx context.Context, arg InsertRuleProposa
 		arg.MessageIds,
 		arg.Kinds,
 		arg.Folders,
+		arg.RuleIds,
+		arg.AlsoMarkReads,
 	)
 	return err
+}
+
+const listDecidedMessages = `-- name: ListDecidedMessages :many
+SELECT id, mailbox_id, sender_name, sender_address, recipients, subject, received_at, list_id, github_reason, github_kind
+FROM messages
+WHERE messages.user_id = $1 AND created_at >= $2
+ORDER BY received_at DESC, id DESC
+LIMIT $3
+`
+
+type ListDecidedMessagesParams struct {
+	UserID  uuid.UUID
+	Since   time.Time
+	MaxRows int32
+}
+
+type ListDecidedMessagesRow struct {
+	ID            uuid.UUID
+	MailboxID     uuid.UUID
+	SenderName    string
+	SenderAddress string
+	Recipients    []string
+	Subject       string
+	ReceivedAt    time.Time
+	ListID        string
+	GithubReason  string
+	GithubKind    string
+}
+
+// Every mail stored since then, also what left the inbox or was decided.
+func (q *Queries) ListDecidedMessages(ctx context.Context, arg ListDecidedMessagesParams) ([]ListDecidedMessagesRow, error) {
+	rows, err := q.db.Query(ctx, listDecidedMessages, arg.UserID, arg.Since, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListDecidedMessagesRow{}
+	for rows.Next() {
+		var i ListDecidedMessagesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.MailboxID,
+			&i.SenderName,
+			&i.SenderAddress,
+			&i.Recipients,
+			&i.Subject,
+			&i.ReceivedAt,
+			&i.ListID,
+			&i.GithubReason,
+			&i.GithubKind,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listDecisions = `-- name: ListDecisions :many
@@ -357,7 +439,7 @@ func (q *Queries) ListRuleMessages(ctx context.Context, arg ListRuleMessagesPara
 const listRules = `-- name: ListRules :many
 
 SELECT id, user_id, mailbox_id, position, sender, recipient, subject, list_id, github_owner, github_repository,
-       github_reason, github_kind, category, action, target_folder, created_at, updated_at, notify
+       github_reason, github_kind, category, action, target_folder, created_at, updated_at, notify, automatic, also_mark_read, held_at
 FROM rules WHERE user_id = $1 ORDER BY position, id LIMIT 200
 `
 
@@ -391,6 +473,9 @@ func (q *Queries) ListRules(ctx context.Context, userID uuid.UUID) ([]Rule, erro
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.Notify,
+			&i.Automatic,
+			&i.AlsoMarkRead,
+			&i.HeldAt,
 		); err != nil {
 			return nil, err
 		}
@@ -489,6 +574,24 @@ func (q *Queries) ObsoleteMessageProposals(ctx context.Context, arg ObsoleteMess
 	return err
 }
 
+const releaseRule = `-- name: ReleaseRule :execrows
+UPDATE rules SET held_at = NULL, updated_at = now()
+WHERE user_id = $1 AND id = $2 AND automatic AND held_at IS NOT NULL
+`
+
+type ReleaseRuleParams struct {
+	UserID uuid.UUID
+	ID     uuid.UUID
+}
+
+func (q *Queries) ReleaseRule(ctx context.Context, arg ReleaseRuleParams) (int64, error) {
+	result, err := q.db.Exec(ctx, releaseRule, arg.UserID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const setMessagesRule = `-- name: SetMessagesRule :exec
 UPDATE messages SET state = o.state, category = NULLIF(o.category, ''),
        rule_id = NULLIF(o.rule_id, '00000000-0000-0000-0000-000000000000'::uuid), updated_at = now()
@@ -517,12 +620,43 @@ func (q *Queries) SetMessagesRule(ctx context.Context, arg SetMessagesRuleParams
 	return err
 }
 
+const switchRuleOff = `-- name: SwitchRuleOff :exec
+UPDATE rules SET automatic = false, held_at = NULL, updated_at = now()
+WHERE user_id = $1 AND id = $2
+`
+
+type SwitchRuleOffParams struct {
+	UserID uuid.UUID
+	ID     uuid.UUID
+}
+
+func (q *Queries) SwitchRuleOff(ctx context.Context, arg SwitchRuleOffParams) error {
+	_, err := q.db.Exec(ctx, switchRuleOff, arg.UserID, arg.ID)
+	return err
+}
+
+const switchRuleOn = `-- name: SwitchRuleOn :exec
+UPDATE rules SET automatic = true, held_at = NULL, updated_at = now()
+WHERE user_id = $1 AND id = $2 AND NOT automatic
+`
+
+type SwitchRuleOnParams struct {
+	UserID uuid.UUID
+	ID     uuid.UUID
+}
+
+func (q *Queries) SwitchRuleOn(ctx context.Context, arg SwitchRuleOnParams) error {
+	_, err := q.db.Exec(ctx, switchRuleOn, arg.UserID, arg.ID)
+	return err
+}
+
 const updateRule = `-- name: UpdateRule :execrows
 UPDATE rules SET mailbox_id = $1, sender = $2, recipient = $3, subject = $4,
        list_id = $5, github_owner = $6, github_repository = $7,
        github_reason = $8, github_kind = $9, category = $10, action = $11,
-       target_folder = $12, notify = $13, updated_at = now()
-WHERE user_id = $14 AND id = $15
+       target_folder = $12, notify = $13, also_mark_read = $14, automatic = false, held_at = NULL,
+       updated_at = now()
+WHERE user_id = $15 AND id = $16
 `
 
 type UpdateRuleParams struct {
@@ -539,6 +673,7 @@ type UpdateRuleParams struct {
 	Action           string
 	TargetFolder     *string
 	Notify           bool
+	AlsoMarkRead     bool
 	UserID           uuid.UUID
 	ID               uuid.UUID
 }
@@ -558,6 +693,7 @@ func (q *Queries) UpdateRule(ctx context.Context, arg UpdateRuleParams) (int64, 
 		arg.Action,
 		arg.TargetFolder,
 		arg.Notify,
+		arg.AlsoMarkRead,
 		arg.UserID,
 		arg.ID,
 	)

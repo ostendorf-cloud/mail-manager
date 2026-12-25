@@ -67,11 +67,13 @@ func (c *changes) store(id uuid.UUID, state, category string, rule uuid.UUID) {
 	c.stored.RuleIds = append(c.stored.RuleIds, rule)
 }
 
-func (c *changes) propose(message uuid.UUID, kind, folder string) {
+func (c *changes) propose(message uuid.UUID, rule uuid.UUID, kind, folder string, alsoMarkRead bool) {
 	c.proposals.Ids = append(c.proposals.Ids, uuid.Must(uuid.NewV7()))
 	c.proposals.MessageIds = append(c.proposals.MessageIds, message)
 	c.proposals.Kinds = append(c.proposals.Kinds, kind)
 	c.proposals.Folders = append(c.proposals.Folders, folder)
+	c.proposals.RuleIds = append(c.proposals.RuleIds, rule)
+	c.proposals.AlsoMarkReads = append(c.proposals.AlsoMarkReads, alsoMarkRead)
 }
 
 // change says what a mail becomes when the rule that matches it changes from before to after.
@@ -108,7 +110,7 @@ func (c *changes) change(m sqlcgen.ListRuleMessagesRow, mail rules.Mail, before,
 	}
 	c.store(m.ID, out.State, out.Category, rule.ID)
 	if out.Action != "" {
-		c.propose(m.ID, out.Action, out.Folder)
+		c.propose(m.ID, rule.ID, out.Action, out.Folder, false)
 	}
 }
 

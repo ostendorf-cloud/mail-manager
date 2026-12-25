@@ -49,8 +49,44 @@ func (q *Queries) ClaimAction(ctx context.Context, arg ClaimActionParams) ([]Cla
 	return items, nil
 }
 
+const claimUndo = `-- name: ClaimUndo :many
+SELECT id::uuid AS id, user_id::uuid AS user_id, mailbox_id::uuid AS mailbox_id
+FROM mail_manager_claim_undo($1::timestamptz, $2::timestamptz)
+`
+
+type ClaimUndoParams struct {
+	Now        time.Time
+	LeaseUntil time.Time
+}
+
+type ClaimUndoRow struct {
+	ID        uuid.UUID
+	UserID    uuid.UUID
+	MailboxID uuid.UUID
+}
+
+func (q *Queries) ClaimUndo(ctx context.Context, arg ClaimUndoParams) ([]ClaimUndoRow, error) {
+	rows, err := q.db.Query(ctx, claimUndo, arg.Now, arg.LeaseUntil)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ClaimUndoRow{}
+	for rows.Next() {
+		var i ClaimUndoRow
+		if err := rows.Scan(&i.ID, &i.UserID, &i.MailboxID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const confirmAction = `-- name: ConfirmAction :execrows
-UPDATE actions SET state = 'confirmed', decided_at = $1, updated_at = now()
+UPDATE actions SET state = 'confirmed', decided_at = $1, automatic = false, updated_at = now()
 WHERE user_id = $2 AND id = $3 AND state = 'proposed'
 `
 
@@ -68,8 +104,96 @@ func (q *Queries) ConfirmAction(ctx context.Context, arg ConfirmActionParams) (i
 	return result.RowsAffected(), nil
 }
 
+const confirmAutomatic = `-- name: ConfirmAutomatic :exec
+UPDATE actions SET state = 'confirmed', attempts = 0, updated_at = now()
+WHERE actions.user_id = $1 AND actions.rule_id = $2 AND actions.state = 'proposed' AND actions.automatic
+  AND actions.message_id IN (SELECT m.id FROM messages m WHERE m.user_id = $1
+      AND ($3::uuid IS NULL OR m.mailbox_id = $3))
+`
+
+type ConfirmAutomaticParams struct {
+	UserID    uuid.UUID
+	RuleID    *uuid.UUID
+	MailboxID *uuid.UUID
+}
+
+// Without a mailbox those of every mailbox. decided_at stays null: the person did not decide.
+func (q *Queries) ConfirmAutomatic(ctx context.Context, arg ConfirmAutomaticParams) error {
+	_, err := q.db.Exec(ctx, confirmAutomatic, arg.UserID, arg.RuleID, arg.MailboxID)
+	return err
+}
+
+const countHeld = `-- name: CountHeld :many
+SELECT rule_id, count(*) AS total FROM actions
+WHERE user_id = $1 AND state = 'proposed' AND automatic AND rule_id IS NOT NULL
+GROUP BY rule_id ORDER BY rule_id LIMIT 200
+`
+
+type CountHeldRow struct {
+	RuleID *uuid.UUID
+	Total  int64
+}
+
+func (q *Queries) CountHeld(ctx context.Context, userID uuid.UUID) ([]CountHeldRow, error) {
+	rows, err := q.db.Query(ctx, countHeld, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CountHeldRow{}
+	for rows.Next() {
+		var i CountHeldRow
+		if err := rows.Scan(&i.RuleID, &i.Total); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const countWaitingAutomatic = `-- name: CountWaitingAutomatic :many
+SELECT a.rule_id, count(*) AS total
+FROM actions a JOIN messages m ON m.id = a.message_id AND m.user_id = a.user_id
+WHERE a.user_id = $1 AND m.mailbox_id = $2 AND a.state = 'proposed' AND a.automatic AND a.rule_id IS NOT NULL
+GROUP BY a.rule_id ORDER BY a.rule_id LIMIT 200
+`
+
+type CountWaitingAutomaticParams struct {
+	UserID    uuid.UUID
+	MailboxID uuid.UUID
+}
+
+type CountWaitingAutomaticRow struct {
+	RuleID *uuid.UUID
+	Total  int64
+}
+
+// The automatic actions of one mailbox that wait, per rule.
+func (q *Queries) CountWaitingAutomatic(ctx context.Context, arg CountWaitingAutomaticParams) ([]CountWaitingAutomaticRow, error) {
+	rows, err := q.db.Query(ctx, countWaitingAutomatic, arg.UserID, arg.MailboxID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CountWaitingAutomaticRow{}
+	for rows.Next() {
+		var i CountWaitingAutomaticRow
+		if err := rows.Scan(&i.RuleID, &i.Total); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const dismissAction = `-- name: DismissAction :execrows
-UPDATE actions SET state = 'dismissed', decided_at = $1, updated_at = now()
+UPDATE actions SET state = 'dismissed', decided_at = $1, automatic = false, updated_at = now()
 WHERE user_id = $2 AND id = $3 AND state = 'proposed'
 `
 
@@ -88,7 +212,7 @@ func (q *Queries) DismissAction(ctx context.Context, arg DismissActionParams) (i
 }
 
 const dismissOpenProposal = `-- name: DismissOpenProposal :exec
-UPDATE actions SET state = 'dismissed', decided_at = $1, updated_at = now()
+UPDATE actions SET state = 'dismissed', decided_at = $1, automatic = false, updated_at = now()
 WHERE user_id = $2 AND message_id = $3 AND state = 'proposed'
 `
 
@@ -100,6 +224,37 @@ type DismissOpenProposalParams struct {
 
 func (q *Queries) DismissOpenProposal(ctx context.Context, arg DismissOpenProposalParams) error {
 	_, err := q.db.Exec(ctx, dismissOpenProposal, arg.Now, arg.UserID, arg.MessageID)
+	return err
+}
+
+const dropAutomatic = `-- name: DropAutomatic :exec
+UPDATE actions SET automatic = false, updated_at = now()
+WHERE user_id = $1 AND rule_id = $2 AND state = 'proposed' AND automatic
+`
+
+type DropAutomaticParams struct {
+	UserID uuid.UUID
+	RuleID *uuid.UUID
+}
+
+// The waiting actions of a rule become proposals like any other.
+func (q *Queries) DropAutomatic(ctx context.Context, arg DropAutomaticParams) error {
+	_, err := q.db.Exec(ctx, dropAutomatic, arg.UserID, arg.RuleID)
+	return err
+}
+
+const dropAutomaticAction = `-- name: DropAutomaticAction :exec
+UPDATE actions SET state = 'proposed', automatic = false, lease_expires_at = NULL, updated_at = now()
+WHERE user_id = $1 AND id = $2 AND state = 'confirmed' AND automatic
+`
+
+type DropAutomaticActionParams struct {
+	UserID uuid.UUID
+	ID     uuid.UUID
+}
+
+func (q *Queries) DropAutomaticAction(ctx context.Context, arg DropAutomaticActionParams) error {
+	_, err := q.db.Exec(ctx, dropAutomaticAction, arg.UserID, arg.ID)
 	return err
 }
 
@@ -130,8 +285,34 @@ func (q *Queries) FinishAction(ctx context.Context, arg FinishActionParams) (int
 	return result.RowsAffected(), nil
 }
 
+const finishUndo = `-- name: FinishUndo :exec
+UPDATE actions SET undo_state = $1::text, undo_error_code = $2, undo_finished_at = $3::timestamptz,
+       undo_lease_expires_at = NULL, updated_at = now()
+WHERE user_id = $4 AND id = ANY($5::uuid[]) AND undo_state = 'requested'
+`
+
+type FinishUndoParams struct {
+	State     string
+	ErrorCode *string
+	Now       time.Time
+	UserID    uuid.UUID
+	Ids       []uuid.UUID
+}
+
+func (q *Queries) FinishUndo(ctx context.Context, arg FinishUndoParams) error {
+	_, err := q.db.Exec(ctx, finishUndo,
+		arg.State,
+		arg.ErrorCode,
+		arg.Now,
+		arg.UserID,
+		arg.Ids,
+	)
+	return err
+}
+
 const getAction = `-- name: GetAction :one
-SELECT id, message_id, kind, target_folder, proposed_by, state, attempts, error_code
+SELECT id, message_id, kind, target_folder, proposed_by, state, attempts, error_code, rule_id, automatic, also_mark_read,
+       was_unread, moved_to, undo_state
 FROM actions WHERE user_id = $1 AND id = $2
 `
 
@@ -149,6 +330,12 @@ type GetActionRow struct {
 	State        string
 	Attempts     int32
 	ErrorCode    *string
+	RuleID       *uuid.UUID
+	Automatic    bool
+	AlsoMarkRead bool
+	WasUnread    *bool
+	MovedTo      *string
+	UndoState    *string
 }
 
 func (q *Queries) GetAction(ctx context.Context, arg GetActionParams) (GetActionRow, error) {
@@ -163,14 +350,20 @@ func (q *Queries) GetAction(ctx context.Context, arg GetActionParams) (GetAction
 		&i.State,
 		&i.Attempts,
 		&i.ErrorCode,
+		&i.RuleID,
+		&i.Automatic,
+		&i.AlsoMarkRead,
+		&i.WasUnread,
+		&i.MovedTo,
+		&i.UndoState,
 	)
 	return i, err
 }
 
 const insertAction = `-- name: InsertAction :execrows
 
-INSERT INTO actions (id, user_id, message_id, kind, target_folder, proposed_by, state, decided_at, created_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+INSERT INTO actions (id, user_id, message_id, kind, target_folder, proposed_by, state, decided_at, created_at, rule_id, automatic, also_mark_read)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 ON CONFLICT (message_id) WHERE state IN ('proposed', 'confirmed') DO NOTHING
 `
 
@@ -184,6 +377,9 @@ type InsertActionParams struct {
 	State        string
 	DecidedAt    *time.Time
 	CreatedAt    time.Time
+	RuleID       *uuid.UUID
+	Automatic    bool
+	AlsoMarkRead bool
 }
 
 // SPDX-License-Identifier: Elastic-2.0
@@ -199,11 +395,86 @@ func (q *Queries) InsertAction(ctx context.Context, arg InsertActionParams) (int
 		arg.State,
 		arg.DecidedAt,
 		arg.CreatedAt,
+		arg.RuleID,
+		arg.Automatic,
+		arg.AlsoMarkRead,
 	)
 	if err != nil {
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const leaseUndo = `-- name: LeaseUndo :exec
+UPDATE actions SET undo_lease_expires_at = $1::timestamptz, undo_attempts = coalesce($2::integer, undo_attempts),
+       updated_at = now()
+WHERE user_id = $3 AND id = ANY($4::uuid[]) AND undo_state = 'requested'
+`
+
+type LeaseUndoParams struct {
+	Until    time.Time
+	Attempts *int32
+	UserID   uuid.UUID
+	Ids      []uuid.UUID
+}
+
+// Keeps the lease while the work goes on, or lets the undo wait until then.
+func (q *Queries) LeaseUndo(ctx context.Context, arg LeaseUndoParams) error {
+	_, err := q.db.Exec(ctx, leaseUndo,
+		arg.Until,
+		arg.Attempts,
+		arg.UserID,
+		arg.Ids,
+	)
+	return err
+}
+
+const listUndo = `-- name: ListUndo :many
+SELECT a.id, a.message_id, a.moved_to, a.was_unread, a.undo_attempts, m.message_id_hash
+FROM actions a JOIN messages m ON m.id = a.message_id AND m.user_id = a.user_id
+WHERE a.user_id = $1 AND a.id = ANY($2::uuid[]) AND a.undo_state = 'requested'
+ORDER BY a.id LIMIT 500
+`
+
+type ListUndoParams struct {
+	UserID uuid.UUID
+	Ids    []uuid.UUID
+}
+
+type ListUndoRow struct {
+	ID            uuid.UUID
+	MessageID     uuid.UUID
+	MovedTo       *string
+	WasUnread     *bool
+	UndoAttempts  int32
+	MessageIDHash []byte
+}
+
+func (q *Queries) ListUndo(ctx context.Context, arg ListUndoParams) ([]ListUndoRow, error) {
+	rows, err := q.db.Query(ctx, listUndo, arg.UserID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListUndoRow{}
+	for rows.Next() {
+		var i ListUndoRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.MessageID,
+			&i.MovedTo,
+			&i.WasUnread,
+			&i.UndoAttempts,
+			&i.MessageIDHash,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const releaseAction = `-- name: ReleaseAction :exec
@@ -219,5 +490,76 @@ type ReleaseActionParams struct {
 // An action that stays confirmed is free again. The pause of its mailbox holds it back.
 func (q *Queries) ReleaseAction(ctx context.Context, arg ReleaseActionParams) error {
 	_, err := q.db.Exec(ctx, releaseAction, arg.UserID, arg.ID)
+	return err
+}
+
+const requestUndo = `-- name: RequestUndo :execrows
+UPDATE actions AS a SET undo_state = 'requested', undo_requested_at = $1::timestamptz, undo_finished_at = NULL,
+       undo_lease_expires_at = NULL, undo_attempts = 0, undo_error_code = NULL, updated_at = now()
+FROM messages m
+WHERE a.user_id = $2 AND a.id = $3 AND m.id = a.message_id AND m.user_id = a.user_id
+  AND a.automatic AND a.state = 'done' AND (a.undo_state IS NULL OR a.undo_state = 'failed')
+  AND (a.kind = 'mark_read' OR NOT m.in_inbox)
+  AND NOT EXISTS (SELECT 1 FROM actions n WHERE n.user_id = a.user_id AND n.message_id = a.message_id
+                  AND (n.created_at, n.id) > (a.created_at, a.id))
+`
+
+type RequestUndoParams struct {
+	Now    time.Time
+	UserID uuid.UUID
+	ID     uuid.UUID
+}
+
+// Only what a rule did by itself, as long as it is the latest action of the mail. A moved mail that
+// is back in the inbox has nothing to undo.
+func (q *Queries) RequestUndo(ctx context.Context, arg RequestUndoParams) (int64, error) {
+	result, err := q.db.Exec(ctx, requestUndo, arg.Now, arg.UserID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const requeueAutomatic = `-- name: RequeueAutomatic :exec
+UPDATE actions SET state = 'proposed', lease_expires_at = NULL, updated_at = now()
+WHERE user_id = $1 AND state = 'confirmed' AND automatic
+  AND (lease_expires_at IS NULL OR lease_expires_at < $2::timestamptz)
+  AND ($3::uuid IS NULL OR rule_id = $3)
+`
+
+type RequeueAutomaticParams struct {
+	UserID uuid.UUID
+	Now    time.Time
+	RuleID *uuid.UUID
+}
+
+// Automatic actions that no connection works on become proposals that still wait. Without a rule
+// those of every rule.
+func (q *Queries) RequeueAutomatic(ctx context.Context, arg RequeueAutomaticParams) error {
+	_, err := q.db.Exec(ctx, requeueAutomatic, arg.UserID, arg.Now, arg.RuleID)
+	return err
+}
+
+const startChange = `-- name: StartChange :exec
+UPDATE actions SET was_unread = coalesce(was_unread, $1::boolean),
+       moved_to = coalesce(moved_to, $2::text), updated_at = now()
+WHERE user_id = $3 AND id = $4 AND state = 'confirmed'
+`
+
+type StartChangeParams struct {
+	WasUnread bool
+	MovedTo   *string
+	UserID    uuid.UUID
+	ID        uuid.UUID
+}
+
+// Written before the first command to the server. A later attempt keeps what the first one stored.
+func (q *Queries) StartChange(ctx context.Context, arg StartChangeParams) error {
+	_, err := q.db.Exec(ctx, startChange,
+		arg.WasUnread,
+		arg.MovedTo,
+		arg.UserID,
+		arg.ID,
+	)
 	return err
 }
