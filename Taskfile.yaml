@@ -1,0 +1,121 @@
+# SPDX-License-Identifier: Elastic-2.0
+version: "3"
+
+tasks:
+  setup:
+    desc: Install the pinned tools and switch on the git hooks
+    cmds:
+      - mise trust
+      - mise install
+      - git config core.hooksPath hooks/git
+      - python scripts/setup_warn.py
+
+  check:
+    desc: Every check, in parallel
+    deps:
+      - check:actions-lint
+      - check:agents-md
+      - check:commit-signatures
+      - check:commit-signoff
+      - check:commit-subjects
+      - check:gitignore
+      - check:license-headers
+      - check:license-spdx
+      - check:renovate-config
+      - check:scripts-lint
+      - check:scripts-test
+      - check:spelling
+      - check:wording
+
+  check:actions-lint:
+    desc: The workflows are valid for actionlint, and their run blocks for shellcheck
+    cmds:
+      - actionlint
+
+  check:agents-md:
+    desc: The root has an AGENTS.md and a CLAUDE.md that is only @AGENTS.md, every CLAUDE.md has an AGENTS.md beside it and no AGENTS.md has more than 400 words
+    cmds:
+      - python scripts/check_agents_md.py
+
+  check:commit-signatures:
+    desc: GitHub reports every commit of the pull request as verified. Skipped outside a pull request
+    cmds:
+      - python scripts/check_commit_signatures.py
+
+  check:commit-signoff:
+    desc: Every commit of a range has a Signed-off-by line, by default origin/main to HEAD
+    vars:
+      BASE: '{{.BASE | default "origin/main"}}'
+      HEAD: '{{.HEAD | default "HEAD"}}'
+    cmds:
+      - python scripts/check_commits.py signoff "{{.BASE}}" "{{.HEAD}}"
+
+  check:commit-subjects:
+    desc: Every commit of a range has a Conventional Commit subject, by default origin/main to HEAD
+    vars:
+      BASE: '{{.BASE | default "origin/main"}}'
+      HEAD: '{{.HEAD | default "HEAD"}}'
+    cmds:
+      - python scripts/check_commits.py subjects "{{.BASE}}" "{{.HEAD}}"
+
+  check:gitignore:
+    desc: The .gitignore matches the stacks of its managed region
+    cmds:
+      - gitignore-sync check
+
+  check:license-headers:
+    desc: Every source file starts with an SPDX line. The file set is scripts/license_files.py
+    cmds:
+      - python scripts/check_license_headers.py
+
+  check:license-spdx:
+    desc: The SPDX identifier of every source file is the license in LICENSE
+    cmds:
+      - python scripts/check_license_spdx.py
+
+  check:renovate-config:
+    desc: renovate.json is valid JSON and its extends and patterns are well formed
+    cmds:
+      - python scripts/check_renovate_config.py
+
+  check:scripts-lint:
+    desc: Lint and format check of the Python code
+    cmds:
+      - ruff check .
+      - ruff format --check .
+
+  check:scripts-test:
+    desc: Unit tests of the scripts and the hooks
+    cmds:
+      - python -m unittest discover -s tests -p "test_*.py"
+
+  check:spelling:
+    desc: English text uses American spelling. A line with spelling-ok and a reason is exempt, the paths in scripts/check_spelling.py are not read
+    cmds:
+      - python scripts/check_spelling.py
+
+  check:wording:
+    desc: Markdown and locale files have none of the patterns of generated prose that a script finds. A line with wording-ok and a reason is exempt, the paths in scripts/check_wording.py are not read
+    cmds:
+      - python scripts/check_wording.py
+
+  fmt:
+    desc: Format the Python code
+    cmds:
+      - ruff check --fix .
+      - ruff format .
+
+  fix:license-headers:
+    desc: Add the missing SPDX line to every source file, in the comment style of its type
+    cmds:
+      - python scripts/check_license_headers.py --fix
+
+  wordmark:
+    desc: Write the README wordmark files, for example task wordmark -- my-repo --out .github/assets
+    cmds:
+      - python scripts/wordmark.py {{.CLI_ARGS}}
+
+  gitignore:sync:
+    desc: Render the managed region of the .gitignore again
+    cmds:
+      - gitignore-sync sync
