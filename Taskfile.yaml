@@ -461,6 +461,9 @@ tasks:
       # 32 zero bytes, for this machine only.
       MAIL_MANAGER_SECRETS_ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
       MAIL_MANAGER_PRIVATE_MAIL_HOSTS: localhost
+      # The number 1 as a key, for this machine only.
+      MAIL_MANAGER_VAPID_PRIVATE_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAE=
+      MAIL_MANAGER_VAPID_SUBJECT: mailto:user@example.com
       MAIL_MANAGER_MAIL_CA_FILE: .tmp/mail-ca.pem
       MAIL_MANAGER_AI_BASE_URL: '{{.MAIL_MANAGER_AI_BASE_URL | default "http://127.0.0.1:8091/v1"}}'
       MAIL_MANAGER_AI_MODEL: '{{.MAIL_MANAGER_AI_MODEL | default "mail-stub"}}'
