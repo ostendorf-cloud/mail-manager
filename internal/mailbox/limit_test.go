@@ -330,7 +330,7 @@ func TestHeadersBeyondTheLimit(t *testing.T) {
 				if h.TooLarge {
 					tooLarge++
 					// An action on it can still be checked and carried out.
-					if err := s.Verify(h.UID, h.MessageIDHash); err != nil {
+					if _, err := s.Verify(h.UID, h.MessageIDHash); err != nil {
 						t.Error(err)
 					}
 					if err := s.MarkRead([]uint32{h.UID}); err != nil {

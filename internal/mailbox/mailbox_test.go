@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/x509"
 	"errors"
+	"fmt"
 	"net"
 	"net/netip"
 	"strings"
@@ -242,5 +243,77 @@ func TestChangeSeveralMails(t *testing.T) {
 				t.Errorf("no mail asked for: %v %v", gone, err)
 			}
 		})
+	}
+}
+
+// A moved mail is found again by its hash, also without UIDPLUS, and can be made unread and moved
+// back.
+func TestFindAMovedMail(t *testing.T) {
+	t.Parallel()
+	server, dialer, login := start(t, mailstub.Options{})
+	var want [][]byte
+	// More than one batch, with two equal mails of which one is wanted.
+	for i := range findBatch + 20 {
+		if _, err := server.Append(mailstub.Archive, fmt.Appendf(nil, "Subject: %d\n\nx\n", i), time.Now(), imap.FlagSeen); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for range 2 {
+		if _, err := server.Append(mailstub.Archive, []byte("Subject: twice\n\nx\n"), time.Unix(0, 0), imap.FlagSeen); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s := connect(t, dialer, login)
+	if _, err := s.SelectFolder("Missing", false); !errors.Is(err, ErrFolder) || Code(err) != "folder_unavailable" {
+		t.Errorf("a missing folder: %v", err)
+	}
+	if _, err := s.SelectFolder(mailstub.Archive, false); err != nil {
+		t.Fatal(err)
+	}
+	headers, err := s.Headers([]uint32{1, findBatch + 21})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, h := range headers {
+		want = append(want, h.MessageIDHash)
+	}
+	want = append(want, []byte("not there"))
+	var found []uint32
+	batches := 0
+	if err := s.Find(want, func(batch []Found) error {
+		batches++
+		for _, f := range batch {
+			found = append(found, f.UID)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if diff := cmp.Diff([]uint32{findBatch + 22, 1}, found); diff != "" || batches != 2 {
+		t.Errorf("batches %d:\n%s", batches, diff)
+	}
+	if err := s.MarkUnread(found); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Move(found, "INBOX"); err != nil {
+		t.Fatal(err)
+	}
+	if server.Count(mailstub.Inbox) != 2 || server.Unseen(mailstub.Inbox) != 2 {
+		t.Errorf("inbox %d, unread %d", server.Count(mailstub.Inbox), server.Unseen(mailstub.Inbox))
+	}
+}
+
+// Trash and junk are known by the marks of the server only.
+func TestTrashOrJunk(t *testing.T) {
+	t.Parallel()
+	_, dialer, login := start(t, mailstub.Options{Junk: true})
+	folders, err := connect(t, dialer, login).Folders()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]bool{mailstub.Trash: true, mailstub.Junk: true, mailstub.Archive: false, "Spam": false} {
+		if got := TrashOrJunk(folders, name); got != want {
+			t.Errorf("%s: %v", name, got)
+		}
 	}
 }

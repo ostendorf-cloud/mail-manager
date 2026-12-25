@@ -718,7 +718,7 @@ func (a *api) openMail(ctx context.Context, m sqlcgen.GetMessageRow, box sqlcgen
 		err = mailbox.ErrGone
 	}
 	if err == nil {
-		err = session.Verify(uid, m.MessageIDHash)
+		_, err = session.Verify(uid, m.MessageIDHash)
 	}
 	if err != nil {
 		session.Close()

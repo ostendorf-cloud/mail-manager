@@ -182,7 +182,8 @@ func (w *Worker) act(ctx context.Context, session *mailbox.Session, inbox mailbo
 		return w.finish(ctx, c, "obsolete", "message_gone", nil)
 	}
 	uid := uint32(message.Uid) //nolint:gosec // A UID has 32 bits.
-	switch err := session.Verify(uid, message.MessageIDHash); {
+	_, err = session.Verify(uid, message.MessageIDHash)
+	switch {
 	case errors.Is(err, mailbox.ErrGone):
 		return w.finish(ctx, c, "obsolete", "message_gone", nil)
 	case err != nil:

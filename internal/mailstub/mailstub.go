@@ -45,6 +45,8 @@ type Options struct {
 	NoDrafts bool
 	// NoArchive marks no folder as the archive.
 	NoArchive bool
+	// Junk adds a folder that is marked for junk.
+	Junk bool
 	// Addr is where the server listens, 127.0.0.1:0 when empty.
 	Addr string
 }
@@ -71,6 +73,14 @@ type Server struct {
 	fetches int // The same for fetches.
 	appends int // The same for appends.
 	saved   []Saved
+	junk    []string
+}
+
+// MarkJunk marks a folder for junk from now on.
+func (s *Server) MarkJunk(name string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.junk = append(s.junk, name)
 }
 
 // Saved is a mail that a client appended.
@@ -142,6 +152,9 @@ const (
 	Drafts   = "Drafts"
 )
 
+// Junk is the folder of Options.Junk.
+const Junk = "Junk"
+
 func certificate(hosts []string) (tls.Certificate, []byte, error) {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
@@ -187,6 +200,10 @@ func Start(o Options) (*Server, error) {
 	}
 	if !o.NoDrafts {
 		folders = append(folders, Drafts)
+	}
+	if o.Junk {
+		folders = append(folders, Junk)
+		s.junk = []string{Junk}
 	}
 	for _, f := range folders {
 		if err := s.CreateFolder(f); err != nil {
@@ -372,6 +389,8 @@ func (s *session) List(w *imapserver.ListWriter, _ string, patterns []string, _ 
 	for _, name := range s.stub.folders {
 		data := &imap.ListData{Mailbox: name, Delim: '/'}
 		switch {
+		case slices.Contains(s.stub.junk, name):
+			data.Attrs = []imap.MailboxAttr{imap.MailboxAttrJunk}
 		case name == Archive && !s.stub.options.NoArchive:
 			data.Attrs = []imap.MailboxAttr{imap.MailboxAttrArchive}
 		case name == Trash:
