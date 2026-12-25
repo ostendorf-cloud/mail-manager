@@ -1,0 +1,13 @@
+From: Hausverwaltung <verwaltung@example.com>
+To: user@example.com
+Subject: Bitte unterschreiben: Nachtrag zum Mietvertrag
+Date: Fri, 25 Dec 2026 09:00:00 +0100
+Message-ID: <sign@example.com>
+X-Expected: needs_you
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 8bit
+
+Sehr geehrte Damen und Herren,
+
+anbei der Nachtrag. Bitte senden Sie ihn unterschrieben bis zum 31.01.2027 zurück.

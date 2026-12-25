@@ -1,0 +1,10 @@
+From: Shop <news@shop.example.com>
+To: user@example.com
+Subject: Winter offers for you
+Date: {{date}}
+Message-ID: <03-offer@example.com>
+Precedence: bulk
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Everything 20 percent off until Sunday.

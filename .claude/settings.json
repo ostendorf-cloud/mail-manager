@@ -1,0 +1,22 @@
+{
+  "extraKnownMarketplaces": {
+    "ostendorf-cloud-skills": {
+      "source": {
+        "source": "github",
+        "repo": "ostendorf-cloud/skills"
+      },
+      "autoUpdate": true
+    },
+    "skills-ostendorf-cloud": {
+      "source": {
+        "source": "github",
+        "repo": "ostendorf-cloud/skills-ostendorf-cloud"
+      },
+      "autoUpdate": true
+    }
+  },
+  "enabledPlugins": {
+    "ostendorf-cloud-skills@ostendorf-cloud-skills": true,
+    "skills-ostendorf-cloud@skills-ostendorf-cloud": true
+  }
+}

@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: Elastic-2.0
+root = "."
+tmp_dir = ".tmp"
+
+[build]
+  cmd = "go build -o .tmp/mail-manager ./cmd/mail-manager"
+  entrypoint = [".tmp/mail-manager", "serve"]
+  include_ext = ["go"]
+  exclude_dir = [".tmp", "api", "build", "scripts", "tests", "apps", "packages", "node_modules"]
+  exclude_regex = ["_test\\.go$"]
+  delay = 500
+  stop_on_error = true
+  send_interrupt = true
+  kill_delay = "5s"
+
+[log]
+  time = false
+
+[misc]
+  clean_on_exit = true

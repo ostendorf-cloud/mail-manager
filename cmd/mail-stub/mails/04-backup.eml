@@ -1,0 +1,10 @@
+From: Backup <backup@example.com>
+To: user@example.com
+Subject: Backup report
+Date: {{date}}
+Message-ID: <04-backup@example.com>
+Auto-Submitted: auto-generated
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+The nightly backup finished. 0 errors.

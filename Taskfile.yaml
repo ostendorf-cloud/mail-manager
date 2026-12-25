@@ -1,0 +1,402 @@
+# SPDX-License-Identifier: Elastic-2.0
+version: "3"
+
+tasks:
+  setup:
+    desc: Install the pinned tools and switch on the git hooks
+    cmds:
+      - mise trust
+      - mise install
+      - git config core.hooksPath hooks/git
+      - python scripts/setup_warn.py
+
+  check:
+    desc: Every check, in parallel
+    deps:
+      - check:actions-lint
+      - check:agents-md
+      - check:commit-signatures
+      - check:commit-signoff
+      - check:commit-subjects
+      - check:gitignore
+      - check:license-headers
+      - check:license-spdx
+      - check:renovate-config
+      - check:scripts-lint
+      - check:scripts-test
+      - check:spelling
+      - check:wording
+      - check:api-lint
+      - check:generate
+      - check:go-lint
+      - check:go-test
+      - check:go-vuln
+      - check:image-build
+      - check:image-run
+      - check:web-build
+      - check:web-e2e
+      - check:web-format
+      - check:web-generate
+      - check:web-i18n
+      - check:web-lint
+      - check:web-test
+      - check:web-typecheck
+
+  check:actions-lint:
+    desc: The workflows are valid for actionlint, and their run blocks for shellcheck
+    cmds:
+      - actionlint
+
+  check:agents-md:
+    desc: The root has an AGENTS.md and a CLAUDE.md that is only @AGENTS.md, every CLAUDE.md has an AGENTS.md beside it and no AGENTS.md has more than 400 words
+    cmds:
+      - python scripts/check_agents_md.py
+
+  check:commit-signatures:
+    desc: GitHub reports every commit of the pull request as verified. Skipped outside a pull request
+    cmds:
+      - python scripts/check_commit_signatures.py
+
+  check:commit-signoff:
+    desc: Every commit of a range has a Signed-off-by line, by default origin/main to HEAD
+    vars:
+      BASE: '{{.BASE | default "origin/main"}}'
+      HEAD: '{{.HEAD | default "HEAD"}}'
+    cmds:
+      - python scripts/check_commits.py signoff "{{.BASE}}" "{{.HEAD}}"
+
+  check:commit-subjects:
+    desc: Every commit of a range has a Conventional Commit subject, by default origin/main to HEAD
+    vars:
+      BASE: '{{.BASE | default "origin/main"}}'
+      HEAD: '{{.HEAD | default "HEAD"}}'
+    cmds:
+      - python scripts/check_commits.py subjects "{{.BASE}}" "{{.HEAD}}"
+
+  check:gitignore:
+    desc: The .gitignore matches the stacks of its managed region
+    cmds:
+      - gitignore-sync check
+
+  check:license-headers:
+    desc: Every source file starts with an SPDX line. The file set is scripts/license_files.py
+    cmds:
+      - python scripts/check_license_headers.py
+
+  check:license-spdx:
+    desc: The SPDX identifier of every source file is the license in LICENSE
+    cmds:
+      - python scripts/check_license_spdx.py
+
+  check:renovate-config:
+    desc: renovate.json is valid JSON and its extends and patterns are well formed
+    cmds:
+      - python scripts/check_renovate_config.py
+
+  check:scripts-lint:
+    desc: Lint and format check of the Python code
+    cmds:
+      - ruff check .
+      - ruff format --check .
+
+  check:scripts-test:
+    desc: Unit tests of the scripts and the hooks
+    cmds:
+      - python -m unittest discover -s tests -p "test_*.py"
+
+  check:spelling:
+    desc: English text uses American spelling. A line with spelling-ok and a reason is exempt, the paths in scripts/check_spelling.py are not read
+    cmds:
+      - python scripts/check_spelling.py
+
+  check:wording:
+    desc: Markdown and locale files have none of the patterns of generated prose that a script finds. A line with wording-ok and a reason is exempt, the paths in scripts/check_wording.py are not read
+    cmds:
+      - python scripts/check_wording.py
+
+  fmt:
+    desc: Format the Python, Go and web code
+    cmds:
+      - ruff check --fix .
+      - ruff format .
+      - task: fmt:go
+      - task: fmt:web
+
+  fix:license-headers:
+    desc: Add the missing SPDX line to every source file, in the comment style of its type
+    cmds:
+      - python scripts/check_license_headers.py --fix
+
+  wordmark:
+    desc: Write the README wordmark files, for example task wordmark -- my-repo --out .github/assets
+    cmds:
+      - python scripts/wordmark.py {{.CLI_ARGS}}
+
+  gitignore:sync:
+    desc: Render the managed region of the .gitignore again
+    cmds:
+      - gitignore-sync sync
+
+  check:api-lint:
+    desc: Lint of the OpenAPI file
+    cmds:
+      - vacuum lint --no-banner --details --ruleset api/vacuum.yaml api/openapi.yaml
+
+  check:generate:
+    desc: Fails when the generated code of the API or of the queries is stale
+    vars:
+      TMP:
+        sh: mktemp -d -t generate.XXXXXX
+    cmds:
+      - defer: rm -rf "{{.TMP}}"
+      - oapi-codegen -config api/oapi-codegen.yaml -o "{{.TMP}}/api.gen.go" api/openapi.yaml
+      - git diff --no-index --exit-code -- internal/api/gen/api.gen.go "{{.TMP}}/api.gen.go"
+      - sqlc diff
+
+  check:go-lint:
+    desc: Lint and format check of the Go code
+    cmds:
+      - golangci-lint run --allow-parallel-runners ./...
+      - golangci-lint fmt --diff ./...
+
+  check:go-test:
+    desc: Go tests with the race detector, against a private PostgreSQL from mise or the one of MAIL_MANAGER_TEST_DATABASE_URL
+    cmds:
+      - go test -race -count=1 ./...
+
+  check:go-vuln:
+    desc: Known vulnerabilities in the Go dependencies
+    cmds:
+      - govulncheck ./...
+
+  check:image-build:
+    desc: Builds the container images of the API and the web app. Needs a container engine
+    cmds:
+      - task: image:api
+      - task: image:web
+
+  check:image-run:
+    desc: Builds the API image, starts it read-only and without capabilities against a PostgreSQL of its own, calls the probes, the API and the metrics, and sends SIGTERM. Needs a container engine
+    vars:
+      COMPOSE: '{{.COMPOSE | default "podman compose"}}'
+    cmds:
+      - python scripts/image_run.py "{{.COMPOSE}}"
+
+  check:web-build:
+    desc: The web app builds as static files
+    cmds:
+      - task: build:web
+
+  check:web-e2e:
+    desc: Playwright tests with axe of the built web app against a mock API, in Chromium
+    deps: [build:web]
+    cmds:
+      - pnpm --filter @mail-manager/app exec playwright install chromium
+      - pnpm --filter @mail-manager/app exec playwright test
+
+  check:web-format:
+    desc: Prettier check of the web workspace
+    deps: [install:web]
+    cmds:
+      - pnpm --filter @mail-manager/app exec prettier --check ../../apps ../../packages --ignore-path ../../.prettierignore
+
+  check:web-generate:
+    desc: Fails when packages/api-client/src/schema.d.ts is not the one that api/openapi.yaml produces
+    deps: [install:web]
+    cmds:
+      - pnpm --filter @mail-manager/api-client exec node scripts/generate.ts --check
+
+  check:web-i18n:
+    desc: Both languages of the web app have the same keys and placeholders, no key is unused and no template holds fixed text
+    deps: [install:web]
+    cmds:
+      - pnpm --filter @mail-manager/app exec node scripts/check-i18n.ts
+
+  check:web-lint:
+    desc: ESLint of the web app
+    deps: [build:web]
+    cmds:
+      - pnpm --filter @mail-manager/app exec eslint .
+
+  check:web-test:
+    desc: Vitest tests of the web app
+    deps: [build:web]
+    cmds:
+      - pnpm --filter @mail-manager/app exec vitest run
+
+  check:web-typecheck:
+    desc: Type check of the web app and the API client
+    deps: [build:web]
+    cmds:
+      - pnpm --filter @mail-manager/api-client exec tsc -p .
+      - pnpm --filter @mail-manager/app exec vue-tsc --noEmit
+
+  fmt:go:
+    desc: Format the Go code with gofumpt and goimports
+    cmds:
+      - golangci-lint fmt ./...
+
+  generate:
+    desc: Run every generator
+    cmds:
+      - task: generate:api
+      - task: generate:sqlc
+      - task: generate:web-client
+
+  generate:api:
+    desc: Generate the Go server code from api/openapi.yaml into internal/api/gen
+    cmds:
+      - oapi-codegen -config api/oapi-codegen.yaml -o internal/api/gen/api.gen.go api/openapi.yaml
+
+  generate:sqlc:
+    desc: Generate the typed queries from internal/db into internal/db/sqlcgen
+    cmds:
+      - sqlc generate
+
+  generate:web-client:
+    desc: Write the TypeScript client in packages/api-client from api/openapi.yaml
+    deps: [install:web]
+    cmds:
+      - pnpm --filter @mail-manager/api-client exec node scripts/generate.ts
+
+  build:
+    desc: Build every component
+    deps:
+      - build:api
+      - build:web
+
+  build:api:
+    desc: Build the API binary into .tmp/bin/
+    vars:
+      VERSION: '{{.VERSION | default "dev"}}'
+      REVISION:
+        sh: git rev-parse --short=12 HEAD 2>/dev/null || echo unknown
+    cmds:
+      - go build -trimpath -ldflags "-X main.version={{.VERSION}} -X main.revision={{.REVISION}}" -o .tmp/bin/mail-manager ./cmd/mail-manager
+
+  build:web:
+    desc: Build the web app as static files in apps/app/.output/public, with the placeholders of its image
+    run: once
+    deps: [prepare:web]
+    dotenv: [build/app/build.env]
+    cmds:
+      - pnpm --filter @mail-manager/app exec nuxt generate
+
+  image:
+    desc: Build the images that ship
+    deps:
+      - image:api
+      - image:web
+
+  image:api:
+    desc: Build the image of the API through Compose
+    vars:
+      COMPOSE: '{{.COMPOSE | default "podman compose"}}'
+      VERSION: '{{.VERSION | default "dev"}}'
+      REVISION:
+        sh: git rev-parse --short=12 HEAD 2>/dev/null || echo unknown
+    env:
+      VERSION: "{{.VERSION}}"
+      REVISION: "{{.REVISION}}"
+    cmds:
+      - "{{.COMPOSE}} --profile app build api"
+
+  image:web:
+    desc: Build the web app image as localhost/mail-manager-web:dev on the static-server base image
+    vars:
+      ENGINE: '{{.ENGINE | default "podman"}}'
+      VERSION: '{{.VERSION | default "dev"}}'
+    cmds:
+      - "{{.ENGINE}} build --file build/app/Containerfile --build-arg VERSION={{.VERSION}} --tag localhost/mail-manager-web:dev ."
+
+  install:web:
+    desc: Install the packages of the web workspace from the lockfile
+    run: once
+    cmds:
+      - pnpm install --frozen-lockfile
+
+  prepare:web:
+    desc: Generate the types and the ESLint config of the web app
+    run: once
+    deps: [install:web]
+    cmds:
+      - pnpm --filter @mail-manager/app exec nuxt prepare
+
+  fmt:web:
+    desc: Format the web workspace with Prettier
+    deps: [install:web]
+    cmds:
+      - pnpm --filter @mail-manager/app exec prettier --write ../../apps ../../packages --ignore-path ../../.prettierignore
+
+  dev:
+    desc: Run the API on the host with reload on 127.0.0.1:8080, with PostgreSQL and the stubs from Compose. The mail stub needs port 993 on this machine. The web app has its own task, dev:web
+    vars:
+      COMPOSE: '{{.COMPOSE | default "podman compose"}}'
+    env:
+      MAIL_MANAGER_LISTEN_ADDR: 127.0.0.1:8080
+      MAIL_MANAGER_METRICS_ADDR: 127.0.0.1:9090
+      MAIL_MANAGER_LOG_LEVEL: debug
+      MAIL_MANAGER_DATABASE_URL: postgres://mail_manager_app:mail_manager_app@127.0.0.1:5432/mail_manager?sslmode=disable
+      MAIL_MANAGER_MIGRATE_DATABASE_URL: postgres://mail_manager_owner:mail_manager_owner@127.0.0.1:5432/mail_manager?sslmode=disable
+      MAIL_MANAGER_PUBLIC_URL: http://localhost:8080
+      MAIL_MANAGER_APP_URL: http://localhost:3000
+      MAIL_MANAGER_ALLOWED_HOSTS: 127.0.0.1
+      MAIL_MANAGER_OIDC_ISSUER: http://localhost:8090
+      MAIL_MANAGER_OIDC_CLIENT_ID: mail-manager-local
+      MAIL_MANAGER_OIDC_CLIENT_SECRET: mail-manager-local-secret
+      MAIL_MANAGER_ALLOWED_EMAILS: user@example.com
+      # 32 zero bytes, for this machine only.
+      MAIL_MANAGER_SECRETS_ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      MAIL_MANAGER_PRIVATE_MAIL_HOSTS: localhost
+      MAIL_MANAGER_MAIL_CA_FILE: .tmp/mail-ca.pem
+      MAIL_MANAGER_AI_BASE_URL: '{{.MAIL_MANAGER_AI_BASE_URL | default "http://127.0.0.1:8091/v1"}}'
+      MAIL_MANAGER_AI_MODEL: '{{.MAIL_MANAGER_AI_MODEL | default "mail-stub"}}'
+      # The stub names itself as the server on the host reaches it.
+      STUB_ISSUER: http://localhost:8090
+    cmds:
+      - "{{.COMPOSE}} up --detach --wait postgres oidc-stub mail-stub-host"
+      - mkdir -p .tmp
+      - "{{.COMPOSE}} exec -T mail-stub-host /mail-stub ca > .tmp/mail-ca.pem"
+      - go run ./cmd/mail-manager migrate
+      - air
+
+  dev:web:
+    desc: Start the web app with reload on 127.0.0.1. It calls the API at the address in apps/app/public/config.json
+    deps: [prepare:web]
+    vars:
+      WEB_PORT: '{{.WEB_PORT | default "3000"}}'
+    cmds:
+      - pnpm --filter @mail-manager/app exec nuxt dev --host 127.0.0.1 --port {{.WEB_PORT}}
+
+  up:
+    desc: Build the images and run the whole application through Compose, the web app on http://localhost:3000
+    vars:
+      COMPOSE: '{{.COMPOSE | default "podman compose"}}'
+    env:
+      VERSION: '{{.VERSION | default "dev"}}'
+    cmds:
+      - "{{.COMPOSE}} --profile app up --build --detach"
+
+  down:
+    desc: Stop the Compose services
+    vars:
+      COMPOSE: '{{.COMPOSE | default "podman compose"}}'
+    cmds:
+      - "{{.COMPOSE}} --profile app --profile dev down"
+
+  reset:
+    desc: Stop the Compose services and remove their volumes
+    vars:
+      COMPOSE: '{{.COMPOSE | default "podman compose"}}'
+    cmds:
+      - "{{.COMPOSE}} --profile app --profile dev down --volumes"
+
+  model-check:
+    desc: Ask the model of MAIL_MANAGER_AI_BASE_URL and MAIL_MANAGER_AI_MODEL about 20 invented mails and report categories, unusable answers and time. Not part of check
+    cmds:
+      - go run ./cmd/model-check
+
+  clean:
+    desc: Remove build output
+    cmds:
+      - rm -rf .tmp apps/app/.output apps/app/.nuxt

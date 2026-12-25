@@ -1,0 +1,16 @@
+From: Stadtwerke Musterstadt <rechnung@stadtwerke.example.com>
+To: user@example.com
+Subject: Ihre Rechnung für November
+Date: Fri, 25 Dec 2026 09:00:00 +0100
+Message-ID: <invoice@example.com>
+X-Expected: needs_you
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 8bit
+
+Guten Tag,
+
+für November berechnen wir 87,35 EUR. Bitte überweisen Sie den Betrag bis zum 15.01.2027 unter Angabe der Rechnungsnummer R-2026-1188.
+
+Viele Grüße
+Ihre Stadtwerke

@@ -1,0 +1,176 @@
+# SPDX-License-Identifier: Elastic-2.0
+#
+# The local environment. `task up` builds the images and runs the whole application from them.
+# `task dev` starts PostgreSQL and the stubs through Compose and runs the API on the host with
+# reload. The values here are for this machine only, and no outside account is needed.
+#
+# Ports are bound to 127.0.0.1: API 8080, metrics 9090, sign-in stub 8090, web app 3000,
+# PostgreSQL 5432. `task dev` also publishes the mail stub on 993 and 8091.
+
+x-api-build: &api-build
+  context: .
+  dockerfile: build/api/Containerfile
+  args:
+    VERSION: ${VERSION:-dev}
+    REVISION: ${REVISION:-unknown}
+
+x-hardening: &hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+x-mail-stub: &mail-stub
+  <<: *hardening
+  image: mail-manager-mail-stub:local
+  build:
+    context: .
+    dockerfile: build/mail-stub/Containerfile
+  environment:
+    STUB_CA_FILE: /certs/ca.pem
+  # Port 993 without a capability.
+  sysctls:
+    net.ipv4.ip_unprivileged_port_start: "0"
+  healthcheck:
+    test: ["CMD", "/mail-stub", "healthcheck"]
+    interval: 2s
+    timeout: 5s
+    retries: 30
+
+services:
+  postgres:
+    image: postgres:18.7-alpine3.25@sha256:5a7b763f3942d5a6fb42d1d966db8b86de69dfb6ebe7a95670231bc110622a9d
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: mail_manager
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./build/postgres/roles.sql:/docker-entrypoint-initdb.d/10-roles.sql:ro,z
+      - ./build/postgres/owner.sql:/docker-entrypoint-initdb.d/20-owner.sql:ro,z
+    healthcheck:
+      # Over TCP: the server that runs the files above listens on the socket only.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d mail_manager"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  migrate:
+    <<: *hardening
+    image: mail-manager-api:local
+    build: *api-build
+    command: ["migrate"]
+    environment:
+      MAIL_MANAGER_MIGRATE_DATABASE_URL: postgres://mail_manager_owner:mail_manager_owner@postgres:5432/mail_manager?sslmode=disable
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  oidc-stub:
+    <<: *hardening
+    image: mail-manager-oidc-stub:local
+    build:
+      context: .
+      dockerfile: build/oidc-stub/Containerfile
+    environment:
+      STUB_ISSUER: ${STUB_ISSUER:-http://oidc-stub:8090}
+      STUB_BROWSER_URL: http://localhost:${STUB_PORT:-8090}
+      STUB_REDIRECT_URLS: http://localhost:${HTTP_PORT:-8080}/v1/auth/callback
+    ports:
+      - "127.0.0.1:${STUB_PORT:-8090}:8090"
+    healthcheck:
+      test: ["CMD", "/oidc-stub", "healthcheck"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  # The mail server and the model of `task up`. Only the API reaches it.
+  mail-stub:
+    <<: *mail-stub
+    profiles: [app]
+    volumes:
+      - mail-certs:/certs
+
+  # The same for `task dev`, where the API runs on the host.
+  mail-stub-host:
+    <<: *mail-stub
+    profiles: [dev]
+    # The stub writes its certificate here, and the root file system is read-only.
+    volumes:
+      - mail-certs-dev:/certs
+    ports:
+      - "127.0.0.1:993:993"
+      - "127.0.0.1:${MAIL_STUB_HTTP_PORT:-8091}:8091"
+
+  api:
+    <<: *hardening
+    profiles: [app]
+    image: mail-manager-api:local
+    build: *api-build
+    environment:
+      MAIL_MANAGER_DATABASE_URL: postgres://mail_manager_app:mail_manager_app@postgres:5432/mail_manager?sslmode=disable
+      MAIL_MANAGER_LISTEN_ADDR: ":8080"
+      MAIL_MANAGER_METRICS_ADDR: ":9090"
+      MAIL_MANAGER_LOG_LEVEL: info
+      MAIL_MANAGER_PUBLIC_URL: http://localhost:${HTTP_PORT:-8080}
+      MAIL_MANAGER_APP_URL: http://localhost:${WEB_PORT:-3000}
+      MAIL_MANAGER_ALLOWED_HOSTS: 127.0.0.1
+      # The server reads this address, the browser is sent to STUB_BROWSER_URL.
+      MAIL_MANAGER_OIDC_ISSUER: http://oidc-stub:8090
+      MAIL_MANAGER_OIDC_CLIENT_ID: mail-manager-local
+      MAIL_MANAGER_OIDC_CLIENT_SECRET: mail-manager-local-secret
+      MAIL_MANAGER_ALLOWED_EMAILS: user@example.com
+      # 32 zero bytes. A real installation makes its own with `openssl rand -base64 32`.
+      MAIL_MANAGER_SECRETS_ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      MAIL_MANAGER_PRIVATE_MAIL_HOSTS: mail-stub
+      MAIL_MANAGER_MAIL_CA_FILE: /certs/ca.pem
+      # The stub answers like a model. Set the three in your shell to try a real one.
+      MAIL_MANAGER_AI_BASE_URL: ${MAIL_MANAGER_AI_BASE_URL:-http://mail-stub:8091/v1}
+      MAIL_MANAGER_AI_MODEL: ${MAIL_MANAGER_AI_MODEL:-mail-stub}
+      MAIL_MANAGER_AI_API_KEY: ${MAIL_MANAGER_AI_API_KEY:-}
+    volumes:
+      - mail-certs:/certs:ro
+    ports:
+      - "127.0.0.1:${HTTP_PORT:-8080}:8080"
+      - "127.0.0.1:${METRICS_PORT:-9090}:9090"
+    healthcheck:
+      test: ["CMD", "/mail-manager", "healthcheck"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      oidc-stub:
+        condition: service_healthy
+      mail-stub:
+        condition: service_healthy
+
+  web:
+    <<: *hardening
+    profiles: [app]
+    image: mail-manager-web:local
+    build:
+      context: .
+      dockerfile: build/app/Containerfile
+    environment:
+      STATIC_SERVER_LISTEN_ADDR: ":8080"
+      STATIC_SERVER_VAR_API_URL: http://localhost:${HTTP_PORT:-8080}
+      STATIC_SERVER_VAR_IMPRINT_URL: ${IMPRINT_URL:-https://simon-ostendorf.de/imprint}
+      STATIC_SERVER_VAR_PRIVACY_URL: ${PRIVACY_URL:-https://simon-ostendorf.de/privacy}
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3000}:8080"
+    healthcheck:
+      test: ["CMD", "/static-server", "healthcheck"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  postgres-data:
+  mail-certs:
+  mail-certs-dev:

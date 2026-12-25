@@ -1,0 +1,11 @@
+From: root <root@server.example.com>
+To: user@example.com
+Subject: Cron <root@server> /usr/local/bin/cleanup
+Date: Fri, 25 Dec 2026 09:00:00 +0100
+Message-ID: <cron@example.com>
+X-Expected: automated
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 8bit
+
+Removed 14 temporary files.

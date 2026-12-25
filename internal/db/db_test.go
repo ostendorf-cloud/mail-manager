@@ -1,0 +1,321 @@
+// SPDX-License-Identifier: Elastic-2.0
+
+package db_test
+
+import (
+	"database/sql"
+	"errors"
+	"log/slog"
+	"os"
+	"slices"
+	"testing"
+	"testing/fstest"
+	"time"
+
+	"github.com/google/go-cmp/cmp"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	_ "github.com/jackc/pgx/v5/stdlib"
+	"github.com/pressly/goose/v3"
+
+	"github.com/ostendorf-cloud/mail-manager/internal/db"
+	"github.com/ostendorf-cloud/mail-manager/internal/db/dbtest"
+	"github.com/ostendorf-cloud/mail-manager/internal/db/sqlcgen"
+)
+
+func TestMain(m *testing.M) { os.Exit(dbtest.Run(m)) }
+
+// globalTables have no row-level policy: they are read before a person is known.
+var globalTables = []string{"goose_db_version", "login_attempts", "users", "web_sessions"}
+
+func pool(t *testing.T, url string) *pgxpool.Pool {
+	t.Helper()
+	p, err := db.Connect(t.Context(), url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(p.Close)
+	return p
+}
+
+func column(t *testing.T, p *pgxpool.Pool, query string, args ...any) []string {
+	t.Helper()
+	rows, err := p.Query(t.Context(), query, args...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+const tables = `SELECT relname FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind IN ('r', 'p') ORDER BY 1`
+
+func policyTables(t *testing.T, p *pgxpool.Pool) []string {
+	t.Helper()
+	return slices.DeleteFunc(column(t, p, tables), func(name string) bool { return slices.Contains(globalTables, name) })
+}
+
+// A table added later is found by the catalog: it is global by name or has a forced policy.
+func TestEveryTableIsGlobalOrHasAForcedPolicy(t *testing.T) {
+	t.Parallel()
+	p := pool(t, dbtest.NewMigrated(t).Owner)
+	protected := column(t, p, `SELECT relname FROM pg_class c WHERE relnamespace = 'public'::regnamespace
+		AND relrowsecurity AND relforcerowsecurity AND EXISTS (SELECT FROM pg_policy p WHERE p.polrelid = c.oid) ORDER BY 1`)
+	if diff := cmp.Diff(policyTables(t, p), protected); diff != "" {
+		t.Errorf("tables without a forced policy:\n%s", diff)
+	}
+}
+
+func TestEveryTableHasTimesAndAnIndexPerForeignKey(t *testing.T) {
+	t.Parallel()
+	p := pool(t, dbtest.NewMigrated(t).Owner)
+	for _, table := range column(t, p, tables) {
+		if table == "goose_db_version" {
+			continue
+		}
+		times := column(t, p, `SELECT column_name FROM information_schema.columns WHERE table_name = $1
+			AND column_name IN ('created_at', 'updated_at') AND is_nullable = 'NO' AND column_default = 'now()'
+			AND data_type = 'timestamp with time zone' ORDER BY 1`, table)
+		if diff := cmp.Diff([]string{"created_at", "updated_at"}, times); diff != "" {
+			t.Errorf("%s:\n%s", table, diff)
+		}
+	}
+	// A foreign key is served by an index that begins with its columns.
+	bare := column(t, p, `SELECT c.conname::text FROM pg_constraint c WHERE c.contype = 'f' AND NOT EXISTS (
+		SELECT FROM pg_index i WHERE i.indrelid = c.conrelid AND i.indpred IS NULL
+		   AND (string_to_array(i.indkey::text, ' ')::smallint[])[1:cardinality(c.conkey)] @> c.conkey)`)
+	if len(bare) > 0 {
+		t.Errorf("foreign keys without an index: %v", bare)
+	}
+}
+
+type person struct{ user, mailbox, message, action uuid.UUID }
+
+func seed(t *testing.T, p *pgxpool.Pool, name string) person {
+	t.Helper()
+	ids := person{uuid.New(), uuid.New(), uuid.New(), uuid.New()}
+	for _, step := range []struct {
+		sql  string
+		args []any
+	}{
+		{`INSERT INTO users (id, issuer, subject, email) VALUES ($1, 'i', $2, $2)`, []any{ids.user, name}},
+		{`INSERT INTO mailboxes (id, user_id, name, host, port, security, username, password, key_id)
+			VALUES ($1, $2, 'm', 'h', 993, 'tls', 'u', 'x', 'k')`, []any{ids.mailbox, ids.user}},
+		{`INSERT INTO messages (id, user_id, mailbox_id, uid_validity, uid, message_id_hash, received_at)
+			VALUES ($1, $2, $3, 1, 1, 'h', now())`, []any{ids.message, ids.user, ids.mailbox}},
+		{`INSERT INTO actions (id, user_id, message_id, kind, proposed_by, state)
+			VALUES ($1, $2, $3, 'mark_read', 'model', 'proposed')`, []any{ids.action, ids.user, ids.message}},
+	} {
+		if _, err := p.Exec(t.Context(), step.sql, step.args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return ids
+}
+
+// The role of the server reads and changes only the rows of the person of the transaction, also
+// with a query without a filter.
+func TestRowLevelSecurity(t *testing.T) {
+	t.Parallel()
+	database := dbtest.NewMigrated(t)
+	owner, app := pool(t, database.Owner), pool(t, database.App)
+	alice, bob := seed(t, owner, "alice"), seed(t, owner, "bob")
+
+	asUser := func(user uuid.UUID, fn func(tx pgx.Tx)) {
+		tx, err := app.Begin(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = tx.Rollback(t.Context()) }()
+		if user != uuid.Nil {
+			if _, err := tx.Exec(t.Context(), "SELECT set_config('app.user_id', $1, true)", user.String()); err != nil {
+				t.Fatal(err)
+			}
+		}
+		fn(tx)
+	}
+	protected := policyTables(t, owner)
+	if len(protected) == 0 {
+		t.Fatal("no table has a policy")
+	}
+	for _, table := range protected {
+		count := func(tx pgx.Tx, where string, args ...any) int {
+			var n int
+			if err := tx.QueryRow(t.Context(), "SELECT count(*) FROM "+table+where, args...).Scan(&n); err != nil {
+				t.Fatal(err)
+			}
+			return n
+		}
+		asUser(uuid.Nil, func(tx pgx.Tx) {
+			if n := count(tx, ""); n != 0 {
+				t.Errorf("%s: %d rows without a person", table, n)
+			}
+		})
+		asUser(alice.user, func(tx pgx.Tx) {
+			if n := count(tx, ""); n != 1 {
+				t.Errorf("%s: alice reads %d rows", table, n)
+			}
+			for _, statement := range []string{"UPDATE " + table + " SET updated_at = now() WHERE user_id = $1", "DELETE FROM " + table + " WHERE user_id = $1"} {
+				tag, err := tx.Exec(t.Context(), statement, bob.user)
+				if err != nil || tag.RowsAffected() != 0 {
+					t.Errorf("%s: alice changes %d rows of bob, %v", table, tag.RowsAffected(), err)
+				}
+			}
+		})
+		// A row cannot be written for another person: not inserted and not handed over.
+		for _, statement := range []string{
+			"UPDATE " + table + " SET user_id = $1",
+			"INSERT INTO " + table + " SELECT * FROM jsonb_populate_record(NULL::" + table + ", (SELECT to_jsonb(x) || jsonb_build_object('id', gen_random_uuid(), 'user_id', $1::uuid) FROM " + table + " x LIMIT 1))",
+		} {
+			asUser(alice.user, func(tx pgx.Tx) {
+				_, err := tx.Exec(t.Context(), statement, bob.user)
+				if err == nil {
+					t.Errorf("%s: %q succeeded", table, statement)
+				}
+			})
+		}
+	}
+}
+
+func TestCheckRole(t *testing.T) {
+	t.Parallel()
+	database := dbtest.NewMigrated(t)
+	if err := db.CheckRole(t.Context(), pool(t, database.App)); err != nil {
+		t.Errorf("the role of the server: %v", err)
+	}
+	for name, url := range map[string]string{"superuser": database.Admin, "owner": database.Owner} {
+		if err := db.CheckRole(t.Context(), pool(t, url)); !errors.Is(err, db.ErrRole) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+// The functions of the background work return ids, look across people and are all the role of the
+// server can do there.
+func TestBackgroundFunctions(t *testing.T) {
+	t.Parallel()
+	database := dbtest.NewMigrated(t)
+	owner, app := pool(t, database.Owner), pool(t, database.App)
+	alice, bob := seed(t, owner, "alice"), seed(t, owner, "bob")
+	q := sqlcgen.New(app)
+	now := time.Now().Add(time.Minute)
+	claimed := map[uuid.UUID]uuid.UUID{}
+	for range 3 {
+		rows, err := q.ClaimMailbox(t.Context(), sqlcgen.ClaimMailboxParams{Now: now, LeaseUntil: now.Add(time.Minute)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range rows {
+			claimed[r.ID] = r.UserID
+		}
+	}
+	if diff := cmp.Diff(map[uuid.UUID]uuid.UUID{alice.mailbox: alice.user, bob.mailbox: bob.user}, claimed); diff != "" {
+		t.Errorf("claimed:\n%s", diff)
+	}
+	// A proposal is not claimed.
+	rows, err := q.ClaimAction(t.Context(), sqlcgen.ClaimActionParams{Now: now, LeaseUntil: now.Add(time.Minute)})
+	if err != nil || len(rows) != 0 {
+		t.Errorf("a proposal is claimed: %v %v", rows, err)
+	}
+	if _, err := owner.Exec(t.Context(), "UPDATE actions SET state = 'confirmed' WHERE id = $1", alice.action); err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []int{1, 0} {
+		rows, err := q.ClaimAction(t.Context(), sqlcgen.ClaimActionParams{Now: now, LeaseUntil: now.Add(time.Minute)})
+		if err != nil || len(rows) != want {
+			t.Errorf("claim %d: %v %v", i, rows, err)
+		}
+	}
+	for _, tc := range []struct {
+		before time.Time
+		want   int64
+	}{{time.Now().Add(-time.Hour), 0}, {now, 2}} {
+		n, err := q.DeleteOldMessages(t.Context(), tc.before)
+		if err != nil || n != tc.want {
+			t.Errorf("delete before %v: %d %v", tc.before, n, err)
+		}
+	}
+	if left := column(t, owner, "SELECT id::text FROM actions"); len(left) != 0 {
+		t.Errorf("actions are left: %v", left)
+	}
+}
+
+// snapshot lists what the migrations create, with the rows of the tables.
+func snapshot(t *testing.T, p *pgxpool.Pool) []string {
+	t.Helper()
+	return column(t, p, `
+		SELECT 'column ' || table_name || '.' || column_name || ' ' || data_type || ' ' || is_nullable || ' ' || coalesce(column_default, '')
+		  FROM information_schema.columns WHERE table_schema = 'public' AND table_name <> 'goose_db_version'
+		UNION ALL SELECT 'index ' || indexdef FROM pg_indexes WHERE schemaname = 'public' AND tablename <> 'goose_db_version'
+		UNION ALL SELECT 'constraint ' || conrelid::regclass::text || ' ' || pg_get_constraintdef(oid)
+		  FROM pg_constraint WHERE connamespace = 'public'::regnamespace AND conrelid::regclass::text <> 'goose_db_version'
+		UNION ALL SELECT 'function ' || proname FROM pg_proc WHERE pronamespace = 'public'::regnamespace
+		ORDER BY 1`)
+}
+
+// Every migration goes up, down and up again, with rows in the tables.
+func TestMigrationsUpDownUp(t *testing.T) {
+	t.Parallel()
+	database := dbtest.New(t)
+	conn, err := sql.Open("pgx", database.Owner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = conn.Close() })
+	p := pool(t, database.Owner)
+	provider, err := goose.NewProvider(goose.DialectPostgres, conn, os.DirFS("migrations"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, source := range provider.ListSources() {
+		before := snapshot(t, p)
+		apply := func(up bool) {
+			if _, err := provider.ApplyVersion(t.Context(), source.Version, up); err != nil {
+				t.Fatalf("%d up=%v: %v", source.Version, up, err)
+			}
+		}
+		apply(true)
+		up := snapshot(t, p)
+		if i == 0 {
+			seed(t, p, "rows")
+		}
+		apply(false)
+		if diff := cmp.Diff(before, snapshot(t, p)); diff != "" {
+			t.Errorf("down %d does not restore the schema:\n%s", source.Version, diff)
+		}
+		apply(true)
+		if diff := cmp.Diff(up, snapshot(t, p)); diff != "" {
+			t.Errorf("up again %d differs:\n%s", source.Version, diff)
+		}
+	}
+	if err := db.Migrate(t.Context(), database.Owner, slog.New(slog.DiscardHandler)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A migration that merges late has a lower version than one the database already has.
+func TestMigrateAppliesALowerVersionLate(t *testing.T) {
+	t.Parallel()
+	database := dbtest.New(t)
+	conn, err := sql.Open("pgx", database.Owner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = conn.Close() })
+	logger := slog.New(slog.DiscardHandler)
+	files := fstest.MapFS{"20260102000000_later.sql": {Data: []byte("-- +goose Up\nCREATE TABLE later (id uuid PRIMARY KEY);\n")}}
+	if err := db.ApplyMigrations(t.Context(), conn, files, logger); err != nil {
+		t.Fatal(err)
+	}
+	files["20260101000000_earlier.sql"] = &fstest.MapFile{Data: []byte("-- +goose Up\nCREATE TABLE earlier (id uuid PRIMARY KEY);\n")}
+	if err := db.ApplyMigrations(t.Context(), conn, files, logger); err != nil {
+		t.Fatalf("apply the lower version: %v", err)
+	}
+	if got := column(t, pool(t, database.Owner), "SELECT to_regclass('earlier') IS NOT NULL || ''"); got[0] != "true" {
+		t.Error("the lower version is not applied")
+	}
+}

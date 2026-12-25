@@ -1,0 +1,11 @@
+From: Monitor <alerts@monitor.example.com>
+To: user@example.com
+Subject: RESOLVED: disk usage
+Date: Fri, 25 Dec 2026 09:00:00 +0100
+Message-ID: <monitoring@example.com>
+X-Expected: automated
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 8bit
+
+The disk usage of host-a is back below 80 percent.

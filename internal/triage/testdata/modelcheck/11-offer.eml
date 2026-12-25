@@ -1,0 +1,11 @@
+From: Möbelhaus <angebote@moebel.example.com>
+To: user@example.com
+Subject: Nur heute: 30 % auf alles
+Date: Fri, 25 Dec 2026 09:00:00 +0100
+Message-ID: <offer@example.com>
+X-Expected: newsletter
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 8bit
+
+Sichere dir 30 % Rabatt auf Sofas, Tische und Stühle. Jetzt zugreifen!

@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: Elastic-2.0
+
+// Package metrics holds the counters of the domain. No label holds anything of a mail.
+package metrics
+
+import (
+	"context"
+	"fmt"
+
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/metric"
+)
+
+// The results a counter distinguishes.
+var (
+	syncResults    = []string{"ok", "failed", "sign_in_failed"}
+	summaryResults = []string{"ok", "unusable", "provider_error"}
+	actionResults  = []string{"done", "failed", "obsolete"}
+)
+
+// Metrics counts syncs, summaries and actions.
+type Metrics struct {
+	syncs, messages, summaries, actions metric.Int64Counter
+}
+
+// New makes the counters and sets every series to 0.
+func New(ctx context.Context, provider metric.MeterProvider) (*Metrics, error) {
+	meter := provider.Meter("github.com/ostendorf-cloud/mail-manager")
+	m := &Metrics{}
+	for _, c := range []struct {
+		to                      *metric.Int64Counter
+		name, description, unit string
+	}{
+		{&m.syncs, "mail_manager.syncs", "Looks for new mail.", "{sync}"},
+		{&m.messages, "mail_manager.messages", "Mails that were new.", "{message}"},
+		{&m.summaries, "mail_manager.summaries", "Requests to the model.", "{request}"},
+		{&m.actions, "mail_manager.actions", "Confirmed actions that ended.", "{action}"},
+	} {
+		counter, err := meter.Int64Counter(c.name, metric.WithDescription(c.description), metric.WithUnit(c.unit))
+		if err != nil {
+			return nil, fmt.Errorf("counter %s: %w", c.name, err)
+		}
+		*c.to = counter
+	}
+	for counter, results := range map[metric.Int64Counter][]string{m.syncs: syncResults, m.summaries: summaryResults, m.actions: actionResults} {
+		for _, result := range results {
+			counter.Add(ctx, 0, label(result))
+		}
+	}
+	m.messages.Add(ctx, 0)
+	return m, nil
+}
+
+func label(result string) metric.MeasurementOption {
+	return metric.WithAttributes(attribute.String("result", result))
+}
+
+// Sync counts one look for new mail.
+func (m *Metrics) Sync(ctx context.Context, result string) { m.syncs.Add(ctx, 1, label(result)) }
+
+// Messages counts new mails.
+func (m *Metrics) Messages(ctx context.Context, n int) { m.messages.Add(ctx, int64(n)) }
+
+// Summary counts one request to the model.
+func (m *Metrics) Summary(ctx context.Context, result string) { m.summaries.Add(ctx, 1, label(result)) }
+
+// Action counts one action that ended.
+func (m *Metrics) Action(ctx context.Context, result string) { m.actions.Add(ctx, 1, label(result)) }

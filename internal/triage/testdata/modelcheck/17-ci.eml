@@ -1,0 +1,11 @@
+From: CI <ci@build.example.com>
+To: user@example.com
+Subject: Build 4411 passed
+Date: Fri, 25 Dec 2026 09:00:00 +0100
+Message-ID: <ci@example.com>
+X-Expected: automated
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 8bit
+
+All 212 tests passed in 6m 31s.

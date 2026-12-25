@@ -1,0 +1,124 @@
+// SPDX-License-Identifier: Elastic-2.0
+
+import { useInfiniteQuery, useQuery } from '@pinia/colada'
+import type { MessagePage } from '@mail-manager/api-client'
+import type { MaybeRefOrGetter } from 'vue'
+
+// Every server read of the app. The first part of each key is a root that the mutations and the
+// live events invalidate.
+
+/** The body of a successful answer. The client throws for every failure. */
+export function body<T>(result: { data?: T }): T {
+  if (result.data === undefined) throw new Error('The API answered without a body')
+  return result.data
+}
+
+/** The messages of one group of a day, or of one list. */
+export type MessageFilter =
+  { category: 'needs_you' | 'info' | 'newsletter' | 'automated' | 'not_summarized' } | { list_id: string }
+
+export function useDayQuery(date: MaybeRefOrGetter<string>) {
+  const { $api } = useNuxtApp()
+  return useQuery({
+    key: () => ['messages', 'day', toValue(date)],
+    query: async ({ signal }) =>
+      body(await $api.GET('/v1/days/{date}', { params: { path: { date: toValue(date) } }, signal })),
+  })
+}
+
+/** Reads one page of the messages of a day. */
+export function useMessagePageReader() {
+  const { $api } = useNuxtApp()
+  return async (
+    date: string,
+    filter: MessageFilter,
+    limit: number,
+    cursor?: string,
+    signal?: AbortSignal,
+  ): Promise<MessagePage> =>
+    body(
+      await $api.GET('/v1/messages', {
+        params: { query: { date, ...filter, limit, ...(cursor ? { cursor } : {}) } },
+        signal,
+      }),
+    )
+}
+
+export const pageSize = 50
+
+export function useMessagesQuery(date: MaybeRefOrGetter<string>, filter: MaybeRefOrGetter<MessageFilter>) {
+  const read = useMessagePageReader()
+  return useInfiniteQuery({
+    key: () => {
+      const value = toValue(filter)
+      return 'list_id' in value
+        ? ['messages', 'list', toValue(date), value.list_id]
+        : ['messages', 'group', toValue(date), value.category]
+    },
+    query: ({ pageParam, signal }) =>
+      read(toValue(date), toValue(filter), pageSize, pageParam || undefined, signal),
+    initialPageParam: '',
+    getNextPageParam: (page) => page.next_cursor,
+  })
+}
+
+export function useMessageQuery(id: MaybeRefOrGetter<string>) {
+  const { $api } = useNuxtApp()
+  return useQuery({
+    key: () => ['messages', 'one', toValue(id)],
+    query: async ({ signal }) =>
+      body(
+        await $api.GET('/v1/messages/{message_id}', {
+          params: { path: { message_id: toValue(id) } },
+          signal,
+        }),
+      ),
+  })
+}
+
+/** The text of a mail. It is read on request and not kept, as the server keeps none either. */
+export function useContentQuery(id: MaybeRefOrGetter<string>, wanted: MaybeRefOrGetter<boolean>) {
+  const { $api } = useNuxtApp()
+  return useQuery({
+    key: () => ['content', toValue(id)],
+    enabled: () => toValue(wanted),
+    staleTime: Infinity,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    query: async ({ signal }) =>
+      body(
+        await $api.GET('/v1/messages/{message_id}/content', {
+          params: { path: { message_id: toValue(id) } },
+          signal,
+        }),
+      ),
+  })
+}
+
+export function useMailboxesQuery() {
+  const { $api } = useNuxtApp()
+  return useQuery({
+    key: () => ['mailboxes'],
+    query: async ({ signal }) => body(await $api.GET('/v1/mailboxes', { signal })).items,
+  })
+}
+
+/** The folders, which the server reads from the mailbox at the time of the request. */
+export function useFoldersQuery(
+  mailboxId: MaybeRefOrGetter<string>,
+  wanted: MaybeRefOrGetter<boolean> = true,
+) {
+  const { $api } = useNuxtApp()
+  return useQuery({
+    key: () => ['folders', toValue(mailboxId)],
+    enabled: () => toValue(wanted) && toValue(mailboxId) !== '',
+    staleTime: 60_000,
+    query: async ({ signal }) =>
+      body(
+        await $api.GET('/v1/mailboxes/{mailbox_id}/folders', {
+          params: { path: { mailbox_id: toValue(mailboxId) } },
+          signal,
+        }),
+      ),
+  })
+}

@@ -1,0 +1,11 @@
+From: Buchladen <service@buch.example.com>
+To: user@example.com
+Subject: Zahlungseingang bestätigt
+Date: Fri, 25 Dec 2026 09:00:00 +0100
+Message-ID: <receipt@example.com>
+X-Expected: info
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 8bit
+
+Vielen Dank, wir haben deine Zahlung über 24,90 EUR erhalten. Die Bestellung ist auf dem Weg.

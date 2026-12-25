@@ -1,0 +1,35 @@
+# Concept of mail-manager
+
+## Purpose
+
+A full inbox hides the few mails that need an answer among many that do not. mail-manager shows each day of a mailbox as one page: what needs the reader, what is good to know, and what can go away.
+
+## Users
+
+People who get many mails, much of it from programs, and who run the service themselves or have someone run it for them.
+
+## What it does
+
+- Signs a person in through an OpenID Connect provider. Only listed addresses get in.
+- Connects up to five mailboxes by IMAP.
+- Shows one page per day with a short summary of each mail, sorted into "Needs you", "Good to know", "Newsletters and advertising" and "Automatic messages".
+- Shows the mail of one mailing list as one group with its number.
+- Proposes to archive a mail, to move it into a folder the person chose, or to mark it as read. The action runs after a click.
+- Archives or marks a whole group at once.
+- Shows the text of a mail, read from the mail server at that moment.
+
+## What it does not do
+
+- It is no mail client: no writing, no search, no folder view. A mail client does that well.
+- It does not administer domains or mailboxes. That belongs to the mail provider.
+- It keeps no copy of the mail. A second place with every mail would be a second thing to protect.
+- It sends and deletes nothing. A wrong proposal must never lose a mail.
+- It has no open registration. Whoever runs it decides who uses it.
+
+## Basics
+
+- The mail server stays the only home of the mail. What is stored is derived data, for 90 days. [Why](decisions/0001-keep-derived-data-only.md).
+- A model reads mail written by strangers. Its answer is checked and only ever becomes a proposal.
+- Nothing in a mailbox changes without a click of its owner.
+- Mail of people goes before mail of programs.
+- Every row belongs to one person, and the database itself keeps people apart.

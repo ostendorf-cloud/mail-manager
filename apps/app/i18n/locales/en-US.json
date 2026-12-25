@@ -1,0 +1,317 @@
+{
+  "app": {
+    "name": "mail-manager"
+  },
+  "a11y": {
+    "skip": "Skip to content"
+  },
+  "nav": {
+    "label": "Main",
+    "sidebar": "Sidebar",
+    "toggle": "Toggle the sidebar",
+    "today": "Today",
+    "mailboxes": "Mailboxes",
+    "settings": "Settings"
+  },
+  "userMenu": {
+    "label": "Open your menu",
+    "signOut": "Sign out"
+  },
+  "preferences": {
+    "language": "Language",
+    "languageNow": "Language: {name}",
+    "theme": "Color mode",
+    "colorModeNow": "Color mode: {mode}. Switch to {next}"
+  },
+  "theme": {
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System"
+  },
+  "legal": {
+    "label": "Legal",
+    "imprint": "Imprint",
+    "privacy": "Privacy",
+    "newTab": "(opens in a new tab)"
+  },
+  "signIn": {
+    "title": "Sign in",
+    "text": "You sign in with your account at the provider of this installation. Only addresses that the operator allows get in.",
+    "button": "Sign in",
+    "error": {
+      "notAllowed": "This e-mail address is not allowed here, or the provider has not verified it. Ask the operator to add it, then sign in again.",
+      "failed": "The sign-in did not finish. Start it again.",
+      "unavailable": "The sign-in provider does not answer. Try again in a few minutes."
+    }
+  },
+  "dialog": {
+    "cancel": "Cancel",
+    "close": "Close"
+  },
+  "form": {
+    "required": "Fill in this field."
+  },
+  "states": {
+    "loading": "Loading",
+    "error": {
+      "title": "This did not load",
+      "retry": "Try again"
+    }
+  },
+  "group": {
+    "needs_you": "Needs you",
+    "info": "Good to know",
+    "newsletter": "Newsletters and advertising",
+    "automated": "Automatic messages",
+    "not_summarized": "Not summarized"
+  },
+  "day": {
+    "today": "Today, {date}",
+    "nav": "Other days",
+    "before": "Day before",
+    "after": "Day after",
+    "modelNote": "Summaries come from a model and can be wrong.",
+    "mailboxProblem": "A mailbox has a problem",
+    "empty": {
+      "title": "No mail on this day",
+      "text": "Mail that arrived in your inbox on this day appears here. You can look for new mail under Mailboxes.",
+      "action": "Open mailboxes"
+    },
+    "noMailbox": {
+      "title": "No mailbox connected yet",
+      "text": "Connect your IMAP mailbox. Each day then shows its mail with a summary and a proposal."
+    },
+    "group": {
+      "empty": "No messages in this group.",
+      "loadMore": "Load more",
+      "confirmAll": "Confirm all"
+    },
+    "list": {
+      "label": "Mailing lists",
+      "count": "{count} message | {count} messages",
+      "unread": "{number} unread",
+      "archiveAll": "Archive all",
+      "markAllRead": "Mark all as read"
+    }
+  },
+  "bulk": {
+    "working": "Working through all messages…",
+    "nothingOpen": "This group has no open proposals.",
+    "nothingInInbox": "No message of this list is in the inbox anymore.",
+    "group": "This applies to: {group}.",
+    "confirm": {
+      "title": "Confirm {count} proposal? | Confirm {count} proposals?",
+      "button": "Confirm proposals"
+    },
+    "archive": {
+      "title": "Archive {count} message? | Archive {count} messages?",
+      "button": "Archive messages"
+    },
+    "markRead": {
+      "title": "Mark {count} message as read? | Mark {count} messages as read?",
+      "button": "Mark as read"
+    },
+    "effect": {
+      "archive": "{count} message moves to the archive folder. | {count} messages move to the archive folder.",
+      "move": "{count} message moves to its proposed folder. | {count} messages move to their proposed folders.",
+      "mark_read": "{count} message is marked as read in your mailbox. | {count} messages are marked as read in your mailbox."
+    },
+    "done": "{count} action confirmed. | {count} actions confirmed.",
+    "unsent": "{count} message was not sent. Start the action again. | {count} messages were not sent. Start the action again.",
+    "refused": {
+      "notFound": "{count} message no longer exists. | {count} messages no longer exist.",
+      "notOpen": "{count} proposal was already decided or is gone. | {count} proposals were already decided or are gone.",
+      "moveNotSupported": "{count} message stays where it is, because its mail server cannot move mail. | {count} messages stay where they are, because their mail server cannot move mail.",
+      "archiveUnknown": "{count} message stays where it is. Choose an archive folder under Mailboxes first. | {count} messages stay where they are. Choose an archive folder under Mailboxes first.",
+      "actionOpen": "{count} message already has an action that is still running. | {count} messages already have an action that is still running."
+    }
+  },
+  "actionKind": {
+    "archive": "Archive",
+    "move": "Move to {folder}",
+    "mark_read": "Mark as read"
+  },
+  "actionState": {
+    "proposed": "proposed",
+    "confirmed": "confirmed, not done yet",
+    "done": "done",
+    "failed": "failed",
+    "dismissed": "dismissed",
+    "obsolete": "obsolete, the mail has changed"
+  },
+  "message": {
+    "title": "Message",
+    "back": "Back to the day",
+    "noSubject": "(no subject)",
+    "unread": "Unread",
+    "read": "Read",
+    "pending": "The summary is not ready yet.",
+    "summaryFailed": "The model could not summarize this message.",
+    "from": "From",
+    "received": "Received",
+    "mailbox": "Mailbox",
+    "list": "Mailing list",
+    "githubReason": "GitHub reason",
+    "group": "Group",
+    "status": "Status",
+    "inInbox": "in the inbox",
+    "notInInbox": "no longer in the inbox",
+    "summary": "Summary",
+    "model": "Model: {model}",
+    "proposal": {
+      "label": "Proposal:",
+      "confirm": "Confirm",
+      "confirmNamed": "Confirm the proposal for {subject}",
+      "dismiss": "Dismiss",
+      "dismissNamed": "Dismiss the proposal for {subject}",
+      "confirmed": "The action is confirmed.",
+      "dismissed": "The proposal is dismissed."
+    },
+    "content": {
+      "title": "Mail",
+      "show": "Show mail",
+      "empty": "This mail has no text.",
+      "truncated": "The mail is longer. Read the rest in your mail program."
+    },
+    "actions": {
+      "title": "Actions",
+      "archive": "Archive message",
+      "markRead": "Mark as read",
+      "folder": "Folder",
+      "chooseFolder": "Choose a folder",
+      "move": "Move message",
+      "noMove": "This mail server cannot move mail, because it lacks the IMAP command for it. You can mark messages as read.",
+      "noArchive": "To archive, choose an archive folder for this mailbox first.",
+      "running": "An action for this message is still running.",
+      "gone": "The mail is no longer in the inbox, so there is nothing to do here."
+    }
+  },
+  "mailboxState": {
+    "active": "Connected",
+    "sign_in_failed": "Sign-in failed"
+  },
+  "security": {
+    "tls": "TLS (port 993)",
+    "starttls": "STARTTLS (port 143)"
+  },
+  "mailboxes": {
+    "intro": "Connect up to 5 IMAP mailboxes. Your mail stays at your provider, and nothing moves before you confirm it.",
+    "empty": {
+      "title": "No mailbox connected yet",
+      "text": "Connect a mailbox to see its mail by day. You need the IMAP server, your user name and your password."
+    },
+    "server": "Server",
+    "lastSync": "Last look for mail",
+    "neverSynced": "Not yet",
+    "archive": "Archive folder",
+    "proposalFolders": "Folders for proposals",
+    "noFolder": "None chosen",
+    "sync": "Sync now",
+    "syncStarted": "Looking for new mail in {name}.",
+    "connect": {
+      "title": "Connect a mailbox",
+      "text": "mail-manager signs in once to check the data, then stores it.",
+      "action": "Connect mailbox",
+      "done": "The mailbox is connected."
+    },
+    "field": {
+      "name": "Name",
+      "nameHint": "Give the mailbox a name for yourself, for example Private.",
+      "host": "IMAP server",
+      "hostHint": "Enter the host name from your provider, for example imap.example.com.",
+      "security": "Encryption",
+      "username": "User name",
+      "usernameHint": "Enter the name you sign in with, often your full address.",
+      "password": "Password",
+      "passwordHint": "Use an app password if your provider offers one."
+    },
+    "password": {
+      "title": "New password for {name}",
+      "text": "mail-manager tries the password at the server before it stores it.",
+      "field": "New password",
+      "action": "Change password",
+      "done": "The password is changed."
+    },
+    "folders": {
+      "action": "Choose folders",
+      "title": "Folders of {name}",
+      "text": "Choose where archived mail goes and into which folders the model may propose to move mail.",
+      "archiveHint": "Choose the folder that archived mail moves into. Without one, nothing is archived.",
+      "proposalHint": "{count} of {max} folders chosen. With none chosen, the model proposes no folder.",
+      "empty": "This mailbox has no folder besides the inbox. Create one in your mail program.",
+      "save": "Save folders",
+      "done": "The folders are saved."
+    },
+    "remove": {
+      "action": "Remove mailbox",
+      "title": "Remove the mailbox {name}?",
+      "text": "mail-manager deletes its stored messages, summaries and actions. The mail at your provider stays as it is.",
+      "done": "The mailbox is removed."
+    }
+  },
+  "settings": {
+    "account": {
+      "title": "Account",
+      "text": "Your name and address come from the sign-in provider.",
+      "name": "Name",
+      "email": "E-mail",
+      "none": "Not set"
+    },
+    "timeZone": {
+      "title": "Time zone",
+      "text": "Choose the time zone that decides where a day starts and in which your times appear.",
+      "field": "Time zone",
+      "save": "Save time zone",
+      "done": "The time zone is saved."
+    },
+    "appearance": {
+      "title": "Language and appearance",
+      "text": "Choose the language of your account and the color mode of this browser. System follows the setting of your device."
+    },
+    "delete": {
+      "title": "Delete account",
+      "text": "mail-manager deletes your account, your mailboxes, the stored messages and every session. The mail at your provider stays as it is.",
+      "action": "Delete account",
+      "confirmTitle": "Delete your account for good?"
+    }
+  },
+  "errors": {
+    "network": "The API does not answer. Check your connection and try again.",
+    "toStart": "To today",
+    "settings": {
+      "title": "The settings are missing",
+      "text": "The app could not read config.json or its api_url. Set STATIC_SERVER_VAR_API_URL when you start the container, then reload the page."
+    },
+    "unreachable": {
+      "title": "The API does not answer",
+      "text": "Check that the API runs and that api_url in config.json points to it, then try again."
+    },
+    "page": {
+      "title": "This page does not exist",
+      "text": "The app has no page at this address. Go to today and continue from there."
+    },
+    "code": {
+      "invalidRequest": "The API refused the input. Check the fields and try again.",
+      "unauthenticated": "Your session has ended. Sign in again.",
+      "forbidden": "You are not allowed to do this. Ask the operator of this installation.",
+      "notFound": "This entry no longer exists. Go back and load the page again.",
+      "tooLarge": "The input is too large. Shorten it and try again.",
+      "rateLimited": "Too many tries. Wait 10 minutes and try again.",
+      "server": "The API reports an error. Try again in a moment.",
+      "unknown": "The mail server did not do it. Try it in your mail program.",
+      "mailboxLimit": "You have 5 mailboxes, which is the most. Remove one first.",
+      "mailboxExists": "This mailbox is already connected.",
+      "hostNotAllowed": "This server is not allowed here. Check the name, or ask the operator.",
+      "connectFailed": "The mail server does not answer. Check its name and the encryption.",
+      "tlsFailed": "The encrypted connection failed. Check the encryption and the certificate of the server.",
+      "signInFailed": "The mail server refused the sign-in. Enter the user name and password again.",
+      "inboxUnavailable": "The inbox of this mailbox cannot be opened. Check it in your mail program.",
+      "mailboxUnavailable": "The mailbox is not reachable right now. Try again in a few minutes.",
+      "messageGone": "This mail is no longer in the inbox. Look for it in your mail program.",
+      "moveNotSupported": "This mail server cannot move mail. You can mark the message as read.",
+      "archiveUnknown": "No archive folder is chosen. Choose one under Mailboxes.",
+      "actionOpen": "An action for this message is still running. Wait until it is done.",
+      "unavailable": "The server cannot do this right now. Try again in a moment."
+    }
+  }
+}

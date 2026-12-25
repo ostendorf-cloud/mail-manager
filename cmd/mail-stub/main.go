@@ -1,0 +1,163 @@
+// SPDX-License-Identifier: Elastic-2.0
+
+// Command mail-stub is the mail server and the model of Compose: an IMAP server with sample mails
+// and an OpenAI compatible endpoint with fixed answers. It never runs where a real person signs in.
+package main
+
+import (
+	"context"
+	"embed"
+	"encoding/json"
+	"fmt"
+	"io/fs"
+	"log"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"regexp"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/ostendorf-cloud/mail-manager/internal/mailstub"
+)
+
+//go:embed mails
+var mails embed.FS
+
+func env(name, fallback string) string {
+	if v := os.Getenv(name); v != "" {
+		return v
+	}
+	return fallback
+}
+
+// The fixed answers: the first whose word is in the subject.
+var answers = []struct {
+	subject *regexp.Regexp
+	answer  map[string]any
+}{
+	{regexp.MustCompile(`(?i)rechnung|invoice`), map[string]any{"category": "needs_you", "summary": "An invoice of 42.00 EUR is due on January 8.", "action": "none", "folder": 0}},
+	{regexp.MustCompile(`(?i)angebot|offer|newsletter`), map[string]any{"category": "newsletter", "summary": "A shop advertises its winter offers.", "action": "archive", "folder": 0}},
+	{regexp.MustCompile(`(?i)backup|report`), map[string]any{"category": "automated", "summary": "The nightly backup finished without errors.", "action": "mark_read", "folder": 0}},
+}
+
+var subjectLine = regexp.MustCompile(`(?m)^Subject: (.*)$`)
+
+func complete(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		Messages []struct {
+			Content string `json:"content"`
+		} `json:"messages"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&request); err != nil || len(request.Messages) == 0 {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	subject := ""
+	if m := subjectLine.FindStringSubmatch(request.Messages[len(request.Messages)-1].Content); m != nil {
+		subject = m[1]
+	}
+	answer := map[string]any{"category": "info", "summary": "A short message about: " + subject, "action": "archive", "folder": 0}
+	for _, a := range answers {
+		if a.subject.MatchString(subject) {
+			answer = a.answer
+			break
+		}
+	}
+	content, err := json.Marshal(answer)
+	if err != nil {
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"message": map[string]any{"content": string(content)}}}})
+}
+
+func seed(s *mailstub.Server) error {
+	files, err := fs.Glob(mails, "mails/*.eml")
+	if err != nil {
+		return err
+	}
+	for i, name := range files {
+		raw, err := mails.ReadFile(name)
+		if err != nil {
+			return err
+		}
+		// Spread over the last hours, so they belong to today or yesterday.
+		received := time.Now().Add(-time.Duration(len(files)-i) * time.Minute)
+		if _, err := s.Append(mailstub.Inbox, []byte(strings.ReplaceAll(string(raw), "{{date}}", received.Format(time.RFC1123Z))), received); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func run() error {
+	httpAddr := env("STUB_HTTP_ADDR", ":8091")
+	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
+		_, port, err := net.SplitHostPort(httpAddr)
+		if err != nil {
+			return err
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://127.0.0.1:"+port+"/healthz", nil)
+		if err != nil {
+			return err
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			return err
+		}
+		return resp.Body.Close()
+	}
+	// The task dev reads the certificate of a running stub with this, the image has no shell.
+	if len(os.Args) > 1 && os.Args[1] == "ca" {
+		pem, err := os.ReadFile(os.Getenv("STUB_CA_FILE")) //nolint:gosec // The operator of the stub names the file.
+		if err != nil {
+			return err
+		}
+		_, err = os.Stdout.Write(pem)
+		return err
+	}
+	server, err := mailstub.Start(mailstub.Options{
+		Username: env("STUB_USERNAME", "user@example.com"), Password: env("STUB_PASSWORD", "mail-stub-password"),
+		Addr: env("STUB_IMAP_ADDR", ":993"), Hosts: strings.Split(env("STUB_HOSTS", "mail-stub,localhost,127.0.0.1"), ","),
+	})
+	if err != nil {
+		return err
+	}
+	defer server.Close()
+	if err := seed(server); err != nil {
+		return fmt.Errorf("add the sample mails: %w", err)
+	}
+	if file := os.Getenv("STUB_CA_FILE"); file != "" {
+		if err := os.WriteFile(file, server.CA, 0o644); err != nil { //nolint:gosec // A certificate is public.
+			return fmt.Errorf("write the certificate: %w", err)
+		}
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
+	mux.HandleFunc("POST /v1/chat/completions", complete)
+	httpServer := &http.Server{Addr: httpAddr, Handler: mux, ReadHeaderTimeout: 5 * time.Second}
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+	go func() {
+		<-ctx.Done()
+		done, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		_ = httpServer.Shutdown(done)
+	}()
+	if err := httpServer.ListenAndServe(); err != http.ErrServerClosed { //nolint:errorlint // The exact value.
+		return err
+	}
+	return nil
+}
+
+func main() {
+	if err := run(); err != nil {
+		log.Fatal(err)
+	}
+}

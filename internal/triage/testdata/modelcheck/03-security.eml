@@ -1,0 +1,11 @@
+From: Konto-Sicherheit <security@example.com>
+To: user@example.com
+Subject: Neue Anmeldung bei deinem Konto
+Date: Fri, 25 Dec 2026 09:00:00 +0100
+Message-ID: <security@example.com>
+X-Expected: needs_you
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 8bit
+
+Jemand hat sich am 24.12.2026 um 03:12 Uhr von einem neuen Gerät angemeldet. Warst du das nicht, ändere sofort dein Passwort.

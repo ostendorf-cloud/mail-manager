@@ -1,0 +1,7 @@
+{
+  "name": "mail-manager",
+  "private": true,
+  "engines": {
+    "node": "26.15.0"
+  }
+}

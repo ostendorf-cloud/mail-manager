@@ -1,0 +1,317 @@
+{
+  "app": {
+    "name": "mail-manager"
+  },
+  "a11y": {
+    "skip": "Zum Inhalt springen"
+  },
+  "nav": {
+    "label": "Hauptnavigation",
+    "sidebar": "Seitenleiste",
+    "toggle": "Seitenleiste umschalten",
+    "today": "Heute",
+    "mailboxes": "Postfächer",
+    "settings": "Einstellungen"
+  },
+  "userMenu": {
+    "label": "Dein Menü öffnen",
+    "signOut": "Abmelden"
+  },
+  "preferences": {
+    "language": "Sprache",
+    "languageNow": "Sprache: {name}",
+    "theme": "Farbmodus",
+    "colorModeNow": "Farbmodus: {mode}. Zu {next} wechseln"
+  },
+  "theme": {
+    "light": "Hell",
+    "dark": "Dunkel",
+    "system": "System"
+  },
+  "legal": {
+    "label": "Rechtliches",
+    "imprint": "Impressum",
+    "privacy": "Datenschutz",
+    "newTab": "(öffnet in neuem Tab)"
+  },
+  "signIn": {
+    "title": "Anmelden",
+    "text": "Du meldest dich mit deinem Konto beim Anbieter dieser Installation an. Hinein kommen nur Adressen, die der Betreiber erlaubt.",
+    "button": "Anmelden",
+    "error": {
+      "notAllowed": "Diese E-Mail-Adresse ist hier nicht erlaubt, oder der Anbieter hat sie nicht bestätigt. Bitte den Betreiber, sie einzutragen, und melde dich dann erneut an.",
+      "failed": "Die Anmeldung wurde nicht abgeschlossen. Starte sie neu.",
+      "unavailable": "Der Anmeldeanbieter antwortet nicht. Versuche es in ein paar Minuten erneut."
+    }
+  },
+  "dialog": {
+    "cancel": "Abbrechen",
+    "close": "Schließen"
+  },
+  "form": {
+    "required": "Fülle dieses Feld aus."
+  },
+  "states": {
+    "loading": "Wird geladen",
+    "error": {
+      "title": "Das wurde nicht geladen",
+      "retry": "Erneut versuchen"
+    }
+  },
+  "group": {
+    "needs_you": "Braucht dich",
+    "info": "Gut zu wissen",
+    "newsletter": "Newsletter und Werbung",
+    "automated": "Automatische Nachrichten",
+    "not_summarized": "Nicht zusammengefasst"
+  },
+  "day": {
+    "today": "Heute, {date}",
+    "nav": "Andere Tage",
+    "before": "Tag davor",
+    "after": "Tag danach",
+    "modelNote": "Die Zusammenfassungen stammen von einem Modell und können falsch sein.",
+    "mailboxProblem": "Ein Postfach hat ein Problem",
+    "empty": {
+      "title": "Keine Mail an diesem Tag",
+      "text": "Hier erscheint die Mail, die an diesem Tag in deinem Posteingang angekommen ist. Unter Postfächer kannst du nach neuer Mail suchen.",
+      "action": "Postfächer öffnen"
+    },
+    "noMailbox": {
+      "title": "Noch kein Postfach verbunden",
+      "text": "Verbinde dein IMAP-Postfach. Jeder Tag zeigt dann seine Mail mit Zusammenfassung und Vorschlag."
+    },
+    "group": {
+      "empty": "In dieser Gruppe gibt es keine Nachrichten.",
+      "loadMore": "Mehr laden",
+      "confirmAll": "Alle bestätigen"
+    },
+    "list": {
+      "label": "Mailinglisten",
+      "count": "{count} Nachricht | {count} Nachrichten",
+      "unread": "{number} ungelesen",
+      "archiveAll": "Alle archivieren",
+      "markAllRead": "Alle als gelesen markieren"
+    }
+  },
+  "bulk": {
+    "working": "Alle Nachrichten werden durchgegangen…",
+    "nothingOpen": "In dieser Gruppe gibt es keine offenen Vorschläge.",
+    "nothingInInbox": "Keine Nachricht dieser Liste liegt noch im Posteingang.",
+    "group": "Das betrifft: {group}.",
+    "confirm": {
+      "title": "{count} Vorschlag bestätigen? | {count} Vorschläge bestätigen?",
+      "button": "Vorschläge bestätigen"
+    },
+    "archive": {
+      "title": "{count} Nachricht archivieren? | {count} Nachrichten archivieren?",
+      "button": "Nachrichten archivieren"
+    },
+    "markRead": {
+      "title": "{count} Nachricht als gelesen markieren? | {count} Nachrichten als gelesen markieren?",
+      "button": "Als gelesen markieren"
+    },
+    "effect": {
+      "archive": "{count} Nachricht wird in den Archivordner verschoben. | {count} Nachrichten werden in den Archivordner verschoben.",
+      "move": "{count} Nachricht wird in den vorgeschlagenen Ordner verschoben. | {count} Nachrichten werden in die vorgeschlagenen Ordner verschoben.",
+      "mark_read": "{count} Nachricht wird in deinem Postfach als gelesen markiert. | {count} Nachrichten werden in deinem Postfach als gelesen markiert."
+    },
+    "done": "{count} Aktion bestätigt. | {count} Aktionen bestätigt.",
+    "unsent": "{count} Nachricht wurde nicht übertragen. Starte die Aktion erneut. | {count} Nachrichten wurden nicht übertragen. Starte die Aktion erneut.",
+    "refused": {
+      "notFound": "{count} Nachricht gibt es nicht mehr. | {count} Nachrichten gibt es nicht mehr.",
+      "notOpen": "{count} Vorschlag war schon entschieden oder ist weg. | {count} Vorschläge waren schon entschieden oder sind weg.",
+      "moveNotSupported": "{count} Nachricht bleibt liegen, weil ihr Mailserver keine Mail verschieben kann. | {count} Nachrichten bleiben liegen, weil ihr Mailserver keine Mail verschieben kann.",
+      "archiveUnknown": "{count} Nachricht bleibt liegen. Wähle zuerst unter Postfächer einen Archivordner. | {count} Nachrichten bleiben liegen. Wähle zuerst unter Postfächer einen Archivordner.",
+      "actionOpen": "Für {count} Nachricht läuft schon eine Aktion. | Für {count} Nachrichten läuft schon eine Aktion."
+    }
+  },
+  "actionKind": {
+    "archive": "Archivieren",
+    "move": "Nach {folder} verschieben",
+    "mark_read": "Als gelesen markieren"
+  },
+  "actionState": {
+    "proposed": "vorgeschlagen",
+    "confirmed": "bestätigt, noch nicht ausgeführt",
+    "done": "erledigt",
+    "failed": "fehlgeschlagen",
+    "dismissed": "verworfen",
+    "obsolete": "überholt, die Mail hat sich geändert"
+  },
+  "message": {
+    "title": "Nachricht",
+    "back": "Zurück zum Tag",
+    "noSubject": "(kein Betreff)",
+    "unread": "Ungelesen",
+    "read": "Gelesen",
+    "pending": "Die Zusammenfassung ist noch nicht fertig.",
+    "summaryFailed": "Das Modell konnte diese Nachricht nicht zusammenfassen.",
+    "from": "Von",
+    "received": "Angekommen",
+    "mailbox": "Postfach",
+    "list": "Mailingliste",
+    "githubReason": "Grund bei GitHub",
+    "group": "Gruppe",
+    "status": "Status",
+    "inInbox": "im Posteingang",
+    "notInInbox": "nicht mehr im Posteingang",
+    "summary": "Zusammenfassung",
+    "model": "Modell: {model}",
+    "proposal": {
+      "label": "Vorschlag:",
+      "confirm": "Bestätigen",
+      "confirmNamed": "Bestätigen: Vorschlag für {subject}",
+      "dismiss": "Verwerfen",
+      "dismissNamed": "Verwerfen: Vorschlag für {subject}",
+      "confirmed": "Die Aktion ist bestätigt.",
+      "dismissed": "Der Vorschlag ist verworfen."
+    },
+    "content": {
+      "title": "Mail",
+      "show": "Mail anzeigen",
+      "empty": "Diese Mail enthält keinen Text.",
+      "truncated": "Die Mail ist länger. Lies den Rest in deinem Mailprogramm."
+    },
+    "actions": {
+      "title": "Aktionen",
+      "archive": "Nachricht archivieren",
+      "markRead": "Als gelesen markieren",
+      "folder": "Ordner",
+      "chooseFolder": "Ordner wählen",
+      "move": "Nachricht verschieben",
+      "noMove": "Dieser Mailserver kann keine Mail verschieben, weil ihm der IMAP-Befehl dafür fehlt. Du kannst Nachrichten als gelesen markieren.",
+      "noArchive": "Wähle zum Archivieren zuerst einen Archivordner für dieses Postfach.",
+      "running": "Für diese Nachricht läuft noch eine Aktion.",
+      "gone": "Die Mail liegt nicht mehr im Posteingang, deshalb gibt es hier nichts zu tun."
+    }
+  },
+  "mailboxState": {
+    "active": "Verbunden",
+    "sign_in_failed": "Anmeldung fehlgeschlagen"
+  },
+  "security": {
+    "tls": "TLS (Port 993)",
+    "starttls": "STARTTLS (Port 143)"
+  },
+  "mailboxes": {
+    "intro": "Verbinde bis zu 5 IMAP-Postfächer. Deine Mail bleibt bei deinem Anbieter, und nichts wird verschoben, bevor du es bestätigst.",
+    "empty": {
+      "title": "Noch kein Postfach verbunden",
+      "text": "Verbinde ein Postfach, um seine Mail nach Tagen zu sehen. Du brauchst den IMAP-Server, deinen Benutzernamen und dein Passwort."
+    },
+    "server": "Server",
+    "lastSync": "Zuletzt nach Mail gesucht",
+    "neverSynced": "Noch nicht",
+    "archive": "Archivordner",
+    "proposalFolders": "Ordner für Vorschläge",
+    "noFolder": "Nicht gewählt",
+    "sync": "Jetzt abgleichen",
+    "syncStarted": "Neue Mail wird in {name} gesucht.",
+    "connect": {
+      "title": "Postfach verbinden",
+      "text": "mail-manager meldet sich einmal an, um die Angaben zu prüfen, und speichert sie dann.",
+      "action": "Postfach verbinden",
+      "done": "Das Postfach ist verbunden."
+    },
+    "field": {
+      "name": "Name",
+      "nameHint": "Gib dem Postfach einen Namen für dich, zum Beispiel Privat.",
+      "host": "IMAP-Server",
+      "hostHint": "Trage den Servernamen deines Anbieters ein, zum Beispiel imap.example.com.",
+      "security": "Verschlüsselung",
+      "username": "Benutzername",
+      "usernameHint": "Trage den Namen ein, mit dem du dich anmeldest, oft deine volle Adresse.",
+      "password": "Passwort",
+      "passwordHint": "Nimm ein App-Passwort, wenn dein Anbieter eines anbietet."
+    },
+    "password": {
+      "title": "Neues Passwort für {name}",
+      "text": "mail-manager probiert das Passwort beim Server aus, bevor es gespeichert wird.",
+      "field": "Neues Passwort",
+      "action": "Passwort ändern",
+      "done": "Das Passwort ist geändert."
+    },
+    "folders": {
+      "action": "Ordner wählen",
+      "title": "Ordner von {name}",
+      "text": "Wähle, wohin archivierte Mail geht und in welche Ordner das Modell Verschiebungen vorschlagen darf.",
+      "archiveHint": "Wähle den Ordner für archivierte Mail. Ohne Ordner wird nichts archiviert.",
+      "proposalHint": "{count} von {max} Ordnern gewählt. Ohne Auswahl schlägt das Modell keinen Ordner vor.",
+      "empty": "Dieses Postfach hat außer dem Posteingang keinen Ordner. Lege einen in deinem Mailprogramm an.",
+      "save": "Ordner speichern",
+      "done": "Die Ordner sind gespeichert."
+    },
+    "remove": {
+      "action": "Postfach entfernen",
+      "title": "Postfach {name} entfernen?",
+      "text": "mail-manager löscht die dazu gespeicherten Nachrichten, Zusammenfassungen und Aktionen. Die Mail bei deinem Anbieter bleibt, wie sie ist.",
+      "done": "Das Postfach ist entfernt."
+    }
+  },
+  "settings": {
+    "account": {
+      "title": "Konto",
+      "text": "Dein Name und deine Adresse kommen vom Anmeldeanbieter.",
+      "name": "Name",
+      "email": "E-Mail",
+      "none": "Nicht gesetzt"
+    },
+    "timeZone": {
+      "title": "Zeitzone",
+      "text": "Wähle die Zeitzone, die bestimmt, wann ein Tag beginnt, und in der deine Uhrzeiten erscheinen.",
+      "field": "Zeitzone",
+      "save": "Zeitzone speichern",
+      "done": "Die Zeitzone ist gespeichert."
+    },
+    "appearance": {
+      "title": "Sprache und Darstellung",
+      "text": "Wähle die Sprache deines Kontos und den Farbmodus dieses Browsers. System folgt der Einstellung deines Geräts."
+    },
+    "delete": {
+      "title": "Konto löschen",
+      "text": "mail-manager löscht dein Konto, deine Postfächer, die gespeicherten Nachrichten und jede Sitzung. Die Mail bei deinem Anbieter bleibt, wie sie ist.",
+      "action": "Konto löschen",
+      "confirmTitle": "Dein Konto endgültig löschen?"
+    }
+  },
+  "errors": {
+    "network": "Die API antwortet nicht. Prüfe deine Verbindung und versuche es erneut.",
+    "toStart": "Zu heute",
+    "settings": {
+      "title": "Die Einstellungen fehlen",
+      "text": "Die App konnte config.json oder deren api_url nicht lesen. Setze STATIC_SERVER_VAR_API_URL, wenn du den Container startest, und lade die Seite neu."
+    },
+    "unreachable": {
+      "title": "Die API antwortet nicht",
+      "text": "Prüfe, ob die API läuft und ob api_url in config.json auf sie zeigt, und versuche es dann erneut."
+    },
+    "page": {
+      "title": "Diese Seite gibt es nicht",
+      "text": "Unter dieser Adresse hat die App keine Seite. Gehe zu heute und mache von dort weiter."
+    },
+    "code": {
+      "invalidRequest": "Die API hat die Eingabe abgelehnt. Prüfe die Felder und versuche es erneut.",
+      "unauthenticated": "Deine Sitzung ist zu Ende. Melde dich erneut an.",
+      "forbidden": "Das darfst du nicht. Frage den Betreiber dieser Installation.",
+      "notFound": "Diesen Eintrag gibt es nicht mehr. Gehe zurück und lade die Seite neu.",
+      "tooLarge": "Die Eingabe ist zu groß. Kürze sie und versuche es erneut.",
+      "rateLimited": "Zu viele Versuche. Warte 10 Minuten und versuche es erneut.",
+      "server": "Die API meldet einen Fehler. Versuche es in einem Moment erneut.",
+      "unknown": "Der Mailserver hat es nicht ausgeführt. Versuche es in deinem Mailprogramm.",
+      "mailboxLimit": "Du hast 5 Postfächer, mehr geht nicht. Entferne zuerst eines.",
+      "mailboxExists": "Dieses Postfach ist schon verbunden.",
+      "hostNotAllowed": "Dieser Server ist hier nicht erlaubt. Prüfe den Namen oder frage den Betreiber.",
+      "connectFailed": "Der Mailserver antwortet nicht. Prüfe seinen Namen und die Verschlüsselung.",
+      "tlsFailed": "Die verschlüsselte Verbindung ist gescheitert. Prüfe die Verschlüsselung und das Zertifikat des Servers.",
+      "signInFailed": "Der Mailserver hat die Anmeldung abgelehnt. Gib Benutzername und Passwort erneut ein.",
+      "inboxUnavailable": "Der Posteingang dieses Postfachs lässt sich nicht öffnen. Prüfe ihn in deinem Mailprogramm.",
+      "mailboxUnavailable": "Das Postfach ist gerade nicht erreichbar. Versuche es in ein paar Minuten erneut.",
+      "messageGone": "Diese Mail liegt nicht mehr im Posteingang. Suche sie in deinem Mailprogramm.",
+      "moveNotSupported": "Dieser Mailserver kann keine Mail verschieben. Du kannst die Nachricht als gelesen markieren.",
+      "archiveUnknown": "Es ist kein Archivordner gewählt. Wähle einen unter Postfächer.",
+      "actionOpen": "Für diese Nachricht läuft noch eine Aktion. Warte, bis sie fertig ist.",
+      "unavailable": "Der Server kann das gerade nicht. Versuche es in einem Moment erneut."
+    }
+  }
+}
