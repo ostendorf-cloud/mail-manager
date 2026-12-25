@@ -181,9 +181,9 @@ func (a *api) changeRules(ctx context.Context, change func(q *sqlcgen.Queries, b
 		if err := q.LockUser(ctx, user); err != nil {
 			return err
 		}
-		// What waits without a click is looked at again, like every proposal. What did not change
-		// is confirmed again after the next look.
-		if err := q.RequeueAutomatic(ctx, sqlcgen.RequeueAutomaticParams{UserID: user, Now: a.s.Now()}); err != nil {
+		// What waits without a click is looked at again, like every proposal.
+		requeued, err := q.RequeueAutomatic(ctx, sqlcgen.RequeueAutomaticParams{UserID: user, Now: a.s.Now()})
+		if err != nil {
 			return err
 		}
 		// A count is of the rules as they were.
@@ -199,6 +199,11 @@ func (a *api) changeRules(ctx context.Context, change func(q *sqlcgen.Queries, b
 			return err
 		}
 		if err := worker.ReapplyRules(ctx, q, user, a.s.Now(), before, sorting); err != nil {
+			return err
+		}
+		// What did not change was counted against the limit or answered by the person before, so
+		// it does not wait for the next look to count it again.
+		if err := q.ConfirmRequeued(ctx, sqlcgen.ConfirmRequeuedParams{UserID: user, Ids: requeued}); err != nil {
 			return err
 		}
 		if after != nil {

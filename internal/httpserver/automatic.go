@@ -169,7 +169,7 @@ func (a *api) answerRule(ctx context.Context, id uuid.UUID, apply func(q *sqlcge
 func (a *api) SwitchRuleOff(ctx context.Context, r gen.SwitchRuleOffRequestObject) (gen.SwitchRuleOffResponseObject, error) {
 	user := a.user(ctx)
 	out, err := a.answerRule(ctx, r.RuleId, func(q *sqlcgen.Queries, rule rules.Rule) error {
-		if err := q.RequeueAutomatic(ctx, sqlcgen.RequeueAutomaticParams{UserID: user, Now: a.s.Now(), RuleID: &rule.ID}); err != nil {
+		if _, err := q.RequeueAutomatic(ctx, sqlcgen.RequeueAutomaticParams{UserID: user, Now: a.s.Now(), RuleID: &rule.ID}); err != nil {
 			return err
 		}
 		if err := q.DropAutomatic(ctx, sqlcgen.DropAutomaticParams{UserID: user, RuleID: &rule.ID}); err != nil {

@@ -123,6 +123,22 @@ func (q *Queries) ConfirmAutomatic(ctx context.Context, arg ConfirmAutomaticPara
 	return err
 }
 
+const confirmRequeued = `-- name: ConfirmRequeued :exec
+UPDATE actions SET state = 'confirmed', updated_at = now()
+WHERE user_id = $1 AND id = ANY($2::uuid[]) AND state = 'proposed' AND automatic
+`
+
+type ConfirmRequeuedParams struct {
+	UserID uuid.UUID
+	Ids    []uuid.UUID
+}
+
+// Confirms what was confirmed before a change of the rules and is still to run without a click.
+func (q *Queries) ConfirmRequeued(ctx context.Context, arg ConfirmRequeuedParams) error {
+	_, err := q.db.Exec(ctx, confirmRequeued, arg.UserID, arg.Ids)
+	return err
+}
+
 const countHeld = `-- name: CountHeld :many
 SELECT rule_id, count(*) AS total FROM actions
 WHERE user_id = $1 AND state = 'proposed' AND automatic AND rule_id IS NOT NULL
@@ -524,11 +540,12 @@ func (q *Queries) RequestUndo(ctx context.Context, arg RequestUndoParams) (int64
 	return result.RowsAffected(), nil
 }
 
-const requeueAutomatic = `-- name: RequeueAutomatic :exec
+const requeueAutomatic = `-- name: RequeueAutomatic :many
 UPDATE actions SET state = 'proposed', lease_expires_at = NULL, updated_at = now()
 WHERE user_id = $1 AND state = 'confirmed' AND automatic
   AND (lease_expires_at IS NULL OR lease_expires_at < $2::timestamptz)
   AND ($3::uuid IS NULL OR rule_id = $3)
+RETURNING id
 `
 
 type RequeueAutomaticParams struct {
@@ -539,9 +556,24 @@ type RequeueAutomaticParams struct {
 
 // Automatic actions that no connection works on become proposals that still wait. Without a rule
 // those of every rule.
-func (q *Queries) RequeueAutomatic(ctx context.Context, arg RequeueAutomaticParams) error {
-	_, err := q.db.Exec(ctx, requeueAutomatic, arg.UserID, arg.Now, arg.RuleID)
-	return err
+func (q *Queries) RequeueAutomatic(ctx context.Context, arg RequeueAutomaticParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, requeueAutomatic, arg.UserID, arg.Now, arg.RuleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const startChange = `-- name: StartChange :exec

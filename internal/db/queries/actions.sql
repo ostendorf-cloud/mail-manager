@@ -61,13 +61,19 @@ SELECT rule_id, count(*) AS total FROM actions
 WHERE user_id = @user_id AND state = 'proposed' AND automatic AND rule_id IS NOT NULL
 GROUP BY rule_id ORDER BY rule_id LIMIT 200;
 
--- name: RequeueAutomatic :exec
+-- name: RequeueAutomatic :many
 -- Automatic actions that no connection works on become proposals that still wait. Without a rule
 -- those of every rule.
 UPDATE actions SET state = 'proposed', lease_expires_at = NULL, updated_at = now()
 WHERE user_id = @user_id AND state = 'confirmed' AND automatic
   AND (lease_expires_at IS NULL OR lease_expires_at < @now::timestamptz)
-  AND (sqlc.narg('rule_id')::uuid IS NULL OR rule_id = sqlc.narg('rule_id'));
+  AND (sqlc.narg('rule_id')::uuid IS NULL OR rule_id = sqlc.narg('rule_id'))
+RETURNING id;
+
+-- name: ConfirmRequeued :exec
+-- Confirms what was confirmed before a change of the rules and is still to run without a click.
+UPDATE actions SET state = 'confirmed', updated_at = now()
+WHERE user_id = @user_id AND id = ANY(@ids::uuid[]) AND state = 'proposed' AND automatic;
 
 -- name: DropAutomatic :exec
 -- The waiting actions of a rule become proposals like any other.

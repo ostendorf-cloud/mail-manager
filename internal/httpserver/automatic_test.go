@@ -196,10 +196,12 @@ func TestOrderKeepsTheSwitch(t *testing.T) {
 	e.pulls("acme", 0, 1)
 	e.look()
 	c.call(http.MethodPost, "/v1/rules/"+other.Id.String()+"/move", map[string]any{"index": 0}, http.StatusOK, nil)
+	// What waited and did not change still runs.
 	e.drain()
-	e.mails(map[string]int{folderGitHub: 0})
-	e.sync()
 	e.mails(map[string]int{folderGitHub: 1})
+	if !c.rules()[1].Automatic {
+		t.Error("the order switched the rule off")
+	}
 }
 
 func TestALimitHoldsTheRule(t *testing.T) {
@@ -237,6 +239,27 @@ func TestALimitHoldsTheRule(t *testing.T) {
 				t.Errorf("%d proposals", n)
 			}
 		})
+	}
+}
+
+// The answer to a held rule holds for all that waits, also when the rules change before it is
+// carried out. What the change takes from the rule does not run.
+func TestContinueOutlivesAChangeOfTheRules(t *testing.T) {
+	t.Parallel()
+	a := newAutomated(t, options{limit: 3})
+	e, c := a.e, a.c
+	rule := a.moveRule("acme")
+	c.switchOn(rule.Id)
+	e.pulls("acme", 0, 5)
+	e.sync()
+	c.ruleCall(rule.Id, "continue", http.StatusOK)
+
+	c.rule(map[string]any{"subject": "Pull 4", "place": "first"})
+	e.sync()
+	e.sync()
+	e.mails(map[string]int{mailstub.Inbox: 1, folderGitHub: 4})
+	if got := c.rules(); got[1].Id != rule.Id || got[1].HeldCount != nil {
+		t.Errorf("held again: %+v", got)
 	}
 }
 
