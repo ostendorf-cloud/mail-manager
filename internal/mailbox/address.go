@@ -36,8 +36,8 @@ var refused = []netip.Prefix{
 	netip.MustParsePrefix("fec0::/10"),
 }
 
-// public reports whether an address is one of the public internet.
-func public(a netip.Addr) bool {
+// PublicAddress reports whether an address is one of the public internet.
+func PublicAddress(a netip.Addr) bool {
 	a = a.Unmap()
 	if !a.IsValid() || a.Zone() != "" || !a.IsGlobalUnicast() || a.IsPrivate() {
 		return false
@@ -62,7 +62,7 @@ func resolve(ctx context.Context, r Resolver, host string, private []string) ([]
 		return addrs, nil
 	}
 	for _, a := range addrs {
-		if !public(a) {
+		if !PublicAddress(a) {
 			return nil, ErrHostNotAllowed
 		}
 	}
