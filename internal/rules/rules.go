@@ -233,6 +233,8 @@ func Normalize(r Rule) (Rule, error) {
 		return Rule{}, Invalid("The category is not one of the list.")
 	case !slices.Contains([]string{Keep, Archive, Move, MarkRead}, r.Action):
 		return Rule{}, Invalid("The action is not one of the list.")
+	case !utf8.ValidString(r.Folder) || strings.ContainsFunc(r.Folder, unicode.IsControl):
+		return Rule{}, Invalid("The folder holds a character that is not allowed.")
 	case r.Action != Move && r.Folder != "":
 		return Rule{}, Invalid("Only move takes a folder.")
 	case r.Action == Move && (r.Folder == "" || utf8.RuneCountInString(r.Folder) > 500 || strings.EqualFold(r.Folder, "INBOX")):

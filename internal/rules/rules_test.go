@@ -151,17 +151,18 @@ func TestNormalize(t *testing.T) {
 		t.Fatalf("%+v %v", got, err)
 	}
 	for name, change := range map[string]func(*rules.Rule){
-		"no condition":         func(r *rules.Rule) { r.Sender = "  " },
-		"repository alone":     func(r *rules.Rule) { r.GithubRepository = "r" },
-		"unknown kind":         func(r *rules.Rule) { r.GithubKind = "other" },
-		"unknown category":     func(r *rules.Rule) { r.Category = "other" },
-		"unknown action":       func(r *rules.Rule) { r.Action, r.Folder = "delete", "" },
-		"folder without move":  func(r *rules.Rule) { r.Action = "archive" },
-		"move without folder":  func(r *rules.Rule) { r.Folder = "" },
-		"move into the inbox":  func(r *rules.Rule) { r.Folder = "Inbox" },
-		"move without mailbox": func(r *rules.Rule) { r.MailboxID = uuid.Nil },
-		"too long":             func(r *rules.Rule) { r.Subject = strings.Repeat("x", 201) },
-		"a control character":  func(r *rules.Rule) { r.Subject = "a\x00b" },
+		"no condition":                      func(r *rules.Rule) { r.Sender = "  " },
+		"repository alone":                  func(r *rules.Rule) { r.GithubRepository = "r" },
+		"unknown kind":                      func(r *rules.Rule) { r.GithubKind = "other" },
+		"unknown category":                  func(r *rules.Rule) { r.Category = "other" },
+		"unknown action":                    func(r *rules.Rule) { r.Action, r.Folder = "delete", "" },
+		"folder without move":               func(r *rules.Rule) { r.Action = "archive" },
+		"move without folder":               func(r *rules.Rule) { r.Folder = "" },
+		"move into the inbox":               func(r *rules.Rule) { r.Folder = "Inbox" },
+		"move without mailbox":              func(r *rules.Rule) { r.MailboxID = uuid.Nil },
+		"too long":                          func(r *rules.Rule) { r.Subject = strings.Repeat("x", 201) },
+		"a control character in the folder": func(r *rules.Rule) { r.Folder = "a\x00b" },
+		"a control character":               func(r *rules.Rule) { r.Subject = "a\x00b" },
 	} {
 		r := valid
 		change(&r)
