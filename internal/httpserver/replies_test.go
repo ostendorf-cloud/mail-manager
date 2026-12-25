@@ -272,6 +272,28 @@ func TestSenderAddress(t *testing.T) {
 	}
 }
 
+// A server that marks no folder of drafts leaves the choice to the person.
+func TestNoDraftsFolderUntilOneIsChosen(t *testing.T) {
+	t.Parallel()
+	e, c, box, m := replyEnv(t, options{mail: mailstub.Options{NoDrafts: true}})
+	if box.DraftsFolder != nil {
+		t.Fatalf("drafts folder %q", *box.DraftsFolder)
+	}
+	text := map[string]any{"text": "Yes."}
+	c.refused(http.MethodPost, drafts(m), text, http.StatusConflict, gen.ProblemCodeDraftsUnknown)
+
+	const own = "Entwürfe"
+	if err := e.mail.CreateFolder(own); err != nil {
+		t.Fatal(err)
+	}
+	c.call(http.MethodPatch, "/v1/mailboxes/"+box.Id.String(), map[string]any{"drafts_folder": own}, http.StatusOK, nil)
+	var draft gen.Draft
+	c.call(http.MethodPost, drafts(m), text, http.StatusCreated, &draft)
+	if saved := e.mail.Saved(); draft.Folder != own || len(saved) != 1 || saved[0].Folder != own {
+		t.Errorf("%+v %+v", draft, saved)
+	}
+}
+
 // A mailbox from before gets its drafts folder at the next look, and a chosen one stays.
 func TestDraftsFolderIsFound(t *testing.T) {
 	t.Parallel()
