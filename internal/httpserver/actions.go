@@ -13,6 +13,7 @@ import (
 	"github.com/ostendorf-cloud/mail-manager/internal/db"
 	"github.com/ostendorf-cloud/mail-manager/internal/db/sqlcgen"
 	"github.com/ostendorf-cloud/mail-manager/internal/events"
+	"github.com/ostendorf-cloud/mail-manager/internal/rules"
 )
 
 // ownAction checks the kind and folder of an action a person chose.
@@ -32,18 +33,14 @@ func ownAction(kind gen.ActionKind, folder *string) (*string, error) {
 	return nil, invalid("The action is not one of the list.")
 }
 
+// abilities are what a mailbox can carry out.
+func abilities(box sqlcgen.Mailbox) rules.Mailbox {
+	return rules.Mailbox{Move: box.MoveSupported, Archive: box.ArchiveFolder != nil}
+}
+
 // possible says why the mailbox cannot carry out an action, or nothing.
 func possible(kind string, box sqlcgen.Mailbox) gen.ResultResult {
-	if kind == "mark_read" {
-		return ""
-	}
-	if !box.MoveSupported {
-		return gen.ResultResultMoveNotSupported
-	}
-	if kind == "archive" && box.ArchiveFolder == nil {
-		return gen.ResultResultArchiveUnknown
-	}
-	return ""
+	return gen.ResultResult(rules.Missing(kind, abilities(box)))
 }
 
 // choose confirms an action of the person for one message. It returns the action or the reason why

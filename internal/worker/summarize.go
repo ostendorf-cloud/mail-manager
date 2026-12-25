@@ -15,6 +15,7 @@ import (
 	"github.com/ostendorf-cloud/mail-manager/internal/db/sqlcgen"
 	"github.com/ostendorf-cloud/mail-manager/internal/events"
 	"github.com/ostendorf-cloud/mail-manager/internal/mailbox"
+	"github.com/ostendorf-cloud/mail-manager/internal/rules"
 	"github.com/ostendorf-cloud/mail-manager/internal/triage"
 )
 
@@ -162,22 +163,21 @@ func (w *Worker) save(ctx context.Context, box sqlcgen.Mailbox, id uuid.UUID, v 
 	})
 }
 
+// abilities are what a mailbox can carry out.
+func abilities(box sqlcgen.Mailbox) rules.Mailbox {
+	return rules.Mailbox{Move: box.MoveSupported, Archive: box.ArchiveFolder != nil}
+}
+
 // proposal turns a checked answer into what may be proposed for this mailbox.
 func proposal(v triage.Verdict, box sqlcgen.Mailbox) (kind string, folder *string) {
-	if v.Category == triage.NeedsYou {
+	if v.Category == triage.NeedsYou || v.Action == triage.ActionNone || rules.Missing(v.Action, abilities(box)) != "" {
 		return "", nil
 	}
-	switch v.Action {
-	case triage.ActionMarkRead:
-		return v.Action, nil
-	case triage.ActionArchive:
-		if box.MoveSupported && box.ArchiveFolder != nil {
-			return v.Action, nil
+	if v.Action == triage.ActionMove {
+		if !slices.Contains(box.ProposalFolders, v.Folder) {
+			return "", nil
 		}
-	case triage.ActionMove:
-		if box.MoveSupported && slices.Contains(box.ProposalFolders, v.Folder) {
-			return v.Action, &v.Folder
-		}
+		return v.Action, &v.Folder
 	}
-	return "", nil
+	return v.Action, nil
 }
