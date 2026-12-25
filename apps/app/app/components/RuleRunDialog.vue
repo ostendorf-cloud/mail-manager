@@ -37,34 +37,44 @@ watch(
   },
   { immediate: true },
 )
+const stop = (id: string) => changeRuleRun.mutateAsync({ id, change: 'stop' }).catch(notify.failure)
+
+// Each opening starts without a run. The number tells a late answer that its opening has ended.
+let opening = 0
+let confirming = false
 // A count that is not confirmed is deleted when the dialog closes.
 watch(open, (value) => {
-  if (value) {
-    failure.value = null
-    return
+  opening++
+  // The list may not hold a new run yet, so an unknown one is stopped too.
+  const state = run.value?.state ?? 'counting'
+  if (!value && !confirming && runId.value && (state === 'counting' || state === 'preview')) {
+    void stop(runId.value)
   }
-  const left = run.value
   runId.value = ''
-  if (left?.state === 'counting' || left?.state === 'preview') {
-    changeRuleRun.mutateAsync({ id: left.id, change: 'stop' }).catch(notify.failure)
-  }
+  confirming = false
+  failure.value = null
 })
 
 async function submit() {
   if (!props.rule) return
   failure.value = null
+  const asked = opening
   try {
     if (counted.value) {
+      // The run goes on, so closing does not stop it from here on.
+      confirming = true
       await changeRuleRun.mutateAsync({ id: counted.value.id, change: 'confirm' })
-      // The run goes on, so closing does not stop it.
-      runId.value = ''
-      open.value = false
+      if (asked === opening) open.value = false
       notify.success(t('rules.run.started'))
       return
     }
     const created = await createRuleRun.mutateAsync({ ruleId: props.rule.id, mailboxId: mailbox.value })
-    runId.value = created.id
+    // The count takes a while. A dialog that was closed meanwhile wants no run.
+    if (asked === opening) runId.value = created.id
+    else await stop(created.id)
   } catch (error) {
+    if (asked !== opening) return notify.failure(error)
+    confirming = false
     failure.value = error
   }
 }

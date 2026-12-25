@@ -301,6 +301,41 @@ test('a count that is not confirmed is deleted when the dialog closes', async ({
     .toBe(1)
 })
 
+// The count signs in to the mail server, so it can take longer than the person waits.
+test('a count that answers after its dialog closed is stopped and belongs to no other rule', async ({
+  page,
+  request,
+}) => {
+  await request.post(`${apiOrigin}/__mock/held`)
+  await page.goto('/en-US/rules')
+  await page.getByRole('button', { name: 'New rule' }).click()
+  const form = page.getByRole('dialog', { name: 'New rule' })
+  await form.getByLabel('Mailbox').selectOption({ index: 1 })
+  await form.getByLabel('Subject contains').fill('invoice')
+  await form.getByLabel('Then').selectOption('archive')
+  await form.getByRole('button', { name: 'Save rule' }).click()
+  await expect(form).toBeHidden()
+
+  const answer = Promise.withResolvers<undefined>()
+  await page.route('**/v1/rules/*/runs', async (route) => {
+    const response = await route.fetch()
+    await answer.promise
+    await route.fulfill({ response })
+  })
+  const dialog = page.getByRole('dialog', { name: 'Apply this rule to the inbox' })
+  await page.getByRole('button', { name: 'Apply to the inbox, rule 1' }).click()
+  await dialog.getByRole('button', { name: 'Count mails' }).click()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await page.getByRole('button', { name: 'Apply to the inbox, rule 2' }).click()
+  answer.resolve(undefined)
+  await expect
+    .poll(async () => (await calls(request)).filter((call) => call.path.endsWith('/stop')).length)
+    .toBe(1)
+  await expect(dialog.getByRole('button', { name: 'Count mails' })).toBeEnabled()
+  await expect(dialog.getByText('Change 3 mails?')).toBeHidden()
+})
+
 test('what a rule did is undone for one mail and for all', async ({ page, request }) => {
   await request.post(`${apiOrigin}/__mock/filed`)
   await page.goto('/en-US')
