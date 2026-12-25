@@ -3,6 +3,7 @@
 package httpserver_test
 
 import (
+	"crypto/x509"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -14,7 +15,9 @@ import (
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 
 	"github.com/ostendorf-cloud/mail-manager/internal/api/gen"
+	"github.com/ostendorf-cloud/mail-manager/internal/mailbox"
 	"github.com/ostendorf-cloud/mail-manager/internal/mailstub"
+	"github.com/ostendorf-cloud/mail-manager/internal/secret"
 )
 
 // A first look, a second one, and nothing in the mailbox changes without a click.
@@ -511,9 +514,51 @@ func TestSessionOriginAndAllowList(t *testing.T) {
 	c.call(http.MethodPatch, "/v1/me", map[string]any{"time_zone": "Mars/Olympus"}, http.StatusBadRequest, nil)
 	c.call(http.MethodPatch, "/v1/me", map[string]any{"time_zone": "Asia/Tokyo", "locale": "en-US"}, http.StatusOK, &me)
 
-	// A person taken off the list is out with the next request.
-	removed := newEnv(t, options{allowed: []string{grace}})
-	if removed.signIn(ada) != nil {
-		t.Error("not on the list")
+	// An address that is not on the list loses access with the next request of its session.
+	if _, err := e.admin.Exec(t.Context(), "UPDATE users SET email = 'gone@example.com'"); err != nil {
+		t.Fatal(err)
+	}
+	if w := c.request(http.MethodGet, "/v1/me", nil); w.Code != http.StatusUnauthorized && w.Code != http.StatusForbidden {
+		t.Errorf("after leaving the list: %d", w.Code)
+	}
+}
+
+// Mail that another program reads or moves shows as read or gone, and its proposal is dropped.
+func TestReadOrMovedElsewhere(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, options{})
+	c := e.signIn(ada)
+	first := e.deliver("1", "One", "1")
+	second := e.deliver("2", "Two", "2")
+	c.connectMailbox()
+	e.drain()
+
+	roots := x509.NewCertPool()
+	roots.AppendCertsFromPEM(e.mail.CA)
+	other := mailbox.Dialer{PrivateHosts: []string{"127.0.0.1"}, Roots: roots}
+	session, err := other.Connect(t.Context(), mailbox.Login{
+		Host: "127.0.0.1", Port: e.mail.Port(), Security: mailbox.SecurityTLS, Username: mailUser, Password: secret.String(mailPass),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer session.Close()
+	if _, err := session.SelectInbox(false); err != nil {
+		t.Fatal(err)
+	}
+	if err := session.MarkRead(first); err != nil {
+		t.Fatal(err)
+	}
+	if err := session.Move(second, mailstub.Archive); err != nil {
+		t.Fatal(err)
+	}
+	e.sync()
+
+	m := c.messages()
+	if !m["One"].Seen || !m["One"].InInbox || m["One"].Action.State != gen.ActionStateProposed {
+		t.Errorf("read elsewhere: %+v", m["One"])
+	}
+	if m["Two"].InInbox || m["Two"].Action.State != gen.ActionStateObsolete {
+		t.Errorf("moved elsewhere: %+v %+v", m["Two"], m["Two"].Action)
 	}
 }

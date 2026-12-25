@@ -42,6 +42,8 @@ test('HTML in a subject and in a summary appears as text, and addresses are no l
   await page.goto('/en-US')
   const needsYou = group(page, /^Needs you/)
   await expect(needsYou.getByRole('link', { name: htmlSubject })).toBeVisible()
+  // The server never proposes anything for this group, so it offers no "Confirm all".
+  await expect(needsYou.getByRole('button', { name: /^Confirm all/ })).toHaveCount(0)
   await expect(needsYou.getByText(htmlSummary)).toBeVisible()
   await expect(needsYou.locator('img, b')).toHaveCount(0)
   await expect(needsYou.locator('a[href*="evil"], a[href^="mailto:"]')).toHaveCount(0)
