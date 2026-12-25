@@ -12,7 +12,7 @@ export function useDecide() {
       const result = outcome?.result ?? 'not_found'
       if (result === 'confirmed') notify.success(t('message.proposal.confirmed'))
       else if (result === 'dismissed') notify.success(t('message.proposal.dismissed'))
-      else notify.problem(t(resultMessageKeys[result], 1))
+      else if (result !== 'undo_requested') notify.problem(t(resultMessageKeys[result], 1))
     } catch (error) {
       notify.failure(error)
     }

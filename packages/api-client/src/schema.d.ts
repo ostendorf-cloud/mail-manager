@@ -563,6 +563,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/actions/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo what a rule did by itself
+         * @description Puts up to 100 mails back into the inbox, unread again when the rule made them read. A rule does not touch them again by itself. not_open means that there is nothing to undo.
+         */
+        post: operations["undoActions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/rules": {
         parameters: {
             query?: never;
@@ -1288,6 +1308,32 @@ export interface components {
             lists: components["schemas"]["DayList"][];
             /** @description The mailboxes with their state. */
             mailboxes: components["schemas"]["Mailbox"][];
+            /** @description What the rules did by themselves with the mail of the day, one entry per rule. */
+            automatic: components["schemas"]["DayAutomatic"][];
+        };
+        /** @description What one rule did by itself with the mail of one day. */
+        DayAutomatic: {
+            /**
+             * Format: uuid
+             * @description Left out for a deleted rule.
+             * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e72
+             */
+            rule_id?: string;
+            /**
+             * @description Mails that are done.
+             * @example 412
+             */
+            done: number;
+            /**
+             * @description Mails that failed.
+             * @example 0
+             */
+            failed: number;
+            /**
+             * @description Mails that can be undone.
+             * @example 412
+             */
+            undoable: number;
         };
         /**
          * @description What happens in the mailbox.
@@ -1327,7 +1373,29 @@ export interface components {
              * @example move_not_supported
              */
             error_code?: string;
+            /**
+             * @description A rule does it without a click. Left out means no.
+             * @example true
+             */
+            automatic?: boolean;
+            /**
+             * @description The mail is also marked as read. Left out means no.
+             * @example false
+             */
+            also_mark_read?: boolean;
+            undo_state?: components["schemas"]["UndoState"];
+            /**
+             * @description Why the undo failed.
+             * @example message_gone
+             */
+            undo_error_code?: string;
         };
+        /**
+         * @description The undo of an action of a rule.
+         * @example done
+         * @enum {string}
+         */
+        UndoState: "requested" | "done" | "failed";
         /** @description An action of your own choice. */
         ActionCreate: {
             kind: components["schemas"]["ActionKind"];
@@ -1376,7 +1444,7 @@ export interface components {
              * @example confirmed
              * @enum {string}
              */
-            result: "confirmed" | "dismissed" | "not_found" | "not_open" | "move_not_supported" | "archive_unknown" | "action_open";
+            result: "confirmed" | "dismissed" | "undo_requested" | "not_found" | "not_open" | "move_not_supported" | "archive_unknown" | "action_open";
         };
         /** @description One result per id. */
         ResultList: {
@@ -2701,6 +2769,11 @@ export interface operations {
                  */
                 list_id?: string;
                 /**
+                 * @description Only mail that this rule changed, or tries to change, without a click. deleted stands for the rules that are deleted.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e72
+                 */
+                automatic_by?: string;
+                /**
                  * @description Only this mailbox.
                  * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f
                  */
@@ -2932,6 +3005,31 @@ export interface operations {
         };
     };
     dismissActions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActionIDs"];
+            };
+        };
+        responses: {
+            /** @description One result per id. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    undoActions: {
         parameters: {
             query?: never;
             header?: never;

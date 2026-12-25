@@ -398,6 +398,7 @@ const (
 	ResultResultMoveNotSupported ResultResult = "move_not_supported"
 	ResultResultNotFound         ResultResult = "not_found"
 	ResultResultNotOpen          ResultResult = "not_open"
+	ResultResultUndoRequested    ResultResult = "undo_requested"
 )
 
 // Valid indicates whether the value is a known member of the ResultResult enum.
@@ -416,6 +417,8 @@ func (e ResultResult) Valid() bool {
 	case ResultResultNotFound:
 		return true
 	case ResultResultNotOpen:
+		return true
+	case ResultResultUndoRequested:
 		return true
 	default:
 		return false
@@ -503,8 +506,39 @@ func (e Security) Valid() bool {
 	}
 }
 
+// Defines values for UndoState.
+const (
+	UndoStateDone      UndoState = "done"
+	UndoStateFailed    UndoState = "failed"
+	UndoStateRequested UndoState = "requested"
+)
+
+// Valid indicates whether the value is a known member of the UndoState enum.
+func (e UndoState) Valid() bool {
+	switch e {
+	case UndoStateDone:
+		return true
+	case UndoStateFailed:
+		return true
+	case UndoStateRequested:
+		return true
+	default:
+		return false
+	}
+}
+
 // Action An action on a message.
 type Action struct {
+	// AlsoMarkRead The mail is also marked as read. Left out means no.
+	//
+	// Example: false
+	AlsoMarkRead *bool `json:"also_mark_read,omitempty"`
+
+	// Automatic A rule does it without a click. Left out means no.
+	//
+	// Example: true
+	Automatic *bool `json:"automatic,omitempty"`
+
 	// ErrorCode Why it failed.
 	//
 	// Example: move_not_supported
@@ -534,6 +568,16 @@ type Action struct {
 	//
 	// Example: Invoices
 	TargetFolder *string `json:"target_folder,omitempty"`
+
+	// UndoErrorCode Why the undo failed.
+	//
+	// Example: message_gone
+	UndoErrorCode *string `json:"undo_error_code,omitempty"`
+
+	// UndoState The undo of an action of a rule.
+	//
+	// Example: done
+	UndoState *UndoState `json:"undo_state,omitempty"`
 }
 
 // ActionProposedBy Who proposed it.
@@ -738,6 +782,9 @@ type Content struct {
 
 // Day One day.
 type Day struct {
+	// Automatic What the rules did by themselves with the mail of the day, one entry per rule.
+	Automatic []DayAutomatic `json:"automatic"`
+
 	// Counts How many messages each group has. A message counts in its category. The messages of lists count as automated unless a rule says otherwise.
 	Counts DayCounts `json:"counts"`
 
@@ -751,6 +798,29 @@ type Day struct {
 
 	// Mailboxes The mailboxes with their state.
 	Mailboxes []Mailbox `json:"mailboxes"`
+}
+
+// DayAutomatic What one rule did by itself with the mail of one day.
+type DayAutomatic struct {
+	// Done Mails that are done.
+	//
+	// Example: 412
+	Done int `json:"done"`
+
+	// Failed Mails that failed.
+	//
+	// Example: 0
+	Failed int `json:"failed"`
+
+	// RuleId Left out for a deleted rule.
+	//
+	// Example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e72
+	RuleId *openapi_types.UUID `json:"rule_id,omitempty"`
+
+	// Undoable Mails that can be undone.
+	//
+	// Example: 412
+	Undoable int `json:"undoable"`
 }
 
 // DayCounts How many messages each group has. A message counts in its category. The messages of lists count as automated unless a rule says otherwise.
@@ -1905,6 +1975,11 @@ type SenderPage struct {
 	NextCursor *string `json:"next_cursor,omitempty"`
 }
 
+// UndoState The undo of an action of a rule.
+//
+// Example: done
+type UndoState string
+
 // Unsubscribe The addresses a mail names to unsubscribe. Both can be left out.
 type Unsubscribe struct {
 	// MailUrl A mailto address.
@@ -1950,6 +2025,9 @@ type ListMessagesParams struct {
 	// ListId The List-Id of a list.
 	ListId *string `form:"list_id,omitempty" json:"list_id,omitempty"`
 
+	// AutomaticBy Only mail that this rule changed, or tries to change, without a click. deleted stands for the rules that are deleted.
+	AutomaticBy *string `form:"automatic_by,omitempty" json:"automatic_by,omitempty"`
+
 	// MailboxId Only this mailbox.
 	MailboxId *openapi_types.UUID `form:"mailbox_id,omitempty" json:"mailbox_id,omitempty"`
 
@@ -1968,6 +2046,9 @@ type ConfirmActionsJSONRequestBody = ActionIDs
 
 // DismissActionsJSONRequestBody defines body for DismissActions for application/json ContentType.
 type DismissActionsJSONRequestBody = ActionIDs
+
+// UndoActionsJSONRequestBody defines body for UndoActions for application/json ContentType.
+type UndoActionsJSONRequestBody = ActionIDs
 
 // CreateMailboxJSONRequestBody defines body for CreateMailbox for application/json ContentType.
 type CreateMailboxJSONRequestBody = MailboxCreate
@@ -2019,6 +2100,9 @@ type ServerInterface interface {
 	// DismissActions Dismiss proposals
 	// (POST /v1/actions/dismiss)
 	DismissActions(w http.ResponseWriter, r *http.Request)
+	// UndoActions Undo what a rule did by itself
+	// (POST /v1/actions/undo)
+	UndoActions(w http.ResponseWriter, r *http.Request)
 	// ConfirmCleanup Start a cleanup
 	// (POST /v1/cleanups/{cleanup_id}/confirm)
 	ConfirmCleanup(w http.ResponseWriter, r *http.Request, cleanupId CleanupID)
@@ -2189,6 +2273,20 @@ func (siw *ServerInterfaceWrapper) DismissActions(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DismissActions(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UndoActions operation middleware
+func (siw *ServerInterfaceWrapper) UndoActions(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UndoActions(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2731,6 +2829,19 @@ func (siw *ServerInterfaceWrapper) ListMessages(w http.ResponseWriter, r *http.R
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "list_id"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "list_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "automatic_by" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "automatic_by", r.URL.Query(), &params.AutomaticBy, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "automatic_by"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "automatic_by", Err: err})
 		}
 		return
 	}
@@ -3409,6 +3520,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/actions", wrapper.CreateActions)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/actions/confirm", wrapper.ConfirmActions)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/actions/dismiss", wrapper.DismissActions)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/actions/undo", wrapper.UndoActions)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/rules", wrapper.ListRules)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/rules", wrapper.CreateRule)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/rules/preview", wrapper.PreviewRule)
@@ -3536,6 +3648,45 @@ type DismissActionsdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response DismissActionsdefaultApplicationProblemPlusJSONResponse) VisitDismissActionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UndoActionsRequestObject struct {
+	Body *UndoActionsJSONRequestBody
+}
+
+type UndoActionsResponseObject interface {
+	VisitUndoActionsResponse(w http.ResponseWriter) error
+}
+
+type UndoActions200JSONResponse ResultList
+
+func (response UndoActions200JSONResponse) VisitUndoActionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UndoActionsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response UndoActionsdefaultApplicationProblemPlusJSONResponse) VisitUndoActionsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -5157,6 +5308,9 @@ type StrictServerInterface interface {
 	// DismissActions Dismiss proposals
 	// (POST /v1/actions/dismiss)
 	DismissActions(ctx context.Context, request DismissActionsRequestObject) (DismissActionsResponseObject, error)
+	// UndoActions Undo what a rule did by itself
+	// (POST /v1/actions/undo)
+	UndoActions(ctx context.Context, request UndoActionsRequestObject) (UndoActionsResponseObject, error)
 	// ConfirmCleanup Start a cleanup
 	// (POST /v1/cleanups/{cleanup_id}/confirm)
 	ConfirmCleanup(ctx context.Context, request ConfirmCleanupRequestObject) (ConfirmCleanupResponseObject, error)
@@ -5413,6 +5567,37 @@ func (sh *strictHandler) DismissActions(w http.ResponseWriter, r *http.Request) 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(DismissActionsResponseObject); ok {
 		if err := validResponse.VisitDismissActionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UndoActions operation middleware
+func (sh *strictHandler) UndoActions(w http.ResponseWriter, r *http.Request) {
+	var request UndoActionsRequestObject
+
+	var body UndoActionsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UndoActions(ctx, request.(UndoActionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UndoActions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UndoActionsResponseObject); ok {
+		if err := validResponse.VisitUndoActionsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

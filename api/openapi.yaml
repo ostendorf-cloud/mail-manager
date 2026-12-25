@@ -406,6 +406,13 @@ paths:
           description: The List-Id of a list.
           schema: { type: string, maxLength: 255 }
           example: project.example.github.com
+        - name: automatic_by
+          in: query
+          description: >-
+            Only mail that this rule changed, or tries to change, without a click. deleted stands for
+            the rules that are deleted.
+          schema: { type: string, maxLength: 36 }
+          example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e72
         - name: mailbox_id
           in: query
           description: Only this mailbox.
@@ -571,6 +578,26 @@ paths:
       operationId: dismissActions
       summary: Dismiss proposals
       description: Dismisses up to 100 proposals. Nothing changes in the mailbox.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ActionIDs" }
+      responses:
+        "200":
+          description: One result per id.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResultList" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/actions/undo:
+    post:
+      tags: [actions]
+      operationId: undoActions
+      summary: Undo what a rule did by itself
+      description: >-
+        Puts up to 100 mails back into the inbox, unread again when the rule made them read. A rule
+        does not touch them again by itself. not_open means that there is nothing to undo.
       requestBody:
         required: true
         content:
@@ -1145,7 +1172,7 @@ components:
     Day:
       type: object
       description: One day.
-      required: [date, counts, lists, mailboxes]
+      required: [date, counts, lists, mailboxes, automatic]
       properties:
         date: { type: string, format: date, description: The day., example: "2026-12-25" }
         counts: { $ref: "#/components/schemas/DayCounts" }
@@ -1157,6 +1184,19 @@ components:
           type: array
           description: The mailboxes with their state.
           items: { $ref: "#/components/schemas/Mailbox" }
+        automatic:
+          type: array
+          description: What the rules did by themselves with the mail of the day, one entry per rule.
+          items: { $ref: "#/components/schemas/DayAutomatic" }
+    DayAutomatic:
+      type: object
+      description: What one rule did by itself with the mail of one day.
+      required: [done, failed, undoable]
+      properties:
+        rule_id: { type: string, format: uuid, description: Left out for a deleted rule., example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e72 }
+        done: { type: integer, description: Mails that are done., example: 412 }
+        failed: { type: integer, description: Mails that failed., example: 0 }
+        undoable: { type: integer, description: Mails that can be undone., example: 412 }
     ActionKind:
       type: string
       description: What happens in the mailbox.
@@ -1178,6 +1218,15 @@ components:
         proposed_by: { type: string, enum: [model, person, rule], description: Who proposed it., example: model }
         state: { $ref: "#/components/schemas/ActionState" }
         error_code: { type: string, description: Why it failed., example: move_not_supported }
+        automatic: { type: boolean, description: A rule does it without a click. Left out means no., example: true }
+        also_mark_read: { type: boolean, description: The mail is also marked as read. Left out means no., example: false }
+        undo_state: { $ref: "#/components/schemas/UndoState" }
+        undo_error_code: { type: string, description: Why the undo failed., example: message_gone }
+    UndoState:
+      type: string
+      description: The undo of an action of a rule.
+      enum: [requested, done, failed]
+      example: done
     ActionCreate:
       type: object
       description: An action of your own choice.
@@ -1220,7 +1269,7 @@ components:
         result:
           type: string
           description: not_open means that the proposal is already decided or gone.
-          enum: [confirmed, dismissed, not_found, not_open, move_not_supported, archive_unknown, action_open]
+          enum: [confirmed, dismissed, undo_requested, not_found, not_open, move_not_supported, archive_unknown, action_open]
           example: confirmed
     ResultList:
       type: object

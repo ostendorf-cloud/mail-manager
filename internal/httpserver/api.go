@@ -546,7 +546,7 @@ func (a *api) GetDay(ctx context.Context, r gen.GetDayRequestObject) (gen.GetDay
 	if err != nil {
 		return nil, err
 	}
-	out := gen.GetDay200JSONResponse{Date: r.Date, Lists: []gen.DayList{}, Mailboxes: boxes}
+	out := gen.GetDay200JSONResponse{Date: r.Date, Lists: []gen.DayList{}, Mailboxes: boxes, Automatic: []gen.DayAutomatic{}}
 	err = a.tx(ctx, func(q *sqlcgen.Queries) error {
 		counts, err := q.CountDay(ctx, sqlcgen.CountDayParams{UserID: a.user(ctx), FromTime: from, ToTime: to})
 		if err != nil {
@@ -570,6 +570,13 @@ func (a *api) GetDay(ctx context.Context, r gen.GetDayRequestObject) (gen.GetDay
 		lists, err := q.CountDayLists(ctx, sqlcgen.CountDayListsParams{UserID: a.user(ctx), FromTime: from, ToTime: to})
 		for _, l := range lists {
 			out.Lists = append(out.Lists, gen.DayList{ListId: l.ListID, Count: int(l.Total), Unread: int(l.Unread), InInbox: int(l.InInbox), OpenProposals: int(l.OpenProposals)})
+		}
+		if err != nil {
+			return err
+		}
+		automatic, err := q.CountDayAutomatic(ctx, sqlcgen.CountDayAutomaticParams{UserID: a.user(ctx), FromTime: from, ToTime: to})
+		for _, r := range automatic {
+			out.Automatic = append(out.Automatic, gen.DayAutomatic{RuleId: r.RuleID, Done: int(r.Done), Failed: int(r.Failed), Undoable: int(r.Undoable)})
 		}
 		return err
 	})
@@ -600,6 +607,13 @@ func toMessage(r sqlcgen.GetMessageRow) gen.Message {
 		m.Action = &gen.Action{
 			Id: r.ActionID, Kind: gen.ActionKind(r.ActionKind), TargetFolder: r.TargetFolder,
 			ProposedBy: gen.ActionProposedBy(r.ProposedBy), State: gen.ActionState(r.ActionState), ErrorCode: r.ErrorCode,
+			UndoErrorCode: r.UndoErrorCode, UndoState: (*gen.UndoState)(r.UndoState),
+		}
+		if r.Automatic {
+			m.Action.Automatic = &r.Automatic
+		}
+		if r.AlsoMarkRead {
+			m.Action.AlsoMarkRead = &r.AlsoMarkRead
 		}
 	}
 	return m
@@ -641,6 +655,17 @@ func (a *api) ListMessages(ctx context.Context, r gen.ListMessagesRequestObject)
 		UserID: a.user(ctx), FromTime: from, ToTime: to, MailboxID: p.MailboxId, ListID: p.ListId,
 		Category: (*string)(p.Category), BeforeTime: to, BeforeID: uuid.Max, MaxRows: int32(limit) + 1, //nolint:gosec // At most 101.
 	}
+	if by := p.AutomaticBy; by != nil {
+		if *by == "deleted" {
+			params.AutomaticDeleted = true
+		} else {
+			id, err := uuid.Parse(*by)
+			if err != nil {
+				return nil, errInvalid
+			}
+			params.AutomaticRule = &id
+		}
+	}
 	if p.Cursor != nil {
 		if params.BeforeTime, params.BeforeID, err = parseCursor(*p.Cursor); err != nil {
 			return nil, err
@@ -667,7 +692,8 @@ func (a *api) ListMessages(ctx context.Context, r gen.ListMessagesRequestObject)
 			Subject: row.Subject, ReceivedAt: row.ReceivedAt, Seen: row.Seen, InInbox: row.InInbox, ListID: row.ListID,
 			GithubReason: row.GithubReason, GithubKind: row.GithubKind, Recipients: row.Recipients, RuleID: row.RuleID, State: row.State, Category: row.Category, Summary: row.Summary, Model: row.Model,
 			ActionID: row.ActionID, ActionKind: row.ActionKind, TargetFolder: row.TargetFolder, ProposedBy: row.ProposedBy,
-			ActionState: row.ActionState, ErrorCode: row.ErrorCode,
+			ActionState: row.ActionState, ErrorCode: row.ErrorCode, Automatic: row.Automatic, AlsoMarkRead: row.AlsoMarkRead,
+			UndoState: row.UndoState, UndoErrorCode: row.UndoErrorCode,
 		}))
 	}
 	return out, nil

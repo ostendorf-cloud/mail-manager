@@ -92,6 +92,7 @@ function day(date: string) {
     },
     lists,
     mailboxes: state.mailboxes,
+    automatic: [],
   }
 }
 

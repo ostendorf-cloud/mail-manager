@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Elastic-2.0
 
 import { ApiError, type ErrorCode, type ResultCode } from '@mail-manager/api-client'
+import type { Taken } from './bulk'
 import { messageKey } from './message-key'
 
 // The keys are declared with messageKey, so that the i18n check can see them.
@@ -57,7 +58,7 @@ export function errorMessageKey(error: unknown): string {
 }
 
 /** Why the server did not take one id of a call for several. */
-export const resultMessageKeys: Record<Exclude<ResultCode, 'confirmed' | 'dismissed'>, string> = {
+export const resultMessageKeys: Record<Exclude<ResultCode, Taken>, string> = {
   not_found: messageKey('bulk.refused.notFound'),
   not_open: messageKey('bulk.refused.notOpen'),
   move_not_supported: messageKey('bulk.refused.moveNotSupported'),

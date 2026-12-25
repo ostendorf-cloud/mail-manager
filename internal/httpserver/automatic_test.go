@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/emersion/go-imap/v2"
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/uuid"
 
@@ -377,4 +378,129 @@ func TestDropAtAnAutomaticMove(t *testing.T) {
 	if n := e.count("SELECT count(*) FROM actions WHERE state = 'done' AND moved_to = 'GitHub' AND was_unread"); n != 1 {
 		t.Errorf("%d done", n)
 	}
+	c.undo(gen.ResultResultUndoRequested, c.messages()["Pull 0"].Action.Id)
+	e.drain()
+	e.mails(map[string]int{mailstub.Inbox: 1, folderGitHub: 0})
+}
+
+func (c *browser) undo(want gen.ResultResult, ids ...uuid.UUID) {
+	c.e.t.Helper()
+	var out gen.ResultList
+	c.call(http.MethodPost, "/v1/actions/undo", map[string]any{"ids": ids}, http.StatusOK, &out)
+	for _, r := range out.Items {
+		if r.Result != want {
+			c.e.t.Errorf("undo %s: %s, want %s", r.Id, r.Result, want)
+		}
+	}
+}
+
+func TestUndoOfWhatARuleDid(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		action       string
+		alsoMarkRead bool
+		read         bool
+	}{
+		"move":                  {action: "move"},
+		"move and mark read":    {action: "move", alsoMarkRead: true},
+		"move of a read mail":   {action: "move", alsoMarkRead: true, read: true},
+		"archive":               {action: "archive"},
+		"archive and mark read": {action: "archive", alsoMarkRead: true},
+		"mark read":             {action: "mark_read"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a := newAutomated(t, options{})
+			e, c := a.e, a.c
+			input := map[string]any{"subject": "Invoice", "category": "info", "action": tc.action, "mailbox_id": a.box.Id, "also_mark_read": tc.alsoMarkRead}
+			if tc.action == "move" {
+				input["target_folder"] = folderGitHub
+			}
+			rule := c.rule(input)
+			c.switchOn(rule.Id)
+			var flags []imap.Flag
+			unread := 1
+			if tc.read {
+				flags, unread = []imap.Flag{imap.FlagSeen}, 0
+			}
+			if _, err := e.mail.Append(mailstub.Inbox, []byte("From: a@example.net\nSubject: Invoice\n\nx\n"), e.clock.Now(), flags...); err != nil {
+				t.Fatal(err)
+			}
+			e.sync()
+			done := c.day().Automatic
+			if diff := cmp.Diff([]gen.DayAutomatic{{RuleId: &rule.Id, Done: 1, Undoable: 1}}, done); diff != "" {
+				t.Fatalf("day:\n%s", diff)
+			}
+			var page gen.MessagePage
+			c.call(http.MethodGet, "/v1/messages?date="+c.today()+"&automatic_by="+rule.Id.String(), nil, http.StatusOK, &page)
+			if len(page.Items) != 1 || !*page.Items[0].Action.Automatic {
+				t.Fatalf("list: %+v", page.Items)
+			}
+			id := page.Items[0].Action.Id
+
+			c.undo(gen.ResultResultUndoRequested, id)
+			c.undo(gen.ResultResultNotOpen, id)
+			e.drain()
+			check := func() {
+				t.Helper()
+				e.mails(map[string]int{mailstub.Inbox: 1, folderGitHub: 0, mailstub.Archive: 0})
+				if got := e.mail.Unseen(mailstub.Inbox); got != unread {
+					t.Errorf("unread: %d, want %d", got, unread)
+				}
+				messages := c.messages()
+				m := messages["Invoice"]
+				if len(messages) != 1 || !m.InInbox || m.Seen != tc.read || m.Action.UndoState == nil || *m.Action.UndoState != gen.UndoStateDone {
+					t.Errorf("messages: %+v %+v", m, m.Action)
+				}
+				if n := e.count("SELECT count(*) FROM messages"); n != 1 {
+					t.Errorf("stored %d times", n)
+				}
+			}
+			e.sync()
+			check()
+			// The rule does not touch it again by itself.
+			e.sync()
+			check()
+			c.undo(gen.ResultResultNotOpen, id)
+		})
+	}
+}
+
+func TestUndoOfAGoneMailAndADeletedRule(t *testing.T) {
+	t.Parallel()
+	a := newAutomated(t, options{})
+	e, c := a.e, a.c
+	rule := a.moveRule("acme")
+	c.switchOn(rule.Id)
+	e.pulls("acme", 0, 2)
+	e.sync()
+	c.call(http.MethodDelete, "/v1/rules/"+rule.Id.String(), nil, http.StatusNoContent, nil)
+	if diff := cmp.Diff([]gen.DayAutomatic{{Done: 2, Undoable: 2}}, c.day().Automatic); diff != "" {
+		t.Fatalf("day:\n%s", diff)
+	}
+	var page gen.MessagePage
+	c.call(http.MethodGet, "/v1/messages?date="+c.today()+"&automatic_by=deleted", nil, http.StatusOK, &page)
+	if len(page.Items) != 2 {
+		t.Fatalf("list: %+v", page.Items)
+	}
+	// One of them leaves the folder, as the person could do in a mail program.
+	session := e.session()
+	if _, err := session.SelectFolder(folderGitHub, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := session.Move([]uint32{1}, mailstub.Invoices); err != nil {
+		t.Fatal(err)
+	}
+	c.undo(gen.ResultResultUndoRequested, page.Items[0].Action.Id, page.Items[1].Action.Id)
+	e.drain()
+	e.mails(map[string]int{mailstub.Inbox: 1, folderGitHub: 0, mailstub.Invoices: 1})
+	for query, want := range map[string]int{
+		"SELECT count(*) FROM actions WHERE undo_state = 'done'":                                        1,
+		"SELECT count(*) FROM actions WHERE undo_state = 'failed' AND undo_error_code = 'message_gone'": 1,
+	} {
+		if n := e.count(query); n != want {
+			t.Errorf("%s: %d", query, n)
+		}
+	}
+	c.call(http.MethodGet, "/v1/messages?date="+c.today()+"&automatic_by=nothing", nil, http.StatusBadRequest, nil)
 }

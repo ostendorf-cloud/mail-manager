@@ -66,11 +66,17 @@ export function batches<T>(items: T[], size = batchSize): T[][] {
   return result
 }
 
+/** The results that say the server took an id. */
+export type Taken = 'confirmed' | 'dismissed' | 'undo_requested'
+
+export const taken = (result: ResultCode): result is Taken =>
+  result === 'confirmed' || result === 'dismissed' || result === 'undo_requested'
+
 export interface BulkOutcome {
-  /** Ids that were confirmed. */
+  /** Ids the server took. */
   confirmed: number
   /** Ids the server refused, by reason. */
-  refused: Partial<Record<Exclude<ResultCode, 'confirmed' | 'dismissed'>, number>>
+  refused: Partial<Record<Exclude<ResultCode, Taken>, number>>
   /** Ids of batches that were not answered, and the error of the first one. */
   unsent: number
   error: unknown
@@ -94,7 +100,7 @@ export async function sendBatches(
     }
     done += batch.length
     for (const { result } of results) {
-      if (result === 'confirmed' || result === 'dismissed') outcome.confirmed += 1
+      if (taken(result)) outcome.confirmed += 1
       else outcome.refused[result] = (outcome.refused[result] ?? 0) + 1
     }
   }

@@ -107,6 +107,7 @@ func (w *Worker) Run(ctx context.Context) {
 	// A scan and a cleanup take long, so neither waits for the other.
 	jobs.Go(func() { w.loop(ctx, time.Second, w.ScanNext) })
 	jobs.Go(func() { w.loop(ctx, time.Second, w.CleanNext) })
+	jobs.Go(func() { w.loop(ctx, time.Second, w.UndoNext) })
 	jobs.Go(func() {
 		w.loop(ctx, time.Hour, func(ctx context.Context) (bool, error) { return false, w.DeleteOld(ctx) })
 	})
