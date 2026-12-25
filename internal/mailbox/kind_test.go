@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/emersion/go-imap/v2"
 	"github.com/google/go-cmp/cmp"
 
 	"github.com/ostendorf-cloud/mail-manager/internal/mailstub"
@@ -117,6 +118,33 @@ func TestGitHubHeaders(t *testing.T) {
 				t.Error(diff)
 			}
 		})
+	}
+}
+
+// A stranger writes X-GitHub-Reason, and it is read within the time limit of the IMAP command.
+func TestLongGitHubReason(t *testing.T) {
+	t.Parallel()
+	var header strings.Builder
+	header.WriteString("X-GitHub-Reason: mention")
+	for i := 0; header.Len() < 1<<20; i++ {
+		header.WriteByte(' ')
+		for n := i; ; n /= 26 {
+			header.WriteByte(byte('a' + n%26))
+			if n < 26 {
+				break
+			}
+		}
+	}
+	header.WriteString("\r\n\r\n")
+	start := time.Now()
+	var h Header
+	readKind(&h, []byte(header.String()))
+	readAddresses(&h, &imap.Envelope{})
+	if took := time.Since(start); took > 5*time.Second {
+		t.Errorf("took %s", took)
+	}
+	if !strings.HasPrefix(h.GitHubReason, "mention a b ") || len(h.GitHubReason) > maxReason {
+		t.Errorf("reason %q", h.GitHubReason)
 	}
 }
 

@@ -27,6 +27,9 @@ const (
 	maxRecipients = 20
 	// maxReason is the most characters of the reasons, as the database takes them.
 	maxReason = 64
+	// maxReasonHeader is what is read of X-GitHub-Reason, far more than all known reasons need. A
+	// stranger writes the header, so it is cut before it is split.
+	maxReasonHeader = 1000
 )
 
 // reasons are the reasons GitHub documents, the most personal first. They are also the only Cc
@@ -91,8 +94,9 @@ func readKind(h *Header, raw []byte) {
 	}
 	h.ListID = clean(list, 255)
 	h.UnsubscribeWeb, h.UnsubscribeMail = unsubscribe(header.Get("List-Unsubscribe"))
-	// The header is kept whole until the reasons of the Cc addresses are added.
-	h.GitHubReason = header.Get("X-GitHub-Reason")
+	// readAddresses splits it and adds the reasons of the Cc addresses.
+	reason := header.Get("X-GitHub-Reason")
+	h.GitHubReason = reason[:min(len(reason), maxReasonHeader)]
 	auto := strings.ToLower(strings.TrimSpace(header.Get("Auto-Submitted")))
 	precedence := strings.ToLower(strings.TrimSpace(header.Get("Precedence")))
 	h.Automated = h.ListID != "" || (auto != "" && !strings.HasPrefix(auto, "no")) ||
@@ -126,15 +130,16 @@ func readAddresses(h *Header, e *imap.Envelope) {
 func githubReasons(header string, copied []string) []string {
 	named := strings.FieldsFunc(strings.ToLower(header), func(r rune) bool { return r != '_' && (r < 'a' || r > 'z') })
 	named = append(named, copied...)
-	var out []string
-	for _, r := range reasons {
-		if slices.Contains(named, r) {
-			out = append(out, r)
-		}
-	}
+	// Each reason is looked up once, so the time grows with the number of words and not its square.
+	open := make(map[string]bool, len(named))
 	for _, r := range named {
-		if !slices.Contains(out, r) {
+		open[r] = true
+	}
+	var out []string
+	for _, r := range slices.Concat(reasons, named) {
+		if open[r] {
 			out = append(out, r)
+			open[r] = false
 		}
 	}
 	return out
