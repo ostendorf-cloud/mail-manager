@@ -6,9 +6,21 @@
 // `POST /__mock/sign-in-failed` breaks the mailbox, `POST /__mock/no-move` takes away moving,
 // `POST /__mock/arrive` reports a new message, `POST /__mock/no-trash` takes away the trash,
 // `POST /__mock/no-model` takes the model away and `POST /__mock/second-mailbox` adds a mailbox.
-// A cleanup stays running until it is stopped. `GET /__mock/calls` lists the changing requests.
+// A cleanup stays running until it is stopped. `POST /__mock/github` adds two lists with proposals of
+// a rule and `POST /__mock/suggest` adds a suggested rule. `GET /__mock/calls` lists the changing
+// requests.
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
-import { id, mailboxId, seed, senders, today, type State, type StoredMessage } from './data.ts'
+import {
+  addGitHubLists,
+  id,
+  mailboxId,
+  seed,
+  senders,
+  suggestion,
+  today,
+  type State,
+  type StoredMessage,
+} from './data.ts'
 
 const port = Number(process.env.E2E_API_PORT ?? 8791)
 const appOrigin = process.env.E2E_APP_ORIGIN ?? 'http://127.0.0.1:4191'
@@ -51,9 +63,10 @@ function ofDay(date: string) {
 function day(date: string) {
   const messages = ofDay(date)
   const count = (group: string) => messages.filter((message) => message.group === group).length
-  const lists = [...new Set(messages.flatMap((message) => message.list_id ?? []))]
+  const grouped = messages.filter((message) => message.state === 'grouped')
+  const lists = [...new Set(grouped.flatMap((message) => message.list_id ?? []))]
     .map((list_id) => {
-      const all = messages.filter((message) => message.list_id === list_id)
+      const all = grouped.filter((message) => message.list_id === list_id)
       return {
         list_id,
         count: all.length,
@@ -86,7 +99,7 @@ createServer(async (request, response) => {
   response.setHeader('Access-Control-Allow-Credentials', 'true')
   response.setHeader('Vary', 'Origin')
   if (method === 'OPTIONS') {
-    response.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE')
+    response.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE')
     response.setHeader('Access-Control-Allow-Headers', 'Content-Type')
     return send(response, 204)
   }
@@ -110,6 +123,8 @@ createServer(async (request, response) => {
       state.mailboxes.push({ ...state.mailboxes[0]!, id: id(counter++), name: 'Work' })
     }
     if (action === 'no-model') state.me.model_configured = false
+    if (action === 'github') addGitHubLists(state)
+    if (action === 'suggest') state.suggestions = [suggestion(state)]
     if (action === 'arrive') {
       const first = state.messages[0]!
       state.messages.unshift({ ...first, id: id(counter++), subject: 'Just arrived', action: undefined })
@@ -128,7 +143,7 @@ createServer(async (request, response) => {
 
   if (!request.headers.cookie?.includes(`${cookie}=1`)) return problem(response, 401, 'unauthenticated')
 
-  const body = method === 'POST' || method === 'PATCH' ? await read(request) : {}
+  const body = method === 'POST' || method === 'PUT' || method === 'PATCH' ? await read(request) : {}
   if (method !== 'GET') calls.push({ method, path, body })
 
   if (path === '/v1/auth/logout') {
@@ -153,6 +168,47 @@ createServer(async (request, response) => {
 
   const [, , resource, item, action] = path.split('/')
 
+  if (resource === 'rule-suggestions') {
+    if (!item) return send(response, 200, { items: state.suggestions })
+    state.suggestions = state.suggestions.filter((entry) => entry.id !== item)
+    return send(response, 204)
+  }
+
+  if (resource === 'rules') {
+    if (item === 'preview') {
+      const word = String(body.subject ?? body.sender ?? '').toLowerCase()
+      const matches = state.messages.filter((message) =>
+        `${message.subject} ${message.sender_address}`.toLowerCase().includes(word),
+      )
+      return send(response, 200, {
+        matches: matches.length,
+        decided_earlier: state.rules.length && body.place === 'last' ? 1 : 0,
+        sample: matches.slice(0, 5).map(view),
+      })
+    }
+    if (!item) {
+      if (method === 'GET') return send(response, 200, { items: state.rules })
+      const { place, ...fields } = body
+      const rule = { ...(fields as State['rules'][number]), id: id(counter++) }
+      if (place === 'first') state.rules.unshift(rule)
+      else state.rules.push(rule)
+      return send(response, 201, rule)
+    }
+    const index = state.rules.findIndex((rule) => rule.id === item)
+    if (index < 0) return problem(response, 404, 'not_found')
+    if (action === 'move') {
+      const [moved] = state.rules.splice(index, 1)
+      state.rules.splice(body.index as number, 0, moved!)
+      return send(response, 200, { items: state.rules })
+    }
+    if (method === 'DELETE') {
+      state.rules.splice(index, 1)
+      return send(response, 204)
+    }
+    state.rules[index] = { ...(body as State['rules'][number]), id: item }
+    return send(response, 200, state.rules[index])
+  }
+
   if (resource === 'days') return send(response, 200, day(item!))
 
   if (resource === 'messages' && !item) {
@@ -162,8 +218,8 @@ createServer(async (request, response) => {
     const list = url.searchParams.get('list_id')
     const all = ofDay(url.searchParams.get('date') ?? '').filter(
       (message) =>
-        (!category || (message.group === category && !message.list_id)) &&
-        (!list || message.list_id === list),
+        (!category || (message.group === category && message.state !== 'grouped')) &&
+        (!list || (message.list_id === list && message.state === 'grouped')),
     )
     return send(response, 200, {
       items: all.slice(offset, offset + limit).map(view),
@@ -318,16 +374,21 @@ createServer(async (request, response) => {
         ],
       })
     }
+    if (action === 'folders' && method === 'POST') {
+      const name = body.parent ? `${body.parent}/${body.name}` : String(body.name)
+      state.folders.push(name)
+      return send(response, 201, { name, archive: false, trash: false, drafts: false })
+    }
     if (action === 'folders') {
       return send(response, 200, {
-        items: ['Archive', 'Drafts', 'Invoices', 'Travel', ...(state.noTrash ? [] : ['Trash'])].map(
-          (name) => ({
+        items: state.folders
+          .filter((name) => !(state.noTrash && name === 'Trash'))
+          .map((name) => ({
             name,
             archive: name === 'Archive',
             trash: name === 'Trash',
             drafts: name === 'Drafts',
-          }),
-        ),
+          })),
         move_supported: mailbox.move_supported,
       })
     }

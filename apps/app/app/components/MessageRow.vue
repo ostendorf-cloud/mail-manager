@@ -39,6 +39,7 @@ const { time } = useFormat()
     <p v-else-if="message.state === 'failed'" class="text-sm text-muted-foreground">
       {{ t('message.summaryFailed') }}
     </p>
+    <RuleMark :message="message" />
     <ActionStatus
       v-if="message.action"
       :action="message.action"

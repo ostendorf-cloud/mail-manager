@@ -11,6 +11,7 @@
     "toggle": "Toggle the sidebar",
     "today": "Today",
     "cleanup": "Clean up",
+    "rules": "Rules",
     "mailboxes": "Mailboxes",
     "settings": "Settings"
   },
@@ -219,7 +220,7 @@
     "done": "done",
     "failed": "failed",
     "dismissed": "dismissed",
-    "obsolete": "obsolete, the mail has changed"
+    "obsolete": "no longer applies"
   },
   "message": {
     "title": "Message",
@@ -267,6 +268,7 @@
       "running": "An action for this message is still running.",
       "gone": "The mail is no longer in the inbox, so there is nothing to do here."
     },
+    "to": "To",
     "reply": {
       "title": "Reply",
       "note": "Note for the model",
@@ -348,7 +350,7 @@
     "remove": {
       "action": "Remove mailbox",
       "title": "Remove the mailbox {name}?",
-      "text": "mail-manager deletes its stored messages, summaries and actions. The mail at your provider stays as it is.",
+      "text": "mail-manager deletes its stored messages, summaries and actions, and the rules of this mailbox. The mail at your provider stays as it is.",
       "done": "The mailbox is removed."
     },
     "senderAddress": "Sender address",
@@ -385,7 +387,7 @@
     },
     "delete": {
       "title": "Delete account",
-      "text": "mail-manager deletes your account, your mailboxes, the stored messages and every session. The mail at your provider stays as it is.",
+      "text": "mail-manager deletes your account, your mailboxes, your rules, the stored messages and every session. The mail at your provider stays as it is.",
       "action": "Delete account",
       "confirmTitle": "Delete your account for good?"
     }
@@ -436,6 +438,113 @@
       "modelUnavailable": "The model did not answer. Try again in a few minutes.",
       "modelUnusable": "The answer of the model cannot be used. Propose a reply again, or change your note.",
       "ruleLimit": "You have 200 rules, which is the most. Delete one first."
+    }
+  },
+  "rules": {
+    "intro": "Sort mail by fixed conditions. A rule only proposes: nothing moves before you confirm it.",
+    "empty": {
+      "title": "No rules yet",
+      "text": "A rule says what a mail is and what to propose for it. Add one, or start with the rules for GitHub mail."
+    },
+    "new": "New rule",
+    "list": "Your rules",
+    "order": "The first rule that matches a mail decides.",
+    "number": "Rule {number}",
+    "up": "Up",
+    "upNamed": "Move rule {number} up",
+    "down": "Down",
+    "downNamed": "Move rule {number} down",
+    "edit": "Edit",
+    "editNamed": "Edit rule {number}",
+    "delete": {
+      "action": "Delete",
+      "named": "Delete rule {number}",
+      "title": "Delete this rule?",
+      "text": "Its open proposals no longer apply. The mail in your mailbox stays where it is.",
+      "done": "The rule is deleted."
+    },
+    "then": "Then",
+    "anyMailbox": "Any mailbox",
+    "anyKind": "Any kind",
+    "condition": {
+      "sender": "Sender",
+      "recipient": "Recipient",
+      "subject": "Subject contains",
+      "list": "Mailing list",
+      "owner": "GitHub owner",
+      "repository": "GitHub repository",
+      "reason": "GitHub reason",
+      "kind": "GitHub mail about"
+    },
+    "kind": {
+      "issue": "Issue",
+      "pull_request": "Pull request",
+      "release": "Release",
+      "ci": "CI run"
+    },
+    "action": {
+      "keep": "Leave in the inbox",
+      "archive": "Archive",
+      "move": "Move to a folder",
+      "mark_read": "Mark as read"
+    },
+    "place": {
+      "first": "At the top, before all other rules",
+      "last": "At the end"
+    },
+    "decided": "Decided by a rule",
+    "fromMessage": "Always do this with mails like this one",
+    "form": {
+      "newTitle": "New rule",
+      "changeTitle": "Change rule",
+      "text": "Choose which mail the rule matches and what it proposes.",
+      "save": "Save rule",
+      "done": "The rule is saved.",
+      "conditions": "Conditions",
+      "conditionsHint": "Fill in at least one. All that you fill in must match. Upper and lower case do not matter.",
+      "addressHint": "Enter an address, or a domain such as example.com, which also covers its subdomains.",
+      "reasonHint": "Enter one reason GitHub names, for example mention or review_requested.",
+      "place": "Place in the order",
+      "noCondition": "Fill in at least one condition.",
+      "noOwner": "Enter the owner of the repository too.",
+      "noMailbox": "Choose a mailbox first, because a folder belongs to one.",
+      "noFolder": "Choose a folder."
+    },
+    "preview": {
+      "title": "Matching mail",
+      "incomplete": "Fill in a condition to see which mail matches.",
+      "matches": "{count} mail of the last 7 days matches. | {count} mails of the last 7 days match.",
+      "earlier": "{count} of them is decided by an earlier rule. | {count} of them are decided by an earlier rule.",
+      "note": "The recipient and the kind of GitHub mail are only known for mail that arrived after this version."
+    },
+    "folder": {
+      "new": "New folder",
+      "name": "Name of the new folder",
+      "parent": "Inside",
+      "top": "No other folder",
+      "create": "Create folder",
+      "done": "The folder is created."
+    },
+    "suggestions": {
+      "title": "Suggested rules",
+      "why": "You decided this way {count} times:",
+      "add": "Add rule",
+      "refuse": "Do not suggest again",
+      "refused": "This rule is not suggested again."
+    },
+    "github": {
+      "action": "Set up GitHub",
+      "title": "Rules for GitHub mail",
+      "text": "Mail about your own repositories goes to a folder. Releases of others stay in the inbox.",
+      "add": "Add these rules",
+      "accounts": "Your own accounts",
+      "accountsHint": "Enter up to {max} account or organization names, separated by commas.",
+      "planned": "These rules are added at the end of the list",
+      "added": "These rules are added already:",
+      "done": "The rules are added.",
+      "incomplete": "Enter your account names and choose a folder.",
+      "noMailbox": "Connect a mailbox first, under Mailboxes.",
+      "noMove": "The server of this mailbox cannot move mail, because it lacks the IMAP command for it. These rules need it."
     }
   }
 }

@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
-import { Archive, ChevronRight, MailOpen } from '@lucide/vue'
+import { Archive, CheckCheck, ChevronRight, MailOpen } from '@lucide/vue'
 import type { ActionKind, DayList } from '@mail-manager/api-client'
 
 // The automatic messages of one mailing list, collapsed until the person opens them.
@@ -20,6 +20,14 @@ function start(kind: Extract<ActionKind, 'archive' | 'mark_read'>) {
     const ids = messages.filter((message) => message.in_inbox).map((message) => message.id)
     return { kind, ids, kinds: { [kind]: ids.length } }
   }, t('bulk.nothingInInbox'))
+}
+
+function confirmAll() {
+  const { date, list } = props
+  void bulk.prepare(async () => {
+    const messages = await walkPages((cursor) => read(date, { list_id: list.list_id }, batchSize, cursor))
+    return { kind: 'confirm', ...openProposals(messages) }
+  }, t('bulk.nothingOpen'))
 }
 </script>
 
@@ -51,6 +59,17 @@ function start(kind: Extract<ActionKind, 'archive' | 'mark_read'>) {
         </button>
       </h3>
       <div v-if="list.in_inbox > 0" class="flex flex-wrap gap-2">
+        <UiButton
+          v-if="list.open_proposals > 0"
+          size="sm"
+          class="max-md:h-11"
+          :disabled="bulk.busy.value"
+          @click="confirmAll"
+        >
+          <CheckCheck aria-hidden="true" />
+          {{ t('day.group.confirmAll') }}
+          <span class="sr-only">{{ list.list_id }}</span>
+        </UiButton>
         <UiButton
           variant="outline"
           size="sm"

@@ -4,8 +4,9 @@ import { CheckCheck } from '@lucide/vue'
 import type { DayList, Group } from '@mail-manager/api-client'
 
 // One group of a day. The automatic messages show each mailing list as one entry of its own, and
-// the rest below. A group reads its messages only when it has some. A message that needs the person
-// never has a proposal, so that group offers no "Confirm all".
+// the rest below. A group reads its messages only when it has some. "Confirm all" also walks the
+// lists with open proposals. The model proposes nothing for a message that needs the person, a rule
+// may, and that group offers no "Confirm all".
 const props = defineProps<{ date: string; group: Group; count: number; lists?: DayList[] }>()
 const openLists = defineModel<string[]>('openLists', { default: () => [] })
 const { t } = useI18n()
@@ -17,6 +18,12 @@ const id = useId()
 // The messages of lists are not part of the list of a category.
 const loose = computed(() => props.count - (props.lists ?? []).reduce((sum, list) => sum + list.count, 0))
 const title = computed(() => t(`group.${props.group}`))
+const confirmable = computed(
+  () =>
+    props.group !== 'not_summarized' &&
+    props.group !== 'needs_you' &&
+    (loose.value > 0 || (props.lists ?? []).some((list) => list.open_proposals > 0)),
+)
 
 function toggle(listId: string, open: boolean) {
   openLists.value = open ? [...openLists.value, listId] : openLists.value.filter((value) => value !== listId)
@@ -25,7 +32,12 @@ function toggle(listId: string, open: boolean) {
 function confirmAll() {
   const { date, group } = props
   void bulk.prepare(async () => {
-    const messages = await walkPages((cursor) => read(date, { category: group }, batchSize, cursor))
+    const messages = await walkGroup(
+      (filter, cursor) => read(date, filter, batchSize, cursor),
+      group,
+      loose.value,
+      props.lists ?? [],
+    )
     return { kind: 'confirm', ...openProposals(messages) }
   }, t('bulk.nothingOpen'))
 }
@@ -39,7 +51,7 @@ function confirmAll() {
         <UiBadge variant="secondary" class="ml-1 align-middle">{{ number(count) }}</UiBadge>
       </h2>
       <UiButton
-        v-if="loose > 0 && group !== 'not_summarized' && group !== 'needs_you'"
+        v-if="confirmable"
         variant="outline"
         size="sm"
         class="max-md:h-11"

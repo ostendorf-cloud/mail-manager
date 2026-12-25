@@ -37,6 +37,16 @@ export type CleanupState = Schemas['CleanupState']
 export type CleanupSample = Schemas['CleanupSample']
 export type ReplyProposal = Schemas['ReplyProposal']
 export type Draft = Schemas['Draft']
+export type Category = Schemas['Category']
+export type GitHubKind = Schemas['GitHubKind']
+export type Rule = Schemas['Rule']
+export type RuleInput = Schemas['RuleInput']
+export type RuleCreate = Schemas['RuleCreate']
+export type RulePlace = Schemas['RulePlace']
+export type RuleAction = Schemas['RuleAction']
+export type RulePreview = Schemas['RulePreview']
+export type RulePreviewRequest = Schemas['RulePreviewRequest']
+export type RuleSuggestion = Schemas['RuleSuggestion']
 
 // The values of the enums of the contract. `satisfies` fails the type check when one is wrong.
 export const groups = [
@@ -55,6 +65,15 @@ export const actionStates = [
   'dismissed',
   'obsolete',
 ] as const satisfies readonly ActionState[]
+export const categories = [
+  'needs_you',
+  'info',
+  'newsletter',
+  'automated',
+] as const satisfies readonly Category[]
+export const gitHubKinds = ['issue', 'pull_request', 'release', 'ci'] as const satisfies readonly GitHubKind[]
+export const ruleActions = ['keep', 'archive', 'move', 'mark_read'] as const satisfies readonly RuleAction[]
+export const rulePlaces = ['first', 'last'] as const satisfies readonly RulePlace[]
 export const mailboxStates = ['active', 'sign_in_failed'] as const satisfies readonly MailboxState[]
 export const securities = ['tls', 'starttls'] as const satisfies readonly Security[]
 export const cleanupKinds = [

@@ -11,6 +11,7 @@
     "toggle": "Seitenleiste umschalten",
     "today": "Heute",
     "cleanup": "Aufräumen",
+    "rules": "Regeln",
     "mailboxes": "Postfächer",
     "settings": "Einstellungen"
   },
@@ -219,7 +220,7 @@
     "done": "erledigt",
     "failed": "fehlgeschlagen",
     "dismissed": "verworfen",
-    "obsolete": "überholt, die Mail hat sich geändert"
+    "obsolete": "gilt nicht mehr"
   },
   "message": {
     "title": "Nachricht",
@@ -267,6 +268,7 @@
       "running": "Für diese Nachricht läuft noch eine Aktion.",
       "gone": "Die Mail liegt nicht mehr im Posteingang, deshalb gibt es hier nichts zu tun."
     },
+    "to": "An",
     "reply": {
       "title": "Antworten",
       "note": "Hinweis an das Modell",
@@ -348,7 +350,7 @@
     "remove": {
       "action": "Postfach entfernen",
       "title": "Postfach {name} entfernen?",
-      "text": "mail-manager löscht die dazu gespeicherten Nachrichten, Zusammenfassungen und Aktionen. Die Mail bei deinem Anbieter bleibt, wie sie ist.",
+      "text": "mail-manager löscht die dazu gespeicherten Nachrichten, Zusammenfassungen und Aktionen und die Regeln dieses Postfachs. Die Mail bei deinem Anbieter bleibt, wie sie ist.",
       "done": "Das Postfach ist entfernt."
     },
     "senderAddress": "Absenderadresse",
@@ -385,7 +387,7 @@
     },
     "delete": {
       "title": "Konto löschen",
-      "text": "mail-manager löscht dein Konto, deine Postfächer, die gespeicherten Nachrichten und jede Sitzung. Die Mail bei deinem Anbieter bleibt, wie sie ist.",
+      "text": "mail-manager löscht dein Konto, deine Postfächer, deine Regeln, die gespeicherten Nachrichten und jede Sitzung. Die Mail bei deinem Anbieter bleibt, wie sie ist.",
       "action": "Konto löschen",
       "confirmTitle": "Dein Konto endgültig löschen?"
     }
@@ -436,6 +438,113 @@
       "modelUnavailable": "Das Modell hat nicht geantwortet. Versuche es in ein paar Minuten erneut.",
       "modelUnusable": "Die Antwort des Modells ist nicht brauchbar. Lass neu vorschlagen oder ändere deinen Hinweis.",
       "ruleLimit": "Du hast 200 Regeln, mehr geht nicht. Lösche zuerst eine."
+    }
+  },
+  "rules": {
+    "intro": "Sortiere Mail nach festen Bedingungen. Eine Regel schlägt nur vor: Nichts wird verschoben, bevor du es bestätigst.",
+    "empty": {
+      "title": "Noch keine Regeln",
+      "text": "Eine Regel sagt, was eine Mail ist und was dafür vorgeschlagen wird. Lege eine an oder beginne mit den Regeln für GitHub-Mail."
+    },
+    "new": "Neue Regel",
+    "list": "Deine Regeln",
+    "order": "Die erste Regel, die auf eine Mail passt, entscheidet.",
+    "number": "Regel {number}",
+    "up": "Nach oben",
+    "upNamed": "Regel {number} nach oben schieben",
+    "down": "Nach unten",
+    "downNamed": "Regel {number} nach unten schieben",
+    "edit": "Bearbeiten",
+    "editNamed": "Regel {number} bearbeiten",
+    "delete": {
+      "action": "Löschen",
+      "named": "Regel {number} löschen",
+      "title": "Diese Regel löschen?",
+      "text": "Ihre offenen Vorschläge gelten dann nicht mehr. Die Mail in deinem Postfach bleibt, wo sie ist.",
+      "done": "Die Regel ist gelöscht."
+    },
+    "then": "Dann",
+    "anyMailbox": "Jedes Postfach",
+    "anyKind": "Jede Art",
+    "condition": {
+      "sender": "Absender",
+      "recipient": "Empfänger",
+      "subject": "Betreff enthält",
+      "list": "Mailingliste",
+      "owner": "GitHub-Eigentümer",
+      "repository": "GitHub-Repository",
+      "reason": "Grund bei GitHub",
+      "kind": "GitHub-Mail über"
+    },
+    "kind": {
+      "issue": "Issue",
+      "pull_request": "Pull Request",
+      "release": "Release",
+      "ci": "CI-Lauf"
+    },
+    "action": {
+      "keep": "Im Posteingang lassen",
+      "archive": "Archivieren",
+      "move": "In einen Ordner verschieben",
+      "mark_read": "Als gelesen markieren"
+    },
+    "place": {
+      "first": "Ganz oben, vor allen anderen Regeln",
+      "last": "Am Ende"
+    },
+    "decided": "Von einer Regel entschieden",
+    "fromMessage": "Mit solchen Mails immer so verfahren",
+    "form": {
+      "newTitle": "Neue Regel",
+      "changeTitle": "Regel ändern",
+      "text": "Wähle, auf welche Mail die Regel passt und was sie vorschlägt.",
+      "save": "Regel speichern",
+      "done": "Die Regel ist gespeichert.",
+      "conditions": "Bedingungen",
+      "conditionsHint": "Fülle mindestens eine aus. Alle ausgefüllten müssen passen. Groß- und Kleinschreibung spielt keine Rolle.",
+      "addressHint": "Trage eine Adresse ein oder eine Domain wie example.com, die auch ihre Subdomains umfasst.",
+      "reasonHint": "Trage einen Grund ein, den GitHub nennt, zum Beispiel mention oder review_requested.",
+      "place": "Platz in der Reihenfolge",
+      "noCondition": "Fülle mindestens eine Bedingung aus.",
+      "noOwner": "Trage auch den Eigentümer des Repositorys ein.",
+      "noMailbox": "Wähle zuerst ein Postfach, weil ein Ordner zu einem gehört.",
+      "noFolder": "Wähle einen Ordner."
+    },
+    "preview": {
+      "title": "Passende Mail",
+      "incomplete": "Fülle eine Bedingung aus, um die passende Mail zu sehen.",
+      "matches": "{count} Mail der letzten 7 Tage passt. | {count} Mails der letzten 7 Tage passen.",
+      "earlier": "Über {count} davon entscheidet eine frühere Regel. | Über {count} davon entscheidet eine frühere Regel.",
+      "note": "Empfänger und Art der GitHub-Mail sind nur bei Mail bekannt, die nach dieser Version angekommen ist."
+    },
+    "folder": {
+      "new": "Neuer Ordner",
+      "name": "Name des neuen Ordners",
+      "parent": "Innerhalb von",
+      "top": "Keinem anderen Ordner",
+      "create": "Ordner anlegen",
+      "done": "Der Ordner ist angelegt."
+    },
+    "suggestions": {
+      "title": "Vorgeschlagene Regeln",
+      "why": "So hast du {count}-mal entschieden:",
+      "add": "Regel übernehmen",
+      "refuse": "Nicht mehr vorschlagen",
+      "refused": "Diese Regel wird nicht mehr vorgeschlagen."
+    },
+    "github": {
+      "action": "GitHub einrichten",
+      "title": "Regeln für GitHub-Mail",
+      "text": "Mail zu deinen eigenen Repositorys geht in einen Ordner. Releases von anderen bleiben im Posteingang.",
+      "add": "Diese Regeln anlegen",
+      "accounts": "Deine eigenen Konten",
+      "accountsHint": "Trage bis zu {max} Namen von Konten oder Organisationen ein, durch Kommas getrennt.",
+      "planned": "Diese Regeln kommen ans Ende der Liste",
+      "added": "Diese Regeln sind schon angelegt:",
+      "done": "Die Regeln sind angelegt.",
+      "incomplete": "Trage deine Kontonamen ein und wähle einen Ordner.",
+      "noMailbox": "Verbinde zuerst unter Postfächer ein Postfach.",
+      "noMove": "Der Server dieses Postfachs kann keine Mail verschieben, weil ihm der IMAP-Befehl dafür fehlt. Diese Regeln brauchen ihn."
     }
   }
 }

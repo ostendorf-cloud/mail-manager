@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Elastic-2.0
 
 import { useInfiniteQuery, useQuery } from '@pinia/colada'
-import type { MessagePage } from '@mail-manager/api-client'
+import type { MessagePage, RulePreviewRequest } from '@mail-manager/api-client'
 import type { MaybeRefOrGetter } from 'vue'
 
 // Every server read of the app. The first part of each key is a root that the mutations and the
@@ -189,5 +189,32 @@ export function useUnsubscribeQuery(senderId: MaybeRefOrGetter<string>, wanted: 
           signal,
         }),
       ),
+  })
+}
+
+export function useRulesQuery() {
+  const { $api } = useNuxtApp()
+  return useQuery({
+    key: () => ['rules'],
+    query: async ({ signal }) => body(await $api.GET('/v1/rules', { signal })).items,
+  })
+}
+
+export function useSuggestionsQuery() {
+  const { $api } = useNuxtApp()
+  return useQuery({
+    key: () => ['rule-suggestions'],
+    query: async ({ signal }) => body(await $api.GET('/v1/rule-suggestions', { signal })).items,
+  })
+}
+
+/** What a rule would match. Nothing is read without one. */
+export function useRulePreviewQuery(request: MaybeRefOrGetter<RulePreviewRequest | null>) {
+  const { $api } = useNuxtApp()
+  return useQuery({
+    key: () => ['rules', 'preview', JSON.stringify(toValue(request))],
+    enabled: () => toValue(request) !== null,
+    query: async ({ signal }) =>
+      body(await $api.POST('/v1/rules/preview', { body: toValue(request)!, signal })),
   })
 }

@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
-import { Archive, CircleAlert, FolderInput, MailOpen } from '@lucide/vue'
+import { Archive, CircleAlert, FolderInput, ListFilter, MailOpen } from '@lucide/vue'
 import type { ActionKind, Mailbox, Message } from '@mail-manager/api-client'
 
 // The actions of the person's own choice on one message.
@@ -23,6 +23,9 @@ const options = computed(() => [
 // A decided action that the server has not finished yet. A second one is refused.
 const running = computed(() => props.message.action?.state === 'confirmed')
 const busy = computed(() => actOnMessage.isLoading.value || running.value)
+
+const ruling = ref(false)
+const rule = computed(() => ruleFromMessage(props.message))
 
 async function act(kind: ActionKind) {
   try {
@@ -97,5 +100,16 @@ async function act(kind: ActionKind) {
         </UiButton>
       </form>
     </template>
+    <div>
+      <UiButton
+        variant="outline"
+        class="h-auto min-h-9 whitespace-normal max-md:min-h-11"
+        @click="ruling = true"
+      >
+        <ListFilter aria-hidden="true" />
+        {{ t('rules.fromMessage') }}
+      </UiButton>
+    </div>
+    <RuleDialog v-if="ruling" v-model:open="ruling" :initial="rule" />
   </section>
 </template>

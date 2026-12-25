@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: Elastic-2.0
 
-import type { ActionKind, Message, MessagePage, Result, ResultCode } from '@mail-manager/api-client'
+import type {
+  ActionKind,
+  DayList,
+  Group,
+  Message,
+  MessagePage,
+  Result,
+  ResultCode,
+} from '@mail-manager/api-client'
 
 // Actions on many messages. A group can hold several hundred, the list of messages is paged and a
 // call that changes something takes at most 100 ids.
@@ -21,6 +29,23 @@ export async function walkPages(read: (cursor?: string) => Promise<MessagePage>)
     if (cursor !== undefined) seen.add(cursor)
   } while (cursor !== undefined)
   return [...items.values()]
+}
+
+/**
+ * The messages of a group and of the lists shown in it that have open proposals, so one click
+ * confirms them all.
+ */
+export async function walkGroup(
+  read: (filter: { category: Group } | { list_id: string }, cursor?: string) => Promise<MessagePage>,
+  group: Group,
+  loose: number,
+  lists: DayList[],
+): Promise<Message[]> {
+  const items = loose > 0 ? await walkPages((cursor) => read({ category: group }, cursor)) : []
+  for (const list of lists.filter((entry) => entry.open_proposals > 0)) {
+    items.push(...(await walkPages((cursor) => read({ list_id: list.list_id }, cursor))))
+  }
+  return items
 }
 
 /** The open proposals of the messages: the ids of the actions and how many of each kind. */

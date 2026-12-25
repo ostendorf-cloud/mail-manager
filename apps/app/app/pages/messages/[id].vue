@@ -78,6 +78,16 @@ const back = computed(() =>
               <bdi>{{ message.github_reason }}</bdi>
             </dd>
           </template>
+          <template v-if="message.github_kind">
+            <dt class="text-muted-foreground">{{ t('rules.condition.kind') }}</dt>
+            <dd>{{ t(`rules.kind.${message.github_kind}`) }}</dd>
+          </template>
+          <template v-if="message.recipients.length > 0">
+            <dt class="text-muted-foreground">{{ t('message.to') }}</dt>
+            <dd class="break-all">
+              <bdi v-for="address in message.recipients" :key="address" class="block">{{ address }}</bdi>
+            </dd>
+          </template>
           <template v-if="message.category">
             <dt class="text-muted-foreground">{{ t('message.group') }}</dt>
             <dd>{{ t(`group.${message.category}`) }}</dd>
@@ -103,6 +113,7 @@ const back = computed(() =>
           </p>
         </section>
 
+        <RuleMark :message="message" />
         <ActionStatus
           v-if="message.action"
           :action="message.action"
