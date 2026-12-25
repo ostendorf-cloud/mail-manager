@@ -121,7 +121,7 @@ func TestReadAMail(t *testing.T) {
 				t.Error("reading marked the mail as read")
 			}
 			folders, err := s.Folders()
-			want := []Folder{{Name: mailstub.Archive, Archive: true}, {Name: mailstub.Invoices}, {Name: mailstub.Trash, Trash: true}}
+			want := []Folder{{Name: mailstub.Archive, Archive: true}, {Name: mailstub.Drafts, Drafts: true}, {Name: mailstub.Invoices}, {Name: mailstub.Trash, Trash: true}}
 			if diff := cmp.Diff(want, folders); err != nil || diff != "" {
 				t.Errorf("%v %s", err, diff)
 			}

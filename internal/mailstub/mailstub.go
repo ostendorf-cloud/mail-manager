@@ -18,6 +18,7 @@ import (
 	"log"
 	"math/big"
 	"net"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -40,6 +41,8 @@ type Options struct {
 	NoMove bool
 	// NoTrash leaves out the folder for deleted mail.
 	NoTrash bool
+	// NoDrafts leaves out the folder of drafts.
+	NoDrafts bool
 	// Addr is where the server listens, 127.0.0.1:0 when empty.
 	Addr string
 }
@@ -64,6 +67,22 @@ type Server struct {
 	onLogin func()
 	moves   int // Moves left before the connection drops, 0 for no drop.
 	fetches int // The same for fetches.
+	appends int // The same for appends.
+	saved   []Saved
+}
+
+// Saved is a mail that a client appended.
+type Saved struct {
+	Folder string
+	Raw    []byte
+	Flags  []imap.Flag
+}
+
+// Saved lists what clients appended, the oldest first.
+func (s *Server) Saved() []Saved {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.saved)
 }
 
 // Refuse answers every sign-in with NO and the code, until the code is "".
@@ -94,6 +113,13 @@ func (s *Server) DropAtFetch(n int) {
 	s.fetches = n
 }
 
+// DropAtAppend cuts the connection instead of the answer to the n-th APPEND from now, once.
+func (s *Server) DropAtAppend(n int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.appends = n
+}
+
 // drops counts a command down and reports whether the connection drops instead of it.
 func (s *Server) drops(left *int) bool {
 	s.mu.Lock()
@@ -111,6 +137,7 @@ const (
 	Archive  = "Archive"
 	Invoices = "Invoices"
 	Trash    = "Trash"
+	Drafts   = "Drafts"
 )
 
 func certificate(hosts []string) (tls.Certificate, []byte, error) {
@@ -155,6 +182,9 @@ func Start(o Options) (*Server, error) {
 	folders := []string{Inbox, Archive, Invoices}
 	if !o.NoTrash {
 		folders = append(folders, Trash)
+	}
+	if !o.NoDrafts {
+		folders = append(folders, Drafts)
 	}
 	for _, f := range folders {
 		if err := s.CreateFolder(f); err != nil {
@@ -278,6 +308,24 @@ func (s *session) Fetch(w *imapserver.FetchWriter, numSet imap.NumSet, options *
 	return s.UserSession.Fetch(w, numSet, options)
 }
 
+// Append implements imapserver.Session and keeps what arrived.
+func (s *session) Append(folder string, r imap.LiteralReader, options *imap.AppendOptions) (*imap.AppendData, error) {
+	raw, err := io.ReadAll(r)
+	if err != nil {
+		return nil, err
+	}
+	if s.stub.drops(&s.stub.appends) {
+		return nil, s.conn.NetConn().Close()
+	}
+	data, err := s.UserSession.Append(folder, literal{bytes.NewReader(raw)}, options)
+	if err == nil {
+		s.stub.mu.Lock()
+		defer s.stub.mu.Unlock()
+		s.stub.saved = append(s.stub.saved, Saved{Folder: folder, Raw: raw, Flags: options.Flags})
+	}
+	return data, err
+}
+
 // Close implements imapserver.Session, also for a connection that never signed in.
 func (s *session) Close() error {
 	if s.UserSession == nil {
@@ -321,6 +369,8 @@ func (s *session) List(w *imapserver.ListWriter, _ string, patterns []string, _ 
 			data.Attrs = []imap.MailboxAttr{imap.MailboxAttrArchive}
 		case Trash:
 			data.Attrs = []imap.MailboxAttr{imap.MailboxAttrTrash}
+		case Drafts:
+			data.Attrs = []imap.MailboxAttr{imap.MailboxAttrDrafts}
 		}
 		if err := w.WriteList(data); err != nil {
 			return err

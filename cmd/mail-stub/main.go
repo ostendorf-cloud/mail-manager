@@ -81,6 +81,13 @@ func complete(w http.ResponseWriter, r *http.Request) {
 		Messages []struct {
 			Content string `json:"content"`
 		} `json:"messages"`
+		ResponseFormat struct {
+			JSONSchema struct {
+				Schema struct {
+					Properties map[string]any `json:"properties"`
+				} `json:"schema"`
+			} `json:"json_schema"`
+		} `json:"response_format"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&request); err != nil || len(request.Messages) == 0 {
 		http.Error(w, "bad request", http.StatusBadRequest)
@@ -96,6 +103,10 @@ func complete(w http.ResponseWriter, r *http.Request) {
 			answer = a.answer
 			break
 		}
+	}
+	// A request for a reply asks for another object.
+	if _, ok := request.ResponseFormat.JSONSchema.Schema.Properties["reply"]; ok {
+		answer = map[string]any{"reply": "Hello,\n\nthank you for your mail. Thursday at [...] suits me.\n\nKind regards"}
 	}
 	content, err := json.Marshal(answer)
 	if err != nil {

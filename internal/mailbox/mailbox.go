@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Elastic-2.0
 
-// Package mailbox reads a mailbox by IMAP and marks mails as read or moves them into another
-// folder. It never expunges or sends, and it deletes only by moving to the trash.
+// Package mailbox reads a mailbox by IMAP, marks mails as read or moves them into another folder
+// and writes drafts of replies. It never expunges or sends, and it deletes only by moving to the
+// trash.
 //
 // No type of the IMAP library leaves the package. No error holds text of the server, because it
 // could repeat an address or a subject.
@@ -39,6 +40,8 @@ var (
 	ErrGone           = errors.New("the mail is no longer there")
 	ErrMoveMissing    = errors.New("the server cannot move mail")
 	ErrFailed         = errors.New("the server refused the command")
+	ErrNoDrafts       = errors.New("the drafts folder is not there")
+	ErrUnconfirmed    = errors.New("the connection ended while the draft was saved")
 )
 
 // CodeInternal is the code of an error that is not one of this package.
@@ -49,7 +52,7 @@ func Code(err error) string {
 	for code, target := range map[string]error{
 		"connect_failed": ErrConnect, "host_not_allowed": ErrHostNotAllowed, "tls_failed": ErrTLS, "sign_in_failed": ErrSignIn,
 		"inbox_unavailable": ErrInbox, "message_gone": ErrGone, "move_not_supported": ErrMoveMissing,
-		"mailbox_unavailable": ErrFailed,
+		"mailbox_unavailable": ErrFailed, "drafts_unknown": ErrNoDrafts, "draft_unconfirmed": ErrUnconfirmed,
 	} {
 		if errors.Is(err, target) {
 			return code
@@ -237,6 +240,8 @@ type Folder struct {
 	Archive bool
 	// Trash marks the folder with the special use \Trash.
 	Trash bool
+	// Drafts marks the folder with the special use \Drafts.
+	Drafts bool
 }
 
 // Folders lists the folders a mail can be moved to.
@@ -255,9 +260,10 @@ func (s *Session) Folders() ([]Folder, error) {
 		}
 		archive := slices.Contains(l.Attrs, imap.MailboxAttrArchive)
 		trash := slices.Contains(l.Attrs, imap.MailboxAttrTrash)
-		// The archive and the trash are kept also when they come late.
-		if len(folders) < maxFolders || archive || trash {
-			folders = append(folders, Folder{Name: l.Mailbox, Archive: archive, Trash: trash})
+		drafts := slices.Contains(l.Attrs, imap.MailboxAttrDrafts)
+		// The folders with a special use that matters here are kept also when they come late.
+		if len(folders) < maxFolders || archive || trash || drafts {
+			folders = append(folders, Folder{Name: l.Mailbox, Archive: archive, Trash: trash, Drafts: drafts})
 		}
 		if len(folders) > 2*maxFolders {
 			break
