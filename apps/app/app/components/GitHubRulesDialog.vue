@@ -43,7 +43,8 @@ const options = computed(() => boxes.value.map((box) => ({ value: box.id, label:
 
 async function submit() {
   failure.value = null
-  problem.value = ready.value ? null : messageKey('rules.github.incomplete')
+  if (names.value.length > maxAccounts) problem.value = messageKey('rules.github.tooMany')
+  else problem.value = ready.value ? null : messageKey('rules.github.incomplete')
   if (problem.value || !mailbox.value?.move_supported) return
   const done = new Set(added.value.map((rule) => JSON.stringify(rule)))
   try {
@@ -73,7 +74,7 @@ async function submit() {
   >
     <UiAlert v-if="problem" variant="destructive" role="alert">
       <CircleAlert />
-      <UiAlertDescription>{{ t(problem) }}</UiAlertDescription>
+      <UiAlertDescription>{{ t(problem, { max: maxAccounts }) }}</UiAlertDescription>
     </UiAlert>
     <UiAlert v-if="failure && added.length > 0" role="alert">
       <CircleAlert />

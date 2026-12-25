@@ -460,7 +460,7 @@
       "action": "Löschen",
       "named": "Regel {number} löschen",
       "title": "Diese Regel löschen?",
-      "text": "Ihre offenen Vorschläge gelten dann nicht mehr. Die Mail in deinem Postfach bleibt, wo sie ist.",
+      "text": "Ihre offenen Vorschläge für Mail der letzten 7 Tage gelten dann nicht mehr. Ältere Vorschläge bleiben offen. Die Mail in deinem Postfach bleibt, wo sie ist.",
       "done": "Die Regel ist gelöscht."
     },
     "then": "Dann",
@@ -543,6 +543,7 @@
       "added": "Diese Regeln sind schon angelegt:",
       "done": "Die Regeln sind angelegt.",
       "incomplete": "Trage deine Kontonamen ein und wähle einen Ordner.",
+      "tooMany": "Trage höchstens {max} Kontonamen ein.",
       "noMailbox": "Verbinde zuerst unter Postfächer ein Postfach.",
       "noMove": "Der Server dieses Postfachs kann keine Mail verschieben, weil ihm der IMAP-Befehl dafür fehlt. Diese Regeln brauchen ihn."
     }

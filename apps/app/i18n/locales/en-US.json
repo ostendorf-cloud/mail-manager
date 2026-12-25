@@ -460,7 +460,7 @@
       "action": "Delete",
       "named": "Delete rule {number}",
       "title": "Delete this rule?",
-      "text": "Its open proposals no longer apply. The mail in your mailbox stays where it is.",
+      "text": "Its open proposals for mail of the last 7 days no longer apply. Older proposals stay open. The mail in your mailbox stays where it is.",
       "done": "The rule is deleted."
     },
     "then": "Then",
@@ -543,6 +543,7 @@
       "added": "These rules are added already:",
       "done": "The rules are added.",
       "incomplete": "Enter your account names and choose a folder.",
+      "tooMany": "Enter at most {max} account names.",
       "noMailbox": "Connect a mailbox first, under Mailboxes.",
       "noMove": "The server of this mailbox cannot move mail, because it lacks the IMAP command for it. These rules need it."
     }

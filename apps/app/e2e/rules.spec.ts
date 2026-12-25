@@ -77,6 +77,40 @@ test('rules are added, put in order, changed and deleted', async ({ page }) => {
   await expect(rules).toHaveCount(1)
 })
 
+test.describe('failures', () => {
+  test.use({ allowStatuses: [401, 500] })
+
+  test('suggestions that do not load are an error, not an empty list', async ({ page }) => {
+    await page.route(`${apiOrigin}/v1/rule-suggestions`, (route) =>
+      route.fulfill({
+        status: 500,
+        headers: {
+          'Access-Control-Allow-Origin': process.env.E2E_APP_ORIGIN!,
+          'Access-Control-Allow-Credentials': 'true',
+        },
+        json: { title: 'Failed', status: 500, code: 'internal' },
+      }),
+    )
+    await page.goto('/en-US/rules')
+    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible()
+    await expect(page.getByText('No rules yet')).toBeHidden()
+  })
+})
+
+test('the trash is no folder for a rule', async ({ page }) => {
+  await page.goto('/en-US/rules')
+  await page.getByRole('button', { name: 'New rule' }).click()
+  const dialog = page.getByRole('dialog', { name: 'New rule' })
+  await dialog.getByLabel('Sender').fill('jamie@example.com')
+  await dialog.getByLabel('Mailbox').selectOption({ index: 1 })
+  await dialog.getByLabel('Then').selectOption('move')
+  const folder = dialog.getByLabel('Folder', { exact: true })
+  await expect(folder.getByRole('option', { name: 'Invoices' })).toBeAttached()
+  await expect(folder.getByRole('option', { name: 'Trash' })).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'New folder' }).click()
+  await expect(dialog.getByLabel('Inside').getByRole('option', { name: 'Trash' })).toHaveCount(0)
+})
+
 for (const [button, message, left] of [
   ['Add rule', 'The rule is saved.', 1],
   ['Do not suggest again', 'This rule is not suggested again.', 0],
@@ -109,6 +143,16 @@ test('the GitHub rules are shown before they are added', async ({ page, request 
     'other',
     'release',
   ])
+})
+
+test('more accounts than the GitHub rules take are named as the problem', async ({ page }) => {
+  await page.goto('/en-US/rules')
+  await page.getByRole('button', { name: 'Set up GitHub' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Rules for GitHub mail' })
+  await dialog.getByLabel('Your own accounts').fill('a b c d e f g h i j k')
+  await dialog.getByLabel('Folder', { exact: true }).selectOption('Travel')
+  await dialog.getByRole('button', { name: 'Add these rules' }).click()
+  await expect(dialog.getByRole('alert')).toContainText('Enter at most 10 account names.')
 })
 
 test('without moving, the GitHub rules say why they cannot be used', async ({ page, request }) => {

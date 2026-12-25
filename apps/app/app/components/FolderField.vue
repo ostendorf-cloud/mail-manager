@@ -11,8 +11,10 @@ const notify = useNotify()
 const { createFolder } = useMutations()
 
 const folders = useFoldersQuery(() => props.mailboxId)
+// A rule never deletes, so the trash is neither a target nor a place for a new folder.
+const offered = computed(() => (folders.data.value?.items ?? []).filter((folder) => !folder.trash))
 const names = computed(() => {
-  const listed = folders.data.value?.items.map((folder) => folder.name) ?? []
+  const listed = offered.value.map((folder) => folder.name)
   return [...new Set([...listed, ...(model.value ? [model.value] : [])])]
 })
 const options = computed(() => [
@@ -21,7 +23,7 @@ const options = computed(() => [
 ])
 const parents = computed(() => [
   { value: '', label: t('rules.folder.top') },
-  ...(folders.data.value?.items ?? []).map((folder) => ({ value: folder.name, label: folder.name })),
+  ...offered.value.map((folder) => ({ value: folder.name, label: folder.name })),
 ])
 
 const adding = ref(false)

@@ -16,7 +16,11 @@ const mailboxesQuery = useMailboxesQuery()
 const rules = computed(() => rulesQuery.data.value ?? [])
 const suggestions = computed(() => suggestionsQuery.data.value ?? [])
 const mailboxes = computed(() => mailboxesQuery.data.value ?? [])
-const status = useViewState(rulesQuery, () => rules.value.length + suggestions.value.length)
+// "No rules yet" is only true when the suggestions are read too.
+const status = computed(() => {
+  const found = pickViewStatus(rulesQuery.status.value, rules.value.length + suggestions.value.length)
+  return found === 'empty' ? pickViewStatus(suggestionsQuery.status.value, 0) : found
+})
 const error = computed(
   () => rulesQuery.error.value ?? suggestionsQuery.error.value ?? mailboxesQuery.error.value,
 )
