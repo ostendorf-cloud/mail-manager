@@ -4,14 +4,27 @@ The skills apply and are not repeated here.
 
 Ask the user by the skill `ask-user`: through the question tool, not as text at the end of a message. A run without a person returns the question and does not guess.
 
-Fill in one sentence about the repository. `CONCEPT.md` says what it does and what it leaves out.
+A self-hosted service that shows a mailbox day by day, with summaries and proposals from a model. `CONCEPT.md` says what it does and what it leaves out.
 
 ## Commands
 
 - `task setup`: install the pinned tools and switch on the git hooks.
 - `task check`: every check, in parallel. `task --list` names them, one `check:<name>` each.
-- `task fmt`: format the Python code.
-- `task gitignore:sync`: render the managed region of the `.gitignore` again.
+- `task dev`, `task up`: run it locally, see `docs/01.getting-started`.
+- `task generate`: the Go server code, the queries and the TypeScript client.
+- `task model-check`: ask a configured model about invented mails. Not part of `check`.
+
+## Components
+
+A change to a feature touches each that applies: `api/openapi.yaml`, `internal/`, `apps/app` in `en-US` and `de-DE`, `compose.yaml`, the stubs in `cmd/`, `docs/` and `docs/de/`.
+
+## Constraints
+
+- No body of a mail is stored or logged. No log, metric or error holds an address, subject, summary, folder name or secret.
+- The output of the model is only ever a proposal.
+- Every table with `user_id` needs a row-level security policy.
+- Call MOVE only when the server has the capability. Without it the library copies and expunges, which can remove other mail.
+- No code path deletes, expunges or sends a mail.
 
 ## Rules
 
