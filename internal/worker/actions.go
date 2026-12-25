@@ -195,15 +195,15 @@ func (w *Worker) act(ctx context.Context, session *mailbox.Session, inbox mailbo
 	var done func(*sqlcgen.Queries) error
 	switch action.Kind {
 	case "mark_read":
-		err = session.MarkRead(uid)
+		err = session.MarkRead([]uint32{uid})
 		done = func(q *sqlcgen.Queries) error { return q.SetMessagesSeen(ctx, params) }
 	case "archive":
 		if box.ArchiveFolder == nil {
 			return w.finish(ctx, c, "failed", "archive_unknown", nil)
 		}
-		err, done = session.Move(uid, *box.ArchiveFolder), moved
+		err, done = session.Move([]uint32{uid}, *box.ArchiveFolder), moved
 	case "move":
-		err, done = session.Move(uid, *action.TargetFolder), moved
+		err, done = session.Move([]uint32{uid}, *action.TargetFolder), moved
 	default:
 		return w.finish(ctx, c, "failed", "invalid_request", nil)
 	}

@@ -16,6 +16,7 @@ import (
 	"os"
 	"os/signal"
 	"regexp"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -25,6 +26,36 @@ import (
 
 //go:embed mails
 var mails embed.FS
+
+// newsletter is delivered many times, so a mailbox has something to clean up.
+//
+//go:embed newsletter.eml
+var newsletter string
+
+const newsletters = 40
+
+// The senders of the newsletter, taken in turn.
+var publishers = []struct{ name, address, host string }{
+	{"Trail Weekly", "news@trail.example.com", "trail.example.com"},
+	{"Kitchen Letter", "hello@kitchen.example.org", "kitchen.example.org"},
+}
+
+// seedNewsletters spreads old mails over the last year. None is newer than a week, so the day page
+// does not show them.
+func seedNewsletters(s *mailstub.Server) error {
+	for i := range newsletters {
+		p := publishers[i%len(publishers)]
+		received := time.Now().AddDate(0, 0, -7-(newsletters-1-i)*9)
+		raw := strings.NewReplacer(
+			"{{name}}", p.name, "{{address}}", p.address, "{{host}}", p.host,
+			"{{number}}", strconv.Itoa(i+1), "{{date}}", received.Format(time.RFC1123Z),
+		).Replace(newsletter)
+		if _, err := s.Append(mailstub.Inbox, []byte(raw), received); err != nil {
+			return err
+		}
+	}
+	return nil
+}
 
 func env(name, fallback string) string {
 	if v := os.Getenv(name); v != "" {
@@ -76,6 +107,9 @@ func complete(w http.ResponseWriter, r *http.Request) {
 }
 
 func seed(s *mailstub.Server) error {
+	if err := seedNewsletters(s); err != nil {
+		return err
+	}
 	files, err := fs.Glob(mails, "mails/*.eml")
 	if err != nil {
 		return err

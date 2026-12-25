@@ -546,10 +546,10 @@ func TestReadOrMovedElsewhere(t *testing.T) {
 	if _, err := session.SelectInbox(false); err != nil {
 		t.Fatal(err)
 	}
-	if err := session.MarkRead(first); err != nil {
+	if err := session.MarkRead([]uint32{first}); err != nil {
 		t.Fatal(err)
 	}
-	if err := session.Move(second, mailstub.Archive); err != nil {
+	if err := session.Move([]uint32{second}, mailstub.Archive); err != nil {
 		t.Fatal(err)
 	}
 	e.sync()

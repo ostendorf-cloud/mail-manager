@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Elastic-2.0
 
-// Package mailbox reads a mailbox by IMAP and carries out the three actions on a mail: mark it
-// read, archive it and move it. It never deletes, expunges or sends.
+// Package mailbox reads a mailbox by IMAP and marks mails as read or moves them into another
+// folder. It never expunges or sends, and it deletes only by moving to the trash.
 //
 // No type of the IMAP library leaves the package. No error holds text of the server, because it
 // could repeat an address or a subject.
@@ -235,6 +235,8 @@ type Folder struct {
 	Name string
 	// Archive marks the folder with the special use \Archive.
 	Archive bool
+	// Trash marks the folder with the special use \Trash.
+	Trash bool
 }
 
 // Folders lists the folders a mail can be moved to.
@@ -252,9 +254,10 @@ func (s *Session) Folders() ([]Folder, error) {
 			continue
 		}
 		archive := slices.Contains(l.Attrs, imap.MailboxAttrArchive)
-		// The archive folder is kept also when it comes late.
-		if len(folders) < maxFolders || archive {
-			folders = append(folders, Folder{Name: l.Mailbox, Archive: archive})
+		trash := slices.Contains(l.Attrs, imap.MailboxAttrTrash)
+		// The archive and the trash are kept also when they come late.
+		if len(folders) < maxFolders || archive || trash {
+			folders = append(folders, Folder{Name: l.Mailbox, Archive: archive, Trash: trash})
 		}
 		if len(folders) > 2*maxFolders {
 			break
@@ -385,6 +388,23 @@ func (s *Session) Seen() (map[uint32]bool, error) {
 	return out, nil
 }
 
+// Present returns those of the mails that are still in the open inbox, in ascending order.
+func (s *Session) Present(uids []uint32) ([]uint32, error) {
+	// An empty set would be no condition at all.
+	if len(uids) == 0 {
+		return nil, nil
+	}
+	found, err := s.search(&imap.SearchCriteria{UID: []imap.UIDSet{uidSet(uids)}})
+	if err != nil {
+		return nil, err
+	}
+	asked := make(map[uint32]bool, len(uids))
+	for _, u := range uids {
+		asked[u] = true
+	}
+	return slices.DeleteFunc(found, func(u uint32) bool { return !asked[u] }), nil
+}
+
 // Header is what is read of a mail without its text.
 type Header struct {
 	UID           uint32
@@ -398,13 +418,16 @@ type Header struct {
 	ListID       string
 	GitHubReason string
 	Automated    bool
+	// UnsubscribeWeb and UnsubscribeMail are the https and the mailto address to unsubscribe.
+	UnsubscribeWeb  string
+	UnsubscribeMail string
 	// TooLarge says that the headers are more than a command may receive. None of them is known.
 	TooLarge bool
 }
 
 var headerSection = &imap.FetchItemBodySection{
 	Specifier:    imap.PartSpecifierHeader,
-	HeaderFields: []string{"List-Id", "Auto-Submitted", "Precedence", "X-GitHub-Reason"},
+	HeaderFields: []string{"List-Id", "Auto-Submitted", "Precedence", "X-GitHub-Reason", "List-Unsubscribe"},
 	Peek:         true,
 }
 
@@ -527,10 +550,13 @@ func (s *Session) Verify(uid uint32, hash []byte) error {
 	return nil
 }
 
-// MarkRead adds the flag \Seen. The inbox is open for writing.
-func (s *Session) MarkRead(uid uint32) error {
+// MarkRead adds the flag \Seen to the mails. The inbox is open for writing.
+func (s *Session) MarkRead(uids []uint32) error {
+	if len(uids) == 0 {
+		return nil
+	}
 	defer s.begin(controlBytes)()
-	err := s.client.Store(uidSet([]uint32{uid}), &imap.StoreFlags{
+	err := s.client.Store(uidSet(uids), &imap.StoreFlags{
 		Op: imap.StoreFlagsAdd, Silent: true, Flags: []imap.Flag{imap.FlagSeen},
 	}, nil).Close()
 	if err != nil {
@@ -539,15 +565,18 @@ func (s *Session) MarkRead(uid uint32) error {
 	return nil
 }
 
-// Move moves a mail of the open inbox into another folder. Without the extension MOVE it does
+// Move moves mails of the open inbox into another folder. Without the extension MOVE it does
 // nothing: the library would copy, mark as deleted and expunge, which removes every mail of the
 // folder that is marked as deleted.
-func (s *Session) Move(uid uint32, folder string) error {
+func (s *Session) Move(uids []uint32, folder string) error {
 	if !s.MoveSupported() {
 		return ErrMoveMissing
 	}
+	if len(uids) == 0 {
+		return nil
+	}
 	defer s.begin(controlBytes)()
-	if _, err := s.client.Move(uidSet([]uint32{uid}), folder).Wait(); err != nil {
+	if _, err := s.client.Move(uidSet(uids), folder).Wait(); err != nil {
 		return s.wrap(err)
 	}
 	return nil

@@ -1,0 +1,12 @@
+From: {{name}} <{{address}}>
+To: user@example.com
+Subject: {{name}}, issue {{number}}
+Date: {{date}}
+Message-ID: <issue-{{number}}@{{host}}>
+Precedence: bulk
+List-Unsubscribe: <https://{{host}}/unsubscribe?reader=example>,
+ <mailto:leave@{{host}}?subject=unsubscribe>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+This week: invented news for a test.
