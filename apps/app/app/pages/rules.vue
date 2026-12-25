@@ -13,6 +13,8 @@ const { createRule, deleteRule, moveRule, dismissSuggestion } = useMutations()
 const rulesQuery = useRulesQuery()
 const suggestionsQuery = useSuggestionsQuery()
 const mailboxesQuery = useMailboxesQuery()
+const runsQuery = useRuleRunsQuery()
+const runs = computed(() => runsQuery.data.value ?? [])
 const rules = computed(() => rulesQuery.data.value ?? [])
 const suggestions = computed(() => suggestionsQuery.data.value ?? [])
 const mailboxes = computed(() => mailboxesQuery.data.value ?? [])
@@ -22,13 +24,18 @@ const status = computed(() => {
   return found === 'empty' ? pickViewStatus(suggestionsQuery.status.value, 0) : found
 })
 const error = computed(
-  () => rulesQuery.error.value ?? suggestionsQuery.error.value ?? mailboxesQuery.error.value,
+  () =>
+    rulesQuery.error.value ??
+    suggestionsQuery.error.value ??
+    mailboxesQuery.error.value ??
+    runsQuery.error.value,
 )
 
 function retry() {
   void rulesQuery.refetch()
   void suggestionsQuery.refetch()
   void mailboxesQuery.refetch()
+  void runsQuery.refetch()
 }
 
 const editing = ref<Rule>()
@@ -36,6 +43,20 @@ const editorOpen = ref(false)
 const githubOpen = ref(false)
 const selected = ref<Rule | null>(null)
 const deleting = ref(false)
+const switched = ref<Rule | null>(null)
+const switching = ref(false)
+const applied = ref<Rule | null>(null)
+const applying = ref(false)
+
+function askSwitch(rule: Rule) {
+  switched.value = rule
+  switching.value = true
+}
+
+function apply(rule: Rule) {
+  applied.value = rule
+  applying.value = true
+}
 
 function edit(rule?: Rule) {
   editing.value = rule
@@ -192,6 +213,15 @@ watch(
           >
             <h3 class="text-sm font-semibold">{{ t('rules.number', { number: index + 1 }) }}</h3>
             <RuleText :rule="rule" :mailboxes="mailboxes" />
+            <RuleAutomation
+              v-if="rule.action !== 'keep'"
+              :rule="rule"
+              :number="index + 1"
+              :runs="runs"
+              :mailboxes="mailboxes"
+              @switch-on="askSwitch(rule)"
+              @apply="apply(rule)"
+            />
             <div class="flex flex-wrap gap-2">
               <UiButton
                 size="sm"
@@ -243,6 +273,8 @@ watch(
       <template #dialogs>
         <RuleDialog v-model:open="editorOpen" :rule="editing" />
         <GitHubRulesDialog v-model:open="githubOpen" />
+        <AutomaticDialog v-model:open="switching" :rule="switched" />
+        <RuleRunDialog v-model:open="applying" :rule="applied" />
         <ConfirmDialog
           v-model:open="deleting"
           :title="t('rules.delete.title')"

@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest'
 import type { Message, MessagePage, Result } from '../../../packages/api-client/src/index'
-import { batches, openProposals, sendBatches, walkPages } from '../app/utils/bulk'
+import { batches, openProposals, sendBatches, undoable, walkPages } from '../app/utils/bulk'
 
 const message = (n: number, action?: Message['action']): Message => ({
   id: `m${n}`,
@@ -49,6 +49,34 @@ describe('openProposals', () => {
       message(4),
     ])
     expect(result).toEqual({ ids: ['a1', 'a2'], kinds: { archive: 1, move: 1, mark_read: 0 } })
+  })
+})
+
+describe('undoable', () => {
+  it('takes what a rule did by itself and is not undone', () => {
+    const done = (id: string, values: Partial<NonNullable<Message['action']>> = {}) =>
+      message(1, {
+        id,
+        kind: 'move',
+        proposed_by: 'rule',
+        state: 'done',
+        automatic: true,
+        ...values,
+      })
+    const messages = [
+      done('plain'),
+      done('failed-before', { undo_state: 'failed' }),
+      done('asked', { undo_state: 'requested' }),
+      done('undone', { undo_state: 'done' }),
+      done('running', { state: 'confirmed' }),
+      done('by-click', { automatic: false }),
+    ]
+    expect(undoable(messages)).toEqual(['plain', 'failed-before'])
+  })
+
+  it('counts a taken undo', async () => {
+    const outcome = await sendBatches(['a'], async () => [{ id: 'a', result: 'undo_requested' }])
+    expect(outcome).toMatchObject({ confirmed: 1, refused: {} })
   })
 })
 

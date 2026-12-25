@@ -4,8 +4,8 @@ import type { ActionKind } from '@mail-manager/api-client'
 
 /** What a bulk action does, once its messages are counted. */
 export interface BulkPlan {
-  /** The action, or `confirm` for the proposals of a group. */
-  kind: ActionKind | 'confirm'
+  /** The action, `confirm` for the proposals of a group or `undo` for what a rule did. */
+  kind: ActionKind | 'confirm' | 'undo'
   ids: string[]
   kinds: Partial<Record<ActionKind, number>>
 }
@@ -17,7 +17,7 @@ export interface BulkPlan {
 export function useBulk() {
   const { t } = useI18n()
   const notify = useNotify()
-  const { decide, actOnMessages, refresh } = useMutations()
+  const { decide, actOnMessages, undoActions, refresh } = useMutations()
 
   const busy = ref(false)
   const plan = ref<BulkPlan | null>(null)
@@ -47,14 +47,22 @@ export function useBulk() {
     if (!current) return
     busy.value = true
     const { kind, ids } = current
-    const outcome = await sendBatches(ids, (batch) =>
-      kind === 'confirm' ? decide('confirm', batch) : actOnMessages(kind, batch),
-    )
+    const outcome = await sendBatches(ids, (batch) => {
+      if (kind === 'confirm') return decide('confirm', batch)
+      return kind === 'undo' ? undoActions(batch) : actOnMessages(kind, batch)
+    })
     refresh('messages')
     busy.value = false
-    if (outcome.confirmed > 0) notify.success(t('bulk.done', outcome.confirmed))
+    if (outcome.confirmed > 0) {
+      notify.success(t(kind === 'undo' ? 'undo.requested' : 'bulk.done', outcome.confirmed))
+    }
     for (const [code, count] of Object.entries(outcome.refused)) {
-      notify.problem(t(resultMessageKeys[code as keyof typeof resultMessageKeys], count))
+      // There is no proposal to have decided: there is nothing left to undo.
+      const key =
+        kind === 'undo' && code === 'not_open'
+          ? messageKey('undo.notOpen')
+          : resultMessageKeys[code as keyof typeof resultMessageKeys]
+      notify.problem(t(key, count))
     }
     if (outcome.unsent > 0) {
       notify.problem(t('bulk.unsent', outcome.unsent))

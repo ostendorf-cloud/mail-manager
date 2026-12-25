@@ -39,6 +39,12 @@ const byCode: Record<ErrorCode, string> = {
   push_off: messageKey('errors.code.pushOff'),
   push_subscription_limit: messageKey('errors.code.pushSubscriptionLimit'),
   folder_not_allowed: messageKey('errors.code.folderNotAllowed'),
+  run_open: messageKey('errors.code.runOpen'),
+}
+
+/** Codes that only a run of a rule stores. */
+const stored: Record<string, string> = {
+  run_outdated: messageKey('errors.code.runOutdated'),
 }
 
 /**
@@ -46,6 +52,7 @@ const byCode: Record<ErrorCode, string> = {
  * a code without a text of its own gets the general one.
  */
 export function codeMessageKey(code: string): string {
+  if (Object.hasOwn(stored, code)) return stored[code]!
   return Object.hasOwn(byCode, code) ? byCode[code as ErrorCode] : messageKey('errors.code.unknown')
 }
 
@@ -55,6 +62,11 @@ export function errorMessageKey(error: unknown): string {
     return (error.code && byCode[error.code]) || messageKey('errors.code.server')
   }
   return messageKey('errors.network')
+}
+
+/** Why an undo failed. A mail that is gone is not in the folder the rule moved it to. */
+export function undoMessageKey(code: string): string {
+  return code === 'message_gone' ? messageKey('undo.gone') : codeMessageKey(code)
 }
 
 /** Why the server did not take one id of a call for several. */

@@ -213,3 +213,138 @@ test('a rule of another mailbox keeps its folder when it is changed', async ({ p
   await page.getByRole('button', { name: 'Edit rule 2' }).click()
   await expect(dialog.getByLabel('Folder', { exact: true })).toHaveValue('Invoices')
 })
+
+test('a rule is switched on after its preview, and off without a question', async ({ page, request }) => {
+  await page.goto('/en-US/rules')
+  await page.getByRole('button', { name: 'New rule' }).click()
+  const form = page.getByRole('dialog', { name: 'New rule' })
+  await form.getByLabel('Sender').fill('jamie@example.com')
+  await form.getByLabel('Then').selectOption('archive')
+  await form.getByLabel('Also mark the mail as read').check()
+  await form.getByRole('button', { name: 'Save rule' }).click()
+
+  const rule = page.getByRole('list', { name: 'Your rules' }).getByRole('listitem')
+  await expect(rule).toContainText('Archive, also mark as read')
+  const toggle = page.getByRole('switch', { name: 'Act by itself, rule 1' })
+  await expect(toggle).not.toBeChecked()
+  await toggle.click()
+  const dialog = page.getByRole('dialog', { name: 'Let this rule act by itself?' })
+  await expect(dialog).toContainText('A forged mail can match the rule too.')
+  await expect(dialog.getByRole('list', { name: 'Mails of the last 7 days' })).toContainText('Invoice 42')
+  await expectAccessible(page)
+  // Nothing is switched on before the click.
+  expect((await calls(request)).filter((call) => call.path.endsWith('/switch-on'))).toEqual([])
+  await dialog.getByRole('button', { name: 'Switch on' }).click()
+  await expect(toggle).toBeChecked()
+  await expect(rule).toContainText('changes without a click.')
+  await expectAccessible(page)
+
+  await toggle.click()
+  await expect(toggle).not.toBeChecked()
+  const sent = await calls(request)
+  expect(sent.find((call) => call.path === '/v1/rules')?.body).toMatchObject({ also_mark_read: true })
+})
+
+for (const [button, switched] of [
+  ['Carry out and go on', true],
+  ['Switch off', false],
+] as const) {
+  test(`a held rule: ${button}`, async ({ page, request }) => {
+    await request.post(`${apiOrigin}/__mock/held`)
+    await page.goto('/en-US/rules')
+    await expect(page.getByText('1,200 mails matched at once.')).toBeVisible()
+    await expectAccessible(page)
+    await page.getByRole('button', { name: button }).click()
+    await expect(page.getByText('matched at once')).toBeHidden()
+    const toggle = page.getByRole('switch', { name: 'Act by itself, rule 1' })
+    await expect(toggle).toBeChecked({ checked: switched })
+  })
+}
+
+test('a rule is applied to the inbox from the count to the undo', async ({ page, request }) => {
+  await page.goto('/en-US/rules')
+  await page.getByRole('button', { name: 'New rule' }).click()
+  const form = page.getByRole('dialog', { name: 'New rule' })
+  await form.getByLabel('Mailbox').selectOption({ index: 1 })
+  await form.getByLabel('Sender').fill('jamie@example.com')
+  await form.getByLabel('Then').selectOption('move')
+  await form.getByLabel('Folder', { exact: true }).selectOption('Travel')
+  await form.getByRole('button', { name: 'Save rule' }).click()
+
+  await page.getByRole('button', { name: 'Apply to the inbox, rule 1' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Apply this rule to the inbox' })
+  await dialog.getByRole('button', { name: 'Count mails' }).click()
+  await expect(dialog.getByText('Change 3 mails?')).toBeVisible()
+  await expect(dialog).toContainText('An old invoice')
+  await expectAccessible(page)
+  await dialog.getByRole('button', { name: 'Change 3 mails' }).click()
+
+  const run = page.getByRole('region', { name: /^Last run in/ })
+  await expect(run).toContainText('3 of 3 mails done')
+  await expectAccessible(page)
+  await run.getByRole('button', { name: /^Undo the run/ }).click()
+  await expect(run).toContainText('Undone: 3 mails are back.')
+  // A confirmed run is not stopped when its dialog closes.
+  expect((await calls(request)).filter((call) => call.path.endsWith('/stop'))).toEqual([])
+})
+
+test('a count that is not confirmed is deleted when the dialog closes', async ({ page, request }) => {
+  await request.post(`${apiOrigin}/__mock/held`)
+  await page.goto('/en-US/rules')
+  await page.getByRole('button', { name: 'Apply to the inbox, rule 1' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Apply this rule to the inbox' })
+  await dialog.getByRole('button', { name: 'Count mails' }).click()
+  await expect(dialog.getByText('Change 3 mails?')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect
+    .poll(async () => (await calls(request)).filter((call) => call.path.endsWith('/stop')).length)
+    .toBe(1)
+})
+
+test('what a rule did is undone for one mail and for all', async ({ page, request }) => {
+  await request.post(`${apiOrigin}/__mock/filed`)
+  await page.goto('/en-US')
+  const done = page.getByRole('region', { name: 'Done by your rules' })
+  await expect(done).toContainText('2 mails done')
+  await done.getByRole('button', { name: 'Show mails Rule 1' }).click()
+  await expect(done.getByText('Done by a rule')).toHaveCount(2)
+  await expectAccessible(page)
+
+  await done.getByRole('button', { name: 'Undo for Filed mail 1' }).click()
+  await expect(page.getByText('1 mail is being put back.')).toBeVisible()
+  await expect(done.getByText('Undone', { exact: true })).toHaveCount(1)
+
+  await done.getByRole('button', { name: 'Undo all Rule 1' }).click()
+  const dialog = page.getByRole('alertdialog', { name: 'Undo 1 action of a rule?' })
+  await dialog.getByRole('button', { name: 'Undo all' }).click()
+  await expect(done.getByText('Undone', { exact: true })).toHaveCount(2)
+  await expect(done.getByRole('button', { name: 'Undo all Rule 1' })).toBeHidden()
+})
+
+test.describe('automatic rules at 360 px', () => {
+  test.use({ viewport: { width: 360, height: 800 } })
+
+  for (const locale of ['de-DE', 'en-US']) {
+    test(`they fit in ${locale}`, async ({ page, request }) => {
+      await request.post(`${apiOrigin}/__mock/filed`)
+      await page.goto(`/${locale}`)
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+      await page
+        .getByRole('button', { name: /Rule 1$|Regel 1$/ })
+        .first()
+        .click()
+      await expectNoSidewaysScroll(page)
+      await expectAccessible(page)
+      await page.goto(`/${locale}/rules`)
+      await expect(page.getByRole('switch')).toBeVisible()
+      await expectNoSidewaysScroll(page)
+      await expectAccessible(page)
+      await page.getByRole('switch').click()
+      await expect(page.getByRole('switch')).not.toBeChecked()
+      await page.getByRole('switch').click()
+      await expect(page.getByRole('dialog')).toBeVisible()
+      await expectNoSidewaysScroll(page)
+      await expectAccessible(page)
+    })
+  }
+})

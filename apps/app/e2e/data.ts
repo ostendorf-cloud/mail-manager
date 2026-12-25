@@ -8,6 +8,7 @@ import type {
   MailboxScan,
   Message,
   Rule,
+  RuleRun,
   RuleSuggestion,
   Sender,
   PushBrowser,
@@ -50,6 +51,7 @@ export interface State {
   scan: MailboxScan
   senders: Sender[]
   cleanups: Cleanup[]
+  runs: RuleRun[]
   noTrash?: boolean
   rules: Rule[]
   suggestions: RuleSuggestion[]
@@ -193,6 +195,7 @@ export function seed(): State {
     ],
     messages,
     rules: [],
+    runs: [],
     suggestions: [],
     folders: ['Archive', 'Drafts', 'Invoices', 'Travel', 'Trash'],
   }
@@ -270,5 +273,42 @@ export function suggestion(state: State): RuleSuggestion {
       decided_at: message.received_at,
       action: 'archive',
     })),
+  }
+}
+
+/** A rule that moves mail to Travel, as it is listed. */
+export function addMovingRule(state: State, values: Partial<Rule> = {}) {
+  state.rules.push({
+    id: id(70_010),
+    sender: 'jamie@example.com',
+    mailbox_id: mailboxId,
+    target_folder: 'Travel',
+    category: 'info',
+    action: 'move',
+    automatic: false,
+    ...values,
+  })
+}
+
+/** Two mails that a switched-on rule has moved by itself. */
+export function addFiled(state: State) {
+  addMovingRule(state, { automatic: true })
+  const base = state.messages.find((message) => message.group === 'info')!
+  for (let n = 1; n <= 2; n++) {
+    state.messages.push({
+      ...base,
+      id: id(80_000 + n),
+      subject: `Filed mail ${n}`,
+      in_inbox: false,
+      rule_id: id(70_010),
+      action: {
+        id: id(81_000 + n),
+        kind: 'move',
+        target_folder: 'Travel',
+        proposed_by: 'rule',
+        state: 'done',
+        automatic: true,
+      },
+    })
   }
 }

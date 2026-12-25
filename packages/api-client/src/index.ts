@@ -50,6 +50,8 @@ export type RuleSuggestion = Schemas['RuleSuggestion']
 // Not named PushSubscription, which is the type of the browser.
 export type PushBrowser = Schemas['PushSubscription']
 export type PushSubscriptionCreate = Schemas['PushSubscriptionCreate']
+export type RuleRun = Schemas['RuleRun']
+export type DayAutomatic = Schemas['DayAutomatic']
 
 // The values of the enums of the contract. `satisfies` fails the type check when one is wrong.
 export const groups = [

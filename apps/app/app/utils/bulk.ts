@@ -60,6 +60,15 @@ export function openProposals(messages: Message[]) {
   return { ids, kinds }
 }
 
+/** What "Undo all" takes: the actions a rule did by itself that are not undone yet. */
+export function undoable(messages: Message[]): string[] {
+  return messages.flatMap(({ action }) =>
+    action?.automatic && action.state === 'done' && (!action.undo_state || action.undo_state === 'failed')
+      ? [action.id]
+      : [],
+  )
+}
+
 export function batches<T>(items: T[], size = batchSize): T[][] {
   const result: T[][] = []
   for (let start = 0; start < items.length; start += size) result.push(items.slice(start, start + size))

@@ -7,7 +7,7 @@ const route = useRoute()
 const localePath = useLocalePath()
 const session = useSessionStore()
 const { dateTime } = useFormat()
-const { decide, busy } = useDecide()
+const { decide, undo, busy } = useDecide()
 
 const id = computed(() => String(route.params.id))
 const query = useMessageQuery(id)
@@ -121,6 +121,7 @@ const back = computed(() =>
           :busy="busy"
           @confirm="decide('confirm', message.action.id)"
           @dismiss="decide('dismiss', message.action.id)"
+          @undo="undo(message.action.id)"
         />
 
         <MessageActions :key="`actions-${message.id}`" :message="message" :mailbox="mailbox" />

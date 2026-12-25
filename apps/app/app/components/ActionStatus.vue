@@ -1,11 +1,12 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
-import { Check, CircleAlert, Clock, MinusCircle, X } from '@lucide/vue'
+import { Check, CircleAlert, Clock, MinusCircle, Undo2, X } from '@lucide/vue'
 import type { Action } from '@mail-manager/api-client'
 
-// The action of a message: a proposal with its two buttons, or what became of a decision.
+// The action of a message: a proposal with its two buttons, or what became of a decision or of what a
+// rule did by itself, which can be undone.
 const props = defineProps<{ action: Action; subject: string; busy?: boolean }>()
-const emit = defineEmits<{ confirm: []; dismiss: [] }>()
+const emit = defineEmits<{ confirm: []; dismiss: []; undo: [] }>()
 const { t } = useI18n()
 
 const icons = {
@@ -16,13 +17,22 @@ const icons = {
   dismissed: X,
   obsolete: MinusCircle,
 }
-const what = computed(() =>
-  props.action.kind === 'move'
-    ? t('actionKind.move', { folder: props.action.target_folder ?? '' })
-    : t(`actionKind.${props.action.kind}`),
-)
-const failure = computed(() =>
-  props.action.state === 'failed' ? t(codeMessageKey(props.action.error_code ?? '')) : '',
+const what = computed(() => {
+  const kind =
+    props.action.kind === 'move'
+      ? t('actionKind.move', { folder: props.action.target_folder ?? '' })
+      : t(`actionKind.${props.action.kind}`)
+  return props.action.also_mark_read ? t('message.alsoMarkRead', { action: kind }) : kind
+})
+const failure = computed(() => {
+  if (props.action.state === 'failed') return t(codeMessageKey(props.action.error_code ?? ''))
+  return props.action.undo_state === 'failed' ? t(undoMessageKey(props.action.undo_error_code ?? '')) : ''
+})
+const undoable = computed(
+  () =>
+    props.action.automatic &&
+    props.action.state === 'done' &&
+    (!props.action.undo_state || props.action.undo_state === 'failed'),
 )
 </script>
 
@@ -57,13 +67,27 @@ const failure = computed(() =>
       </UiButton>
     </div>
   </div>
-  <div v-else class="flex items-start gap-2 text-sm">
+  <div v-else class="flex flex-wrap items-start gap-2 text-sm">
     <component :is="icons[action.state]" class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
     <p class="min-w-0">
       <bdi class="break-all">{{ what }}</bdi>
       {{ ' ' }}
       <span class="text-muted-foreground">({{ t(`actionState.${action.state}`) }})</span>
+      <span v-if="action.automatic" class="block text-muted-foreground">{{ t('undo.byRule') }}</span>
+      <span v-if="action.undo_state" class="block">{{ t(`undo.state.${action.undo_state}`) }}</span>
       <span v-if="failure" class="block text-destructive">{{ failure }}</span>
     </p>
+    <UiButton
+      v-if="undoable"
+      size="sm"
+      variant="outline"
+      class="shrink-0 max-md:h-11"
+      :disabled="busy"
+      :aria-label="t('undo.named', { subject })"
+      @click="emit('undo')"
+    >
+      <Undo2 aria-hidden="true" />
+      {{ t('undo.action') }}
+    </UiButton>
   </div>
 </template>

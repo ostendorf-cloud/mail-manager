@@ -289,7 +289,8 @@
         "text": "A new proposal replaces the text that you edited.",
         "button": "Replace text"
       }
-    }
+    },
+    "alsoMarkRead": "{action}, also mark as read"
   },
   "mailboxState": {
     "active": "Connected",
@@ -468,11 +469,13 @@
       "ruleLimit": "You have 200 rules, which is the most. Delete one first.",
       "pushOff": "Notifications are off on this server.",
       "pushSubscriptionLimit": "10 browsers get notifications already. Remove one under Settings first.",
-      "folderNotAllowed": "A rule cannot move mail into the trash or the junk folder by itself. Choose another folder."
+      "folderNotAllowed": "A rule cannot move mail into the trash or the junk folder by itself. Choose another folder.",
+      "runOpen": "This mailbox still works on a run. Wait until it is done, or stop it.",
+      "runOutdated": "The server gave the mails of the inbox new numbers. Count the mails again."
     }
   },
   "rules": {
-    "intro": "Sort mail by fixed conditions. A rule only proposes: nothing moves before you confirm it.",
+    "intro": "Sort mail by fixed conditions. A rule proposes, and you confirm. A rule that you switch on acts on new mail without a click.",
     "empty": {
       "title": "No rules yet",
       "text": "A rule says what a mail is and what to propose for it. Add one, or start with the rules for GitHub mail."
@@ -491,7 +494,7 @@
       "action": "Delete",
       "named": "Delete rule {number}",
       "title": "Delete this rule?",
-      "text": "Its open proposals for mail of the last 7 days no longer apply. Older proposals stay open. The mail in your mailbox stays where it is.",
+      "text": "Its open proposals for mail of the last 7 days no longer apply. Older proposals stay open. The rule no longer acts by itself. The mail in your mailbox stays where it is.",
       "done": "The rule is deleted."
     },
     "then": "Then",
@@ -528,7 +531,7 @@
     "form": {
       "newTitle": "New rule",
       "changeTitle": "Change rule",
-      "text": "Choose which mail the rule matches and what it proposes.",
+      "text": "Choose which mail the rule matches and what happens to it.",
       "save": "Save rule",
       "done": "The rule is saved.",
       "conditions": "Conditions",
@@ -541,7 +544,9 @@
       "noMailbox": "Choose a mailbox first, because a folder belongs to one.",
       "noFolder": "Choose a folder.",
       "notify": "Notify me",
-      "notifyHint": "Get a notification with sender and subject when a new mail matches. It arrives in the browsers you switched on under Settings. Mail that is already read sends none."
+      "notifyHint": "Get a notification with sender and subject when a new mail matches. It arrives in the browsers you switched on under Settings. Mail that is already read sends none.",
+      "alsoMarkRead": "Also mark the mail as read",
+      "switchesOff": "This rule acts by itself. Saving a change switches that off."
     },
     "preview": {
       "title": "Matching mail",
@@ -580,6 +585,78 @@
       "noMailbox": "Connect a mailbox first, under Mailboxes.",
       "noMove": "The server of this mailbox cannot move mail, because it lacks the IMAP command for it. These rules need it."
     },
-    "notification": "Notification"
+    "notification": "Notification",
+    "automatic": {
+      "label": "Act by itself",
+      "named": "Act by itself, rule {number}",
+      "on": "New mail that this rule matches changes without a click.",
+      "off": "This rule only proposes. Switch it on to let it change new mail without a click.",
+      "switchedOff": "The rule only proposes again.",
+      "switchedOn": "The rule acts by itself from now on.",
+      "title": "Let this rule act by itself?",
+      "text": "From now on, new mail that the rule matches changes without a click. You can undo it on the day page.",
+      "forged": "Whoever writes a mail chooses its sender and its GitHub headers. A forged mail can match the rule too.",
+      "matches": "In the last 7 days the rule decided {count} mail. | In the last 7 days the rule decided {count} mails.",
+      "sample": "Mails of the last 7 days",
+      "confirm": "Switch on",
+      "held": "The rule waits for you: {count} mail matched at once. Nothing of it changed. | The rule waits for you: {count} mails matched at once. Nothing of them changed.",
+      "continue": "Carry out and go on",
+      "stopHeld": "Switch off",
+      "continued": "The waiting mails are being changed."
+    },
+    "run": {
+      "action": "Apply to the inbox",
+      "named": "Apply to the inbox, rule {number}",
+      "title": "Apply this rule to the inbox",
+      "text": "mail-manager counts the mails of the inbox that this rule decides. Nothing changes before you confirm the number.",
+      "count": "Count mails",
+      "counting": "{done} of {total} mails read",
+      "countingLabel": "Counting the mails",
+      "found": "Change {count} mail? | Change {count} mails?",
+      "none": "No mail in the inbox matches this rule. Mails you already decided about do not count.",
+      "confirm": "Change {count} mail | Change {count} mails",
+      "started": "The rule is being applied.",
+      "sample": "The newest of them",
+      "label": "Last run in {mailbox}",
+      "progress": "{done} of {total} mails done",
+      "skipped": "{count} mail was not changed, because it had left the inbox or was read. | {count} mails were not changed, because they had left the inbox or were read.",
+      "running": "running",
+      "done": "done",
+      "stopped": "stopped",
+      "failed": "failed",
+      "stop": "Stop",
+      "undo": "Undo",
+      "undoNamed": "Undo the run in {mailbox}",
+      "undoing": "Putting mails back: {count} so far",
+      "undone": "Undone: {count} mail is back. | Undone: {count} mails are back.",
+      "lost": "{count} mail was not found. Look for it in your mail program. | {count} mails were not found. Look for them in your mail program.",
+      "undoFailed": "The undo failed. Undo it again."
+    }
+  },
+  "undo": {
+    "action": "Undo",
+    "named": "Undo for {subject}",
+    "all": "Undo all",
+    "byRule": "Done by a rule",
+    "title": "Undo {count} action of a rule? | Undo {count} actions of a rule?",
+    "effect": "{count} mail goes back into the inbox, unread again if the rule marked it as read. The rule does not change it again by itself. | {count} mails go back into the inbox, unread again if the rule marked them as read. The rule does not change them again by itself.",
+    "requested": "{count} mail is being put back. | {count} mails are being put back.",
+    "notOpen": "{count} mail has nothing to undo any more. | {count} mails have nothing to undo any more.",
+    "gone": "The mail is no longer in the folder, so it cannot be put back. Look for it in your mail program.",
+    "state": {
+      "requested": "Undo started, not done yet",
+      "done": "Undone",
+      "failed": "Undo failed"
+    }
+  },
+  "automatic": {
+    "title": "Done by your rules",
+    "deleted": "A deleted rule",
+    "rule": "Rule {number}",
+    "done": "{count} mail done | {count} mails done",
+    "failed": "{count} mail failed | {count} mails failed",
+    "show": "Show mails",
+    "hide": "Hide mails",
+    "undoneAll": "Nothing of this rule is left to undo."
   }
 }

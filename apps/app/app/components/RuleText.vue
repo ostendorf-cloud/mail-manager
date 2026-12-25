@@ -12,11 +12,13 @@ const conditions = computed(() =>
     value: condition.name === 'github_kind' ? t(`rules.kind.${condition.value}`) : condition.value,
   })),
 )
-const action = computed(() =>
-  props.rule.action === 'move'
-    ? t('actionKind.move', { folder: props.rule.target_folder ?? '' })
-    : t(`rules.action.${props.rule.action}`),
-)
+const action = computed(() => {
+  const kind =
+    props.rule.action === 'move'
+      ? t('actionKind.move', { folder: props.rule.target_folder ?? '' })
+      : t(`rules.action.${props.rule.action}`)
+  return props.rule.also_mark_read ? t('message.alsoMarkRead', { action: kind }) : kind
+})
 const mailbox = computed(() =>
   props.rule.mailbox_id
     ? (props.mailboxes.find((box) => box.id === props.rule.mailbox_id)?.name ?? '')

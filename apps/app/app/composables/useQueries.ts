@@ -13,9 +13,11 @@ export function body<T>(result: { data?: T }): T {
   return result.data
 }
 
-/** The messages of one group of a day, or of one list. */
+/** The messages of one group of a day, of one list or of what one rule did by itself. */
 export type MessageFilter =
-  { category: 'needs_you' | 'info' | 'newsletter' | 'automated' | 'not_summarized' } | { list_id: string }
+  | { category: 'needs_you' | 'info' | 'newsletter' | 'automated' | 'not_summarized' }
+  | { list_id: string }
+  | { automatic_by: string }
 
 export function useDayQuery(date: MaybeRefOrGetter<string>) {
   const { $api } = useNuxtApp()
@@ -51,6 +53,7 @@ export function useMessagesQuery(date: MaybeRefOrGetter<string>, filter: MaybeRe
   return useInfiniteQuery({
     key: () => {
       const value = toValue(filter)
+      if ('automatic_by' in value) return ['messages', 'automatic', toValue(date), value.automatic_by]
       return 'list_id' in value
         ? ['messages', 'list', toValue(date), value.list_id]
         : ['messages', 'group', toValue(date), value.category]
@@ -226,5 +229,45 @@ export function useRulePreviewQuery(request: MaybeRefOrGetter<RulePreviewRequest
     enabled: () => toValue(request) !== null,
     query: async ({ signal }) =>
       body(await $api.POST('/v1/rules/preview', { body: toValue(request)!, signal })),
+  })
+}
+
+/** What switching a rule on would have done lately. */
+export function useRuleEffectQuery(id: MaybeRefOrGetter<string>, wanted: MaybeRefOrGetter<boolean>) {
+  const { $api } = useNuxtApp()
+  return useQuery({
+    key: () => ['rules', 'effect', toValue(id)],
+    enabled: () => toValue(wanted) && toValue(id) !== '',
+    staleTime: 0,
+    query: async ({ signal }) =>
+      body(
+        await $api.GET('/v1/rules/{rule_id}/preview', {
+          params: { path: { rule_id: toValue(id) } },
+          signal,
+        }),
+      ),
+  })
+}
+
+export function useRuleRunsQuery() {
+  const { $api } = useNuxtApp()
+  return useQuery({
+    key: () => ['cleanup', 'rule-runs'],
+    query: async ({ signal }) => body(await $api.GET('/v1/rule-runs', { signal })).items,
+  })
+}
+
+export function useRuleRunSampleQuery(id: MaybeRefOrGetter<string>) {
+  const { $api } = useNuxtApp()
+  return useQuery({
+    key: () => ['cleanup', 'rule-run-sample', toValue(id)],
+    enabled: () => toValue(id) !== '',
+    query: async ({ signal }) =>
+      body(
+        await $api.GET('/v1/rule-runs/{run_id}/sample', {
+          params: { path: { run_id: toValue(id) } },
+          signal,
+        }),
+      ).items,
   })
 }

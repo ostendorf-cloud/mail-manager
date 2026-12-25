@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Elastic-2.0
 
-import type { GitHubKind, Message, Rule, RuleCreate, RuleInput } from '@mail-manager/api-client'
+import type { GitHubKind, Message, Rule, RuleCreate, RuleInput, RuleRun } from '@mail-manager/api-client'
 import { messageKey } from './message-key'
 
 /** The conditions of a rule, in the order they are shown. */
@@ -51,6 +51,7 @@ export interface RuleForm extends Record<ConditionName, string> {
   action: RuleInput['action']
   target_folder: string
   notify: boolean
+  also_mark_read: boolean
 }
 
 export function ruleForm(rule?: RuleInput): RuleForm {
@@ -68,6 +69,7 @@ export function ruleForm(rule?: RuleInput): RuleForm {
     action: rule?.action ?? 'keep',
     target_folder: rule?.target_folder ?? '',
     notify: rule?.notify ?? false,
+    also_mark_read: rule?.also_mark_read ?? false,
   }
 }
 
@@ -83,8 +85,12 @@ export function ruleInput(form: RuleForm): RuleInput {
   }
   if (form.action === 'move' && form.target_folder) input.target_folder = form.target_folder
   if (form.action === 'keep' && form.notify) input.notify = true
+  if (marksToo(form.action) && form.also_mark_read) input.also_mark_read = true
   return input
 }
+
+/** An archive and a move can mark the mail as read too. */
+export const marksToo = (action: RuleInput['action']) => action === 'archive' || action === 'move'
 
 /** What keeps a form from being a rule, as a message key, or nothing. */
 export function ruleProblem(form: RuleForm): string | null {
@@ -154,6 +160,21 @@ export function githubRules(mailboxId: string, names: string[], folder: string):
 }
 
 /** A stored rule without what only the server says about it. */
-export function ruleBody({ id: _id, ...rule }: Rule): RuleInput {
+export function ruleBody({ id: _id, automatic: _automatic, held_count: _held, ...rule }: Rule): RuleInput {
   return rule
+}
+
+/**
+ * The last confirmed run of a rule in each mailbox, of runs listed newest first. A count that waits
+ * for its click belongs to the dialog. A count that found nothing must not hide the run before it,
+ * which can still be undone.
+ */
+export function lastRuns(runs: RuleRun[], ruleId: string): RuleRun[] {
+  const newest = new Map<string, RuleRun>()
+  for (const run of runs) {
+    if (run.rule_id !== ruleId || run.total_count === 0) continue
+    if (run.state === 'counting' || run.state === 'preview') continue
+    if (!newest.has(run.mailbox_id)) newest.set(run.mailbox_id, run)
+  }
+  return [...newest.values()]
 }

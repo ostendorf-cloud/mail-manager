@@ -4,7 +4,7 @@
 export function useDecide() {
   const { t } = useI18n()
   const notify = useNotify()
-  const { decideOne } = useMutations()
+  const { decideOne, undoActions, refresh } = useMutations()
 
   async function decide(decision: 'confirm' | 'dismiss', id: string) {
     try {
@@ -18,5 +18,22 @@ export function useDecide() {
     }
   }
 
-  return { decide, busy: decideOne.isLoading }
+  const undoing = ref(false)
+
+  /** Asks the server to put one mail back that a rule changed by itself. */
+  async function undo(id: string) {
+    undoing.value = true
+    try {
+      const result = (await undoActions([id]))[0]?.result ?? 'not_found'
+      if (result === 'undo_requested') notify.success(t('undo.requested', 1))
+      else notify.problem(t(result === 'not_found' ? 'bulk.refused.notFound' : 'undo.notOpen', 1))
+    } catch (error) {
+      notify.failure(error)
+    } finally {
+      refresh('messages')
+      undoing.value = false
+    }
+  }
+
+  return { decide, undo, busy: computed(() => decideOne.isLoading.value || undoing.value) }
 }

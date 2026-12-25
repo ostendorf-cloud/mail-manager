@@ -5,7 +5,7 @@ import { CircleAlert } from '@lucide/vue'
 // The messages of a group or a list, one page after the other.
 const props = defineProps<{ date: string; filter: MessageFilter; label: string }>()
 const { t } = useI18n()
-const { decide, busy } = useDecide()
+const { decide, undo, busy } = useDecide()
 const query = useMessagesQuery(
   () => props.date,
   () => props.filter,
@@ -41,6 +41,7 @@ async function loadMore() {
         :busy="busy"
         @confirm="(id) => decide('confirm', id)"
         @dismiss="(id) => decide('dismiss', id)"
+        @undo="undo"
       />
     </ul>
     <p v-else-if="query.status.value === 'success'" class="text-sm text-muted-foreground">
