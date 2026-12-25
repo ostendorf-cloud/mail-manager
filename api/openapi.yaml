@@ -1100,7 +1100,7 @@ components:
         text: { type: string, description: Plain text to edit., example: "Hello, Thursday suits me." }
         recipient_name: { type: string, description: The name of the recipient., example: Jamie }
         recipient_address: { type: string, description: Where a draft goes., example: jamie@example.com }
-        recipient_differs: { type: boolean, description: Reply-To is another address than the sender's., example: false }
+        recipient_differs: { type: boolean, description: The recipient is another address than the sender's., example: false }
         subject: { type: string, description: The subject of the draft., example: "Re: Lunch next week" }
     DraftCreate:
       type: object

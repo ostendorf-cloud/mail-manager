@@ -76,6 +76,8 @@ func TestRecipient(t *testing.T) {
 		{name: "another address", headers: "From: ann@example.com\nReply-To: list@example.com", want: "list@example.com", differs: true},
 		{name: "group without an address", headers: "From: ann@example.com\nReply-To: undisclosed-recipients:;", want: "ann@example.com"},
 		{name: "several", headers: "From: ann@example.com\nReply-To: b@example.com, c@example.com", want: "b@example.com", differs: true},
+		{name: "first of From not usable", headers: "From: J <jürgen@example.com>, Eve <eve@evil.example>", want: "eve@evil.example", differs: true},
+		{name: "a long s is no s", headers: "From: ſam@example.com\nReply-To: sam@example.com", want: "sam@example.com", differs: true},
 		{name: "none usable", headers: "From: Jürgen <jürgen@example.com>"},
 		{name: "no From", headers: "Subject: x"},
 	} {

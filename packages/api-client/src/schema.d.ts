@@ -1427,7 +1427,7 @@ export interface components {
              */
             recipient_address: string;
             /**
-             * @description Reply-To is another address than the sender's.
+             * @description The recipient is another address than the sender's.
              * @example false
              */
             recipient_differs: boolean;

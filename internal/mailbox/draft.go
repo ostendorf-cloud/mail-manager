@@ -53,10 +53,10 @@ type Address struct {
 
 // Original is what a reply takes from the mail it answers.
 type Original struct {
-	// Sender is the first usable address of From.
-	Sender Address
-	// Recipient is the first usable address of Reply-To, else the sender. It is empty when the mail
-	// has no usable address.
+	// Sender is the first address of From, usable or not: the one the page shows as the sender.
+	Sender string
+	// Recipient is the first usable address of Reply-To, else of From. It is empty when the mail has
+	// no usable address.
 	Recipient Address
 	Subject   string
 	// MessageID and References have no angle brackets. MessageID is empty when it cannot be read.
@@ -66,7 +66,8 @@ type Original struct {
 
 // RecipientDiffers reports whether a reply goes to another address than the sender's.
 func (o Original) RecipientDiffers() bool {
-	return !strings.EqualFold(o.Recipient.Address, o.Sender.Address)
+	// Only ASCII addresses can be equal: folding would take a long s for an s.
+	return o.Recipient.Address != "" && (!printable(o.Sender) || !strings.EqualFold(o.Recipient.Address, o.Sender))
 }
 
 // usable is the first address of the list that can be written into a header.
@@ -112,9 +113,12 @@ func (s *Session) Original(uid uint32) (Original, error) {
 		return Original{}, ErrGone
 	}
 	envelope := found[0].Envelope
-	out := Original{Sender: usable(envelope.From), Subject: clean(envelope.Subject, 500)}
-	if out.Recipient = usable(envelope.ReplyTo); out.Recipient.Address == "" {
-		out.Recipient = out.Sender
+	out := Original{Recipient: usable(envelope.ReplyTo), Subject: clean(envelope.Subject, 500)}
+	if out.Recipient.Address == "" {
+		out.Recipient = usable(envelope.From)
+	}
+	if len(envelope.From) > 0 {
+		out.Sender = clean(envelope.From[0].Addr(), 320)
 	}
 	// Headers that cannot be read leave the reply without its place in the thread.
 	header, err := textproto.ReadHeader(bufio.NewReader(bytes.NewReader(found[0].FindBodySection(replySection))))

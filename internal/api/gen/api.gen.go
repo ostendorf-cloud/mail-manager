@@ -1112,7 +1112,7 @@ type ReplyProposal struct {
 	// Example: jamie@example.com
 	RecipientAddress string `json:"recipient_address"`
 
-	// RecipientDiffers Reply-To is another address than the sender's.
+	// RecipientDiffers The recipient is another address than the sender's.
 	//
 	// Example: false
 	RecipientDiffers bool `json:"recipient_differs"`
