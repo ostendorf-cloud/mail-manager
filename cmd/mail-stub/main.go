@@ -115,7 +115,7 @@ func run() error {
 	}
 	// The task dev reads the certificate of a running stub with this, the image has no shell.
 	if len(os.Args) > 1 && os.Args[1] == "ca" {
-		pem, err := os.ReadFile(os.Getenv("STUB_CA_FILE"))
+		pem, err := os.ReadFile(os.Getenv("STUB_CA_FILE")) //nolint:gosec // The operator of the stub names the file.
 		if err != nil {
 			return err
 		}
