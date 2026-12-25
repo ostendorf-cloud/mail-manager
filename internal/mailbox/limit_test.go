@@ -24,8 +24,24 @@ import (
 // answers writes what a hostile server says to one command, before it accepts it.
 type answers map[string]func(w io.Writer)
 
-// hostile is an IMAP server that accepts every command and first says what answers holds for it.
+// hostile is a session with a hostileServer.
 func hostile(t *testing.T, security string, a answers) *Session {
+	t.Helper()
+	dialer, login := hostileServer(t, security, a)
+	s, err := dialer.Connect(t.Context(), login)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.Close)
+	return s
+}
+
+// greeting is the key of answers that replaces the greeting.
+const greeting = "greeting"
+
+// hostileServer is an IMAP server that accepts every command and first says what answers holds for
+// it. It returns how to reach it.
+func hostileServer(t *testing.T, security string, a answers) (*Dialer, Login) {
 	t.Helper()
 	web := httptest.NewTLSServer(nil)
 	t.Cleanup(web.Close)
@@ -40,7 +56,11 @@ func hostile(t *testing.T, security string, a answers) *Session {
 		if security == SecurityTLS {
 			conn = tls.Server(conn, config)
 		}
-		_, _ = io.WriteString(conn, "* OK [CAPABILITY IMAP4rev1 STARTTLS] ready\r\n")
+		if say := a[greeting]; say != nil {
+			say(conn)
+		} else {
+			_, _ = io.WriteString(conn, "* OK [CAPABILITY IMAP4rev1 STARTTLS] ready\r\n")
+		}
 		lines := bufio.NewReader(conn)
 		for {
 			line, err := lines.ReadString('\n')
@@ -79,14 +99,9 @@ func hostile(t *testing.T, security string, a answers) *Session {
 	roots := x509.NewCertPool()
 	roots.AddCert(web.Certificate())
 	dialer := &Dialer{PrivateHosts: []string{"127.0.0.1"}, Roots: roots, Timeout: 20 * time.Second}
-	s, err := dialer.Connect(t.Context(), Login{
+	return dialer, Login{
 		Host: "127.0.0.1", Port: listener.Addr().(*net.TCPAddr).Port, Security: security, Username: "u", Password: secret.String("p"),
-	})
-	if err != nil {
-		t.Fatal(err)
 	}
-	t.Cleanup(s.Close)
-	return s
 }
 
 // say writes head, then times copies of chunk until the client hangs up, then tail.
@@ -151,6 +166,43 @@ func TestTooMuchFromTheServer(t *testing.T) {
 	}
 }
 
+// The library does not return from these answers, so they must not reach it.
+func TestParenthesisInCapabilities(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct{ command, answer string }{
+		"greeting":          {greeting, "* OK [CAPABILITY A(\r\n"},
+		"sign-in":           {"LOGIN", "* CAPABILITY A(\r\n"},
+		"capabilities":      {"LIST", "* CAPABILITY A(\r\n"},
+		"other letter case": {"LIST", "* capab\u0131lity(\r\n"},
+		"enabled":           {"LIST", "* ENABLED A(\r\n"},
+		"untagged code":     {"LIST", "* OK [CAPABILITY A(\r\n"},
+		// The tag of the third command, after the sign-in and the capabilities.
+		"tagged code": {"LIST", "T2 OK [CAPABILITY A(\r\n"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dialer, login := hostileServer(t, SecurityTLS, answers{tc.command: say(tc.answer, "", 0, "")})
+			done := make(chan error, 1)
+			go func() {
+				s, err := dialer.Connect(t.Context(), login)
+				if err == nil {
+					_, err = s.Folders()
+					s.Close()
+				}
+				done <- err
+			}()
+			select {
+			case err := <-done:
+				if Code(err) != "connect_failed" {
+					t.Errorf("%v", err)
+				}
+			case <-time.After(time.Minute):
+				t.Fatal("still blocked")
+			}
+		})
+	}
+}
+
 // An answer within the bytes of its command is still bounded.
 func TestAnswersAreCut(t *testing.T) {
 	t.Parallel()
@@ -201,6 +253,19 @@ func TestNestingIsCounted(t *testing.T) {
 		"* OK [X \"{9}] " + deep + "\r\n":                                  true,
 		"* OK  [ " + deep + "\r\n":                                         true,
 		"* OK\r\n* 1 FETCH (FLAGS ())\r\n":                                 true,
+		// A list of capabilities takes no parenthesis, in an answer or in the code of a status.
+		"* OK [CAPABILITY A(":                  false,
+		"* CAPABILITY A(":                      false,
+		"* ENABLED A(":                         false,
+		"T1 OK [CAPABILITY A(":                 false,
+		"* capability(":                        false,
+		"* 5 Enabled (":                        false,
+		"* capab\u0131lity A(":                 false,
+		"T1 12 [CAPABILITY A(":                 false,
+		"T1 FETCH [CAPABILITY A(":              false,
+		"* OK [CAPABILITY IMAP4rev1] (hi)\r\n": true,
+		"* CAPABILITY IMAP4rev1\r\n* 1 FETCH (FLAGS ())\r\n": true,
+		"* OK [PERMANENTFLAGS (\\Seen \\*)] ready\r\n":       true,
 	} {
 		// Also when the answer arrives one byte at a time.
 		for _, step := range []int{1, len(answer)} {

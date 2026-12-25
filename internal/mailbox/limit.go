@@ -6,6 +6,8 @@ import (
 	"bytes"
 	"fmt"
 	"net"
+	"slices"
+	"strings"
 	"sync"
 )
 
@@ -45,7 +47,8 @@ const (
 var ErrTooMuch = fmt.Errorf("the server sent too much: %w", ErrConnect)
 
 // meter is the connection the library reads from, after TLS. It closes the connection when a server
-// sends more than the command may receive or nests too deep, before the library sees those bytes.
+// sends more than the command may receive or what the library cannot take, such as too deep a
+// nesting, before the library sees those bytes.
 type meter struct {
 	net.Conn
 
@@ -89,6 +92,7 @@ const (
 	inHead    = iota // the words that say what a line is
 	inStatus         // the first byte after the name of a status
 	inCode           // the code of a status, in brackets
+	inCaps           // a list of capabilities
 	inText           // the free text of a status, to the end of the line
 	inData           // an answer with a structure
 	inQuoted         // a quoted string
@@ -98,27 +102,36 @@ const (
 	inLiteral        // the bytes of a literal
 )
 
-// scanner follows the answers of a server just far enough to count the nesting. A parenthesis in a
-// quoted string or a literal, such as in a subject or a text, does not count. Nor does the free
-// text of a status, where a quote or a brace starts nothing.
+// scanner follows the answers of a server just far enough to count the nesting and to find a
+// parenthesis in a list of capabilities. A parenthesis in a quoted string or a literal, such as in
+// a subject or a text, does not count. Nor does the free text of a status, where a quote or a brace
+// starts nothing.
 //
 // It must never take for a string or a text what the library reads as a structure. Where it cannot
 // tell, it refuses the answer. The library skips the rest of an unknown code of a status up to the
 // next "]", also over the end of a line, so a code has to be closed on its line. It takes a name of
 // any length, so a longer one than the scanner keeps is refused.
+//
+// A list of capabilities holds no parenthesis. The library does not get past one there, so it is
+// refused: in a CAPABILITY or ENABLED answer and in such a code of a status.
 type scanner struct {
 	place, depth, size int
-	// head is the start of the current line.
-	head []byte
+	// head is the start of the current line, code that of the code of its status.
+	head, code []byte
 }
 
 // status are the answers whose rest is free text.
-var status = [][]byte{[]byte("OK"), []byte("NO"), []byte("BAD"), []byte("BYE"), []byte("PREAUTH")}
+var status = []string{"OK", "NO", "BAD", "BYE", "PREAUTH"}
+
+// capabilityCode starts the code of a status that lists capabilities. The library compares a code
+// with its case, and the name of an answer without.
+const capabilityCode = "CAPABILITY"
 
 // maxHead is longer than a tag, a number and the name of an answer.
 const maxHead = 64
 
-// read reports false when the nesting is too deep or the scanner cannot follow the answer.
+// read reports false when the library must not see the answer: it nests too deep, holds a
+// parenthesis in a list of capabilities, or the scanner cannot follow it.
 func (s *scanner) read(p []byte) bool {
 	for i := 0; i < len(p); i++ {
 		c := p[i]
@@ -130,7 +143,7 @@ func (s *scanner) read(p []byte) bool {
 		case inStatus:
 			switch c {
 			case '[':
-				s.place = inCode
+				s.place, s.code = inCode, s.code[:0]
 			case '\n':
 				s.endLine()
 			default:
@@ -142,6 +155,20 @@ func (s *scanner) read(p []byte) bool {
 				s.place = inText
 			case '\n':
 				return false
+			default:
+				if c == '(' && string(s.code) == capabilityCode {
+					return false
+				}
+				if len(s.code) < len(capabilityCode) {
+					s.code = append(s.code, c)
+				}
+			}
+		case inCaps:
+			switch c {
+			case '(':
+				return false
+			case '\n':
+				s.endLine()
 			}
 		case inText:
 			if c == '\n' {
@@ -200,8 +227,8 @@ func (s *scanner) read(p []byte) bool {
 	return true
 }
 
-// readHead collects "tag name" or "tag number name" and decides what follows. It reports false when
-// those words are too long to be read.
+// readHead collects "tag name", "* name" or "* number name" and decides what follows. It reports
+// false when those words are too long to be read, or when what follows is refused already.
 func (s *scanner) readHead(c byte) bool {
 	if len(s.head) == 0 && c == '+' {
 		s.place = inText
@@ -211,18 +238,24 @@ func (s *scanner) readHead(c byte) bool {
 		s.head = append(s.head, c)
 		return len(s.head) <= maxHead
 	}
-	words := bytes.Fields(s.head)
-	number := len(words) == 2 && bytes.Trim(words[1], "0123456789") == nil
+	// Only a space parts the words for the library.
+	words := bytes.FieldsFunc(s.head, func(r rune) bool { return r == ' ' })
+	tagged := len(words) > 0 && words[0][0] != '*'
+	number := !tagged && len(words) == 2 && bytes.Trim(words[1], "0123456789") == nil
 	if c == ' ' && (len(words) < 2 || number) {
 		s.head = append(s.head, c)
 		return len(s.head) <= maxHead
 	}
 	s.place = inData
 	if len(words) > 1 {
-		for _, name := range status {
-			if bytes.EqualFold(words[len(words)-1], name) {
-				s.place = inStatus
-			}
+		// Upper case as the library makes it, which knows more letters than a fold of the case.
+		name := strings.ToUpper(string(words[len(words)-1]))
+		switch {
+		// The library reads every tagged answer as a status, whatever its name.
+		case tagged || slices.Contains(status, name):
+			s.place = inStatus
+		case name == "CAPABILITY" || name == "ENABLED":
+			s.place = inCaps
 		}
 	}
 	switch c {
@@ -234,6 +267,8 @@ func (s *scanner) readHead(c byte) bool {
 			s.depth++
 		case inStatus:
 			s.place = inText
+		case inCaps:
+			return false
 		}
 	}
 	return true
