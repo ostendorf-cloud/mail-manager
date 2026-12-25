@@ -63,6 +63,7 @@ type Server struct {
 	refusal imap.ResponseCode
 	onLogin func()
 	moves   int // Moves left before the connection drops, 0 for no drop.
+	fetches int // The same for fetches.
 }
 
 // Refuse answers every sign-in with NO and the code, until the code is "".
@@ -84,6 +85,24 @@ func (s *Server) DropAtMove(n int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.moves = n
+}
+
+// DropAtFetch cuts the connection instead of the n-th FETCH from now, once.
+func (s *Server) DropAtFetch(n int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.fetches = n
+}
+
+// drops counts a command down and reports whether the connection drops instead of it.
+func (s *Server) drops(left *int) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	drop := *left == 1
+	if *left > 0 {
+		*left--
+	}
+	return drop
 }
 
 // The folders every account starts with.
@@ -245,16 +264,18 @@ type session struct {
 
 // Move implements imapserver.SessionMove.
 func (s *session) Move(w *imapserver.MoveWriter, numSet imap.NumSet, dest string) error {
-	s.stub.mu.Lock()
-	drop := s.stub.moves == 1
-	if s.stub.moves > 0 {
-		s.stub.moves--
-	}
-	s.stub.mu.Unlock()
-	if drop {
+	if s.stub.drops(&s.stub.moves) {
 		return s.conn.NetConn().Close()
 	}
 	return s.UserSession.Move(w, numSet, dest)
+}
+
+// Fetch implements imapserver.Session.
+func (s *session) Fetch(w *imapserver.FetchWriter, numSet imap.NumSet, options *imap.FetchOptions) error {
+	if s.stub.drops(&s.stub.fetches) {
+		return s.conn.NetConn().Close()
+	}
+	return s.UserSession.Fetch(w, numSet, options)
 }
 
 // Close implements imapserver.Session, also for a connection that never signed in.

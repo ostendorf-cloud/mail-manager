@@ -44,7 +44,7 @@ func TestSummaryAndActions(t *testing.T) {
 	if m["Question"].Action != nil {
 		t.Error("needs_you has a proposal")
 	}
-	if a := m["Bill"].Action; a == nil || a.Kind != gen.Move || *a.TargetFolder != mailstub.Invoices || a.State != gen.ActionStateProposed {
+	if a := m["Bill"].Action; a == nil || a.Kind != gen.ActionKindMove || *a.TargetFolder != mailstub.Invoices || a.State != gen.ActionStateProposed {
 		t.Fatalf("bill: %+v", a)
 	}
 	e.drain()

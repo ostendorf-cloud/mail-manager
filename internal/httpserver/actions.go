@@ -18,12 +18,12 @@ import (
 // ownAction checks the kind and folder of an action a person chose.
 func ownAction(kind gen.ActionKind, folder *string) (*string, error) {
 	switch kind {
-	case gen.Archive, gen.MarkRead:
+	case gen.ActionKindArchive, gen.ActionKindMarkRead:
 		if folder != nil && *folder != "" {
 			return nil, invalid("Only move takes a folder.")
 		}
 		return nil, nil
-	case gen.Move:
+	case gen.ActionKindMove:
 		if folder == nil || *folder == "" || len([]rune(*folder)) > 500 || strings.EqualFold(*folder, "INBOX") {
 			return nil, invalid("Move needs a folder.")
 		}
