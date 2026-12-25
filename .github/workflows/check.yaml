@@ -251,6 +251,69 @@ jobs:
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
       - run: task check:api-lint
 
+  chart-docs:
+    needs: affected
+    if: ${{ !cancelled() && (needs.affected.result != 'success' || contains(fromJSON(needs.affected.outputs.checks), 'chart-docs')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      - run: task check:chart-docs
+
+  chart-install:
+    needs: affected
+    if: ${{ !cancelled() && (needs.affected.result != 'success' || contains(fromJSON(needs.affected.outputs.checks), 'chart-install')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      - run: task check:chart-install
+        env:
+          # The hosted runner has Docker, not a Podman socket.
+          COMPOSE: docker compose
+
+  chart-kubeconform:
+    needs: affected
+    if: ${{ !cancelled() && (needs.affected.result != 'success' || contains(fromJSON(needs.affected.outputs.checks), 'chart-kubeconform')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      - run: task check:chart-kubeconform
+
+  chart-lint:
+    needs: affected
+    if: ${{ !cancelled() && (needs.affected.result != 'success' || contains(fromJSON(needs.affected.outputs.checks), 'chart-lint')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      - run: task check:chart-lint
+
+  chart-unittest:
+    needs: affected
+    if: ${{ !cancelled() && (needs.affected.result != 'success' || contains(fromJSON(needs.affected.outputs.checks), 'chart-unittest')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      - run: task check:chart-unittest
+
   generate:
     needs: affected
     if: ${{ !cancelled() && (needs.affected.result != 'success' || contains(fromJSON(needs.affected.outputs.checks), 'generate')) }}
