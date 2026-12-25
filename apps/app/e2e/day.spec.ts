@@ -15,8 +15,10 @@ async function calls(request: APIRequestContext) {
 
 const group = (page: Page, name: string | RegExp) => page.getByRole('region', { name })
 
-// A list is named after its host, whose dots must not match any character.
-const startingWith = (text: string) => new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`)
+// The button that opens a list, not the one that archives it. No pattern is built from a list name:
+// CodeQL reads it as a host whose dots match any character.
+const listButton = (within: ReturnType<typeof group>, list: string) =>
+  within.locator('button[aria-expanded]').filter({ hasText: list })
 
 test('the start opens today with the groups in their order', async ({ page }) => {
   await page.goto('/en-US')
@@ -100,7 +102,7 @@ test('a mailing list is collapsed, loads on request and is archived as a whole',
   await page.goto('/en-US')
   const automatic = group(page, /^Automatic messages/)
   await expect(automatic.getByText('Backup finished')).toBeVisible()
-  const list = automatic.getByRole('button', { name: startingWith(longList) })
+  const list = listButton(automatic, longList)
   await expect(list).toContainText('230 messages, 230 unread')
   await expect(list).toHaveAttribute('aria-expanded', 'false')
   expect(asked.filter((url) => url.includes('list_id'))).toEqual([])
@@ -223,9 +225,7 @@ test.describe('at 360 px, in German and English', () => {
     test(`the day, a message, the mailboxes and the settings fit in ${locale}`, async ({ page }) => {
       await page.goto(`/${locale}`)
       await expect(group(page, needsYou)).toBeVisible()
-      await group(page, /^(Automatische Nachrichten|Automatic messages)/)
-        .getByRole('button', { name: startingWith(longList) })
-        .click()
+      await listButton(group(page, /^(Automatische Nachrichten|Automatic messages)/), longList).click()
       await expectNoSidewaysScroll(page)
       await expectAccessible(page)
       await page.getByRole('link', { name: 'Invoice 42' }).click()
