@@ -15,7 +15,7 @@ import (
 	"github.com/ostendorf-cloud/mail-manager/internal/db/sqlcgen"
 	"github.com/ostendorf-cloud/mail-manager/internal/events"
 	"github.com/ostendorf-cloud/mail-manager/internal/mailbox"
-	"github.com/ostendorf-cloud/mail-manager/internal/triage"
+	"github.com/ostendorf-cloud/mail-manager/internal/rules"
 )
 
 // batch is how many headers are read and stored at a time.
@@ -155,6 +155,13 @@ func (w *Worker) read(ctx context.Context, session *mailbox.Session, box sqlcgen
 		archive, drafts = mailbox.Special(folders)
 	}
 
+	// What this look found counts for the rules at once, so the first one already proposes.
+	current := box
+	current.MoveSupported = moves
+	if current.ArchiveFolder == nil {
+		current.ArchiveFolder = archive
+	}
+
 	var uids []uint32
 	var since time.Time
 	changed := box.UidValidity != 0 && box.UidValidity != int64(inbox.UIDValidity)
@@ -190,7 +197,7 @@ func (w *Worker) read(ctx context.Context, session *mailbox.Session, box sqlcgen
 		if !since.IsZero() {
 			headers = slices.DeleteFunc(headers, func(h mailbox.Header) bool { return h.ReceivedAt.Before(since) })
 		}
-		if err := w.store(ctx, box, int64(inbox.UIDValidity), headers, changed); err != nil {
+		if err := w.store(ctx, current, int64(inbox.UIDValidity), headers, changed); err != nil {
 			return err
 		}
 	}
@@ -266,11 +273,20 @@ func apply(ctx context.Context, q *sqlcgen.Queries, box sqlcgen.Mailbox, validit
 	return nil
 }
 
-// store adds new mails. A mail of a list is grouped with its list and never goes to the model.
+// store adds new mails. The first rule that matches a mail decides about it. Without one a mail of a
+// list is grouped with its list. A mail of a list never goes to the model.
 func (w *Worker) store(ctx context.Context, box sqlcgen.Mailbox, validity int64, headers []mailbox.Header, changed bool) error {
 	added := 0
 	err := db.InUserTx(ctx, w.Pool, box.UserID, func(q *sqlcgen.Queries) error {
 		added = 0
+		// A change of the rules waits, so a mail is never stored by rules that are gone.
+		if err := q.LockUser(ctx, box.UserID); err != nil {
+			return err
+		}
+		sorting, err := LoadRules(ctx, q, box.UserID)
+		if err != nil {
+			return err
+		}
 		uids := make([]int64, 0, len(headers))
 		for _, h := range headers {
 			uids = append(uids, int64(h.UID))
@@ -304,21 +320,7 @@ func (w *Worker) store(ctx context.Context, box sqlcgen.Mailbox, validity int64,
 			if n > 0 {
 				continue
 			}
-			state, category := "pending", (*string)(nil)
-			switch {
-			case h.TooLarge:
-				// Nothing to tell the model about, so it is listed as not summarized.
-				state = "failed"
-			case h.ListID != "":
-				automated := triage.Automated
-				state, category = "grouped", &automated
-			}
-			n, err = q.InsertMessage(ctx, sqlcgen.InsertMessageParams{
-				ID: uuid.Must(uuid.NewV7()), UserID: box.UserID, MailboxID: box.ID, UidValidity: validity, Uid: int64(h.UID),
-				MessageIDHash: h.MessageIDHash, SenderName: h.SenderName, SenderAddress: h.SenderAddress, Subject: h.Subject,
-				ReceivedAt: h.ReceivedAt, Seen: h.Seen, ListID: h.ListID, GithubReason: h.GitHubReason, Automated: h.Automated, Recipients: h.Recipients, GithubKind: h.GitHubKind,
-				State: state, Category: category, CreatedAt: w.Now(),
-			})
+			n, err = w.add(ctx, q, box, validity, h, sorting)
 			if err != nil {
 				return err
 			}
@@ -330,4 +332,50 @@ func (w *Worker) store(ctx context.Context, box sqlcgen.Mailbox, validity int64,
 		w.Metrics.Messages(ctx, added)
 	}
 	return err
+}
+
+// add stores one new mail and, when a rule says so, its proposal. Nothing confirms it.
+func (w *Worker) add(ctx context.Context, q *sqlcgen.Queries, box sqlcgen.Mailbox, validity int64, h mailbox.Header, sorting []rules.Rule) (int64, error) {
+	mail := rules.Mail{
+		MailboxID: box.ID, SenderAddress: h.SenderAddress, Recipients: h.Recipients, Subject: h.Subject,
+		ListID: h.ListID, GithubReason: h.GitHubReason, GithubKind: h.GitHubKind, Seen: h.Seen,
+	}
+	var out rules.Outcome
+	if h.TooLarge {
+		// Nothing is known to match or to tell the model about, so it is listed as not summarized.
+		out.State = "failed"
+	} else {
+		var rule *rules.Rule
+		if r, ok := rules.Match(sorting, mail); ok {
+			rule = &r
+		}
+		out = rules.Decide(rule, mail, abilities(box))
+	}
+	var category *string
+	if out.Category != "" {
+		category = &out.Category
+	}
+	var ruleID *uuid.UUID
+	if out.RuleID != uuid.Nil {
+		ruleID = &out.RuleID
+	}
+	id, now := uuid.Must(uuid.NewV7()), w.Now()
+	n, err := q.InsertMessage(ctx, sqlcgen.InsertMessageParams{
+		ID: id, UserID: box.UserID, MailboxID: box.ID, UidValidity: validity, Uid: int64(h.UID),
+		MessageIDHash: h.MessageIDHash, SenderName: h.SenderName, SenderAddress: h.SenderAddress, Subject: h.Subject,
+		ReceivedAt: h.ReceivedAt, Seen: h.Seen, ListID: h.ListID, GithubReason: h.GitHubReason, GithubKind: h.GitHubKind,
+		Recipients: h.Recipients, Automated: h.Automated, State: out.State, Category: category, RuleID: ruleID, CreatedAt: now,
+	})
+	if err != nil || n == 0 || out.Action == "" {
+		return n, err
+	}
+	var folder *string
+	if out.Folder != "" {
+		folder = &out.Folder
+	}
+	_, err = q.InsertAction(ctx, sqlcgen.InsertActionParams{
+		ID: uuid.Must(uuid.NewV7()), UserID: box.UserID, MessageID: id, Kind: out.Action, TargetFolder: folder,
+		ProposedBy: "rule", State: "proposed", CreatedAt: now,
+	})
+	return n, err
 }

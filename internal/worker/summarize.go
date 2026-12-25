@@ -136,14 +136,18 @@ func (w *Worker) unusable(ctx context.Context, userID, id uuid.UUID) error {
 }
 
 // save stores the summary and, when the answer names an action, a proposal. Nothing the model
-// returns confirms it.
+// returns confirms it. Of a mail that a rule decided, only the summary is stored.
 func (w *Worker) save(ctx context.Context, box sqlcgen.Mailbox, id uuid.UUID, v triage.Verdict) error {
 	now := w.Now()
 	return db.InUserTx(ctx, w.Pool, box.UserID, func(q *sqlcgen.Queries) error {
+		// A change of the rules that runs now is done first, so the model never wins over it.
+		if err := q.LockUser(ctx, box.UserID); err != nil {
+			return err
+		}
 		saved, err := q.SaveSummary(ctx, sqlcgen.SaveSummaryParams{
 			UserID: box.UserID, ID: id, Category: &v.Category, Summary: v.Summary, Model: w.Triage.Model(), Now: &now,
 		})
-		if err != nil || len(saved) == 0 {
+		if err != nil || len(saved) == 0 || saved[0] != nil {
 			return err
 		}
 		// The mailbox may have been read since the run began.
