@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Elastic-2.0
 
 // Package rules sorts mail by the fixed conditions a person entered, and finds rules to suggest
-// from their decisions. No rule and no decision goes to the model. A rule only ever proposes.
+// from their decisions. No rule and no decision goes to the model. A rule proposes. It acts by itself
+// only when the person switched that on for it, and then only archives, moves or marks as read.
 package rules
 
 import (
@@ -50,6 +51,12 @@ type Rule struct {
 	Folder string
 	// Notify sends a web push for a new mail that matches. Only for the action keep.
 	Notify bool
+	// AlsoMarkRead marks a mail as read that the rule archives or moves.
+	AlsoMarkRead bool
+	// Automatic says that the rule acts without a click. Held says that it waits for the person,
+	// because more mail matched than it may change at once. Neither changes what a rule matches.
+	Automatic bool
+	Held      bool
 }
 
 // Mail is what the conditions look at.
@@ -168,7 +175,8 @@ type Outcome struct {
 	Action string
 	Folder string
 	// Notify says that the person gets a notification about the mail.
-	Notify bool
+	Notify       bool
+	AlsoMarkRead bool
 }
 
 // Decide applies the rule that matched, or nil, to a mail.
@@ -191,7 +199,7 @@ func Decide(rule *Rule, m Mail, box Mailbox) Outcome {
 		out.State = Pending
 	}
 	if rule.Action != Keep && Missing(rule.Action, box) == "" && (rule.Action != MarkRead || !m.Seen) {
-		out.Action, out.Folder = rule.Action, rule.Folder
+		out.Action, out.Folder, out.AlsoMarkRead = rule.Action, rule.Folder, rule.AlsoMarkRead
 	}
 	return out
 }
@@ -239,6 +247,8 @@ func Normalize(r Rule) (Rule, error) {
 		return Rule{}, Invalid("The category is not one of the list.")
 	case !slices.Contains([]string{Keep, Archive, Move, MarkRead}, r.Action):
 		return Rule{}, Invalid("The action is not one of the list.")
+	case r.AlsoMarkRead && r.Action != Archive && r.Action != Move:
+		return Rule{}, Invalid("Only archive and move can also mark as read.")
 	case !utf8.ValidString(r.Folder) || strings.ContainsFunc(r.Folder, unicode.IsControl):
 		return Rule{}, Invalid("The folder holds a character that is not allowed.")
 	case r.Action != Move && r.Folder != "":

@@ -54,7 +54,7 @@
     },
     "rules": {
       "title": "Regeln",
-      "text": "Du schreibst Regeln mit festen Bedingungen, und eine passende Mail bekommt Kategorie und Vorschlag ohne Modell. Nach fünf gleichen Entscheidungen zu ähnlicher Mail schlägt mail-manager dir eine Regel vor. Eine Regel kann dich auch im Browser über eine neue Mail benachrichtigen, die im Posteingang bleibt."
+      "text": "Du schreibst Regeln mit festen Bedingungen, und eine passende Mail bekommt Kategorie und Vorschlag ohne Modell. Eine Regel, die du einschaltest, archiviert oder verschiebt neue Mail oder markiert sie ohne Klick als gelesen, und du kannst das rückgängig machen. Nach fünf gleichen Entscheidungen zu ähnlicher Mail schlägt mail-manager dir eine Regel vor. Eine Regel kann dich auch im Browser über eine neue Mail benachrichtigen, die im Posteingang bleibt."
     },
     "cleanup": {
       "title": "Aufräumen",

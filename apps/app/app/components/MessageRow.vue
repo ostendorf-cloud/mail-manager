@@ -5,7 +5,7 @@ import type { Message } from '@mail-manager/api-client'
 // One message of a list. Sender, subject and summary come from a mail or a model, so they are
 // text: no markup is read and no address becomes a link.
 defineProps<{ message: Message; busy?: boolean }>()
-const emit = defineEmits<{ confirm: [id: string]; dismiss: [id: string] }>()
+const emit = defineEmits<{ confirm: [id: string]; dismiss: [id: string]; undo: [id: string] }>()
 const { t } = useI18n()
 const localePath = useLocalePath()
 const { time } = useFormat()
@@ -47,6 +47,7 @@ const { time } = useFormat()
       :busy="busy"
       @confirm="emit('confirm', message.action.id)"
       @dismiss="emit('dismiss', message.action.id)"
+      @undo="emit('undo', message.action.id)"
     />
   </li>
 </template>

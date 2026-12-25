@@ -17,13 +17,14 @@ var (
 	summaryResults = []string{"ok", "unusable", "provider_error"}
 	actionResults  = []string{"done", "failed", "obsolete"}
 	cleanupResults = []string{"done", "failed"}
+	runResults     = []string{"done", "failed"}
 	replyResults   = []string{"ok", "unusable", "provider_error"}
 	pushResults    = []string{"ok", "failed", "gone"}
 )
 
-// Metrics counts syncs, summaries, actions, cleanups, replies and notifications.
+// Metrics counts syncs, summaries, actions, cleanups, runs of rules, replies and notifications.
 type Metrics struct {
-	syncs, messages, summaries, actions, cleanups, replies, notifications metric.Int64Counter
+	syncs, messages, summaries, actions, cleanups, runs, replies, notifications metric.Int64Counter
 }
 
 // New makes the counters and sets every series to 0.
@@ -37,8 +38,9 @@ func New(ctx context.Context, provider metric.MeterProvider) (*Metrics, error) {
 		{&m.syncs, "mail_manager.syncs", "Looks for new mail.", "{sync}"},
 		{&m.messages, "mail_manager.messages", "Mails that were new.", "{message}"},
 		{&m.summaries, "mail_manager.summaries", "Requests to the model.", "{request}"},
-		{&m.actions, "mail_manager.actions", "Confirmed actions that ended.", "{action}"},
+		{&m.actions, "mail_manager.actions", "Actions that ended.", "{action}"},
 		{&m.cleanups, "mail_manager.cleanups", "Cleanups that ended.", "{cleanup}"},
+		{&m.runs, "mail_manager.rule_runs", "Runs of a rule over an inbox that ended.", "{run}"},
 		{&m.replies, "mail_manager.replies", "Replies asked from the model.", "{request}"},
 		{&m.notifications, "mail_manager.notifications", "Web pushes sent to a browser.", "{push}"},
 	} {
@@ -48,7 +50,7 @@ func New(ctx context.Context, provider metric.MeterProvider) (*Metrics, error) {
 		}
 		*c.to = counter
 	}
-	for counter, results := range map[metric.Int64Counter][]string{m.syncs: syncResults, m.summaries: summaryResults, m.actions: actionResults, m.cleanups: cleanupResults, m.replies: replyResults, m.notifications: pushResults} {
+	for counter, results := range map[metric.Int64Counter][]string{m.syncs: syncResults, m.summaries: summaryResults, m.actions: actionResults, m.cleanups: cleanupResults, m.runs: runResults, m.replies: replyResults, m.notifications: pushResults} {
 		for _, result := range results {
 			counter.Add(ctx, 0, label(result))
 		}
@@ -83,3 +85,6 @@ func (m *Metrics) Action(ctx context.Context, result string) { m.actions.Add(ctx
 
 // Cleanup counts one cleanup that ended.
 func (m *Metrics) Cleanup(ctx context.Context, result string) { m.cleanups.Add(ctx, 1, label(result)) }
+
+// RuleRun counts one run of a rule that ended.
+func (m *Metrics) RuleRun(ctx context.Context, result string) { m.runs.Add(ctx, 1, label(result)) }

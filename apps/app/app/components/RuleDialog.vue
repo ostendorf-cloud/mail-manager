@@ -112,6 +112,7 @@ async function submit() {
     :failure="failure"
     @submit="submit"
   >
+    <p v-if="rule?.automatic" class="text-sm font-medium">{{ t('rules.form.switchesOff') }}</p>
     <UiAlert v-if="problem" variant="destructive" role="alert">
       <CircleAlert />
       <UiAlertDescription>{{ t(problem) }}</UiAlertDescription>
@@ -155,6 +156,15 @@ async function submit() {
         <UiLabel :for="notifyId">{{ t('rules.form.notify') }}</UiLabel>
       </div>
       <p :id="`${notifyId}-hint`" class="text-sm text-muted-foreground">{{ t('rules.form.notifyHint') }}</p>
+    </div>
+    <div v-if="marksToo(form.action)" class="flex min-h-8 items-center gap-2">
+      <UiCheckbox
+        id="rule-also-mark-read"
+        class="size-6"
+        :model-value="form.also_mark_read"
+        @update:model-value="form.also_mark_read = $event === true"
+      />
+      <UiLabel for="rule-also-mark-read" class="font-normal">{{ t('rules.form.alsoMarkRead') }}</UiLabel>
     </div>
     <SelectField v-model="form.category" :label="t('message.group')" :options="categoryOptions" />
     <SelectField v-if="!rule" v-model="place" :label="t('rules.form.place')" :options="placeOptions" />

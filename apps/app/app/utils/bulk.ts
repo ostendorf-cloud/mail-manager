@@ -60,17 +60,32 @@ export function openProposals(messages: Message[]) {
   return { ids, kinds }
 }
 
+/** What "Undo all" takes: the actions a rule did by itself that are not undone yet. */
+export function undoable(messages: Message[]): string[] {
+  return messages.flatMap(({ action }) =>
+    action?.automatic && action.state === 'done' && (!action.undo_state || action.undo_state === 'failed')
+      ? [action.id]
+      : [],
+  )
+}
+
 export function batches<T>(items: T[], size = batchSize): T[][] {
   const result: T[][] = []
   for (let start = 0; start < items.length; start += size) result.push(items.slice(start, start + size))
   return result
 }
 
+/** The results that say the server took an id. */
+export type Taken = 'confirmed' | 'dismissed' | 'undo_requested'
+
+export const taken = (result: ResultCode): result is Taken =>
+  result === 'confirmed' || result === 'dismissed' || result === 'undo_requested'
+
 export interface BulkOutcome {
-  /** Ids that were confirmed. */
+  /** Ids the server took. */
   confirmed: number
   /** Ids the server refused, by reason. */
-  refused: Partial<Record<Exclude<ResultCode, 'confirmed' | 'dismissed'>, number>>
+  refused: Partial<Record<Exclude<ResultCode, Taken>, number>>
   /** Ids of batches that were not answered, and the error of the first one. */
   unsent: number
   error: unknown
@@ -94,7 +109,7 @@ export async function sendBatches(
     }
     done += batch.length
     for (const { result } of results) {
-      if (result === 'confirmed' || result === 'dismissed') outcome.confirmed += 1
+      if (taken(result)) outcome.confirmed += 1
       else outcome.refused[result] = (outcome.refused[result] ?? 0) + 1
     }
   }

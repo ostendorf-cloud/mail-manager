@@ -12,20 +12,31 @@ import (
 )
 
 type Action struct {
-	ID             uuid.UUID
-	UserID         uuid.UUID
-	MessageID      uuid.UUID
-	Kind           string
-	TargetFolder   *string
-	ProposedBy     string
-	State          string
-	Attempts       int32
-	ErrorCode      *string
-	LeaseExpiresAt *time.Time
-	DecidedAt      *time.Time
-	FinishedAt     *time.Time
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
+	ID                 uuid.UUID
+	UserID             uuid.UUID
+	MessageID          uuid.UUID
+	Kind               string
+	TargetFolder       *string
+	ProposedBy         string
+	State              string
+	Attempts           int32
+	ErrorCode          *string
+	LeaseExpiresAt     *time.Time
+	DecidedAt          *time.Time
+	FinishedAt         *time.Time
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
+	RuleID             *uuid.UUID
+	Automatic          bool
+	AlsoMarkRead       bool
+	WasUnread          *bool
+	MovedTo            *string
+	UndoState          *string
+	UndoRequestedAt    *time.Time
+	UndoFinishedAt     *time.Time
+	UndoLeaseExpiresAt *time.Time
+	UndoAttempts       int32
+	UndoErrorCode      *string
 }
 
 type Cleanup struct {
@@ -179,6 +190,49 @@ type Rule struct {
 	CreatedAt        time.Time
 	UpdatedAt        time.Time
 	Notify           bool
+	Automatic        bool
+	AlsoMarkRead     bool
+	HeldAt           *time.Time
+}
+
+type RuleRun struct {
+	ID             uuid.UUID
+	UserID         uuid.UUID
+	MailboxID      uuid.UUID
+	RuleID         *uuid.UUID
+	Kind           string
+	TargetFolder   *string
+	AlsoMarkRead   bool
+	State          string
+	UidValidity    int64
+	LastUid        int64
+	ReadCount      int32
+	InboxCount     int32
+	TotalCount     int32
+	ProcessedCount int32
+	SkippedCount   int32
+	Attempts       int32
+	NextRunAt      time.Time
+	LeaseExpiresAt *time.Time
+	ConfirmedAt    *time.Time
+	FinishedAt     *time.Time
+	ErrorCode      *string
+	UndoState      *string
+	UndoneCount    int32
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+type RuleRunMail struct {
+	ID            uuid.UUID
+	UserID        uuid.UUID
+	RunID         uuid.UUID
+	Uid           int64
+	MessageIDHash []byte
+	WasUnread     bool
+	State         string
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
 }
 
 type ScanMail struct {

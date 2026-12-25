@@ -8,6 +8,7 @@ import type {
   MailboxScan,
   Message,
   Rule,
+  RuleRun,
   RuleSuggestion,
   Sender,
   PushBrowser,
@@ -50,6 +51,7 @@ export interface State {
   scan: MailboxScan
   senders: Sender[]
   cleanups: Cleanup[]
+  runs: RuleRun[]
   noTrash?: boolean
   rules: Rule[]
   suggestions: RuleSuggestion[]
@@ -193,6 +195,7 @@ export function seed(): State {
     ],
     messages,
     rules: [],
+    runs: [],
     suggestions: [],
     folders: ['Archive', 'Drafts', 'Invoices', 'Travel', 'Trash'],
   }
@@ -255,7 +258,7 @@ export function addSecondMailbox(state: State) {
   state.rules = [
     { id: id(70_001), mailbox_id: mailboxId, target_folder: 'Travel' },
     { id: id(70_002), mailbox_id: second.id, target_folder: 'Invoices' },
-  ].map((rule) => ({ ...rule, subject: 'trip', category: 'info', action: 'move' }))
+  ].map((rule) => ({ ...rule, subject: 'trip', category: 'info', action: 'move', automatic: false }))
 }
 
 export function suggestion(state: State): RuleSuggestion {
@@ -270,5 +273,67 @@ export function suggestion(state: State): RuleSuggestion {
       decided_at: message.received_at,
       action: 'archive',
     })),
+  }
+}
+
+/** A rule that moves mail to Travel, as it is listed. */
+export function addMovingRule(state: State, values: Partial<Rule> = {}) {
+  state.rules.push({
+    id: id(70_010),
+    sender: 'jamie@example.com',
+    mailbox_id: mailboxId,
+    target_folder: 'Travel',
+    category: 'info',
+    action: 'move',
+    automatic: false,
+    ...values,
+  })
+}
+
+/** A run that was stopped in its first batch: nothing is counted as done, five mails were begun. */
+export function addBegunRun(state: State) {
+  addMovingRule(state)
+  state.runs = [
+    {
+      id: id(70_020),
+      rule_id: id(70_010),
+      mailbox_id: mailboxId,
+      kind: 'move',
+      target_folder: 'Travel',
+      also_mark_read: true,
+      state: 'stopped',
+      read_count: 5,
+      inbox_count: 5,
+      total_count: 5,
+      processed_count: 0,
+      skipped_count: 0,
+      undone_count: 0,
+      lost_count: 0,
+      undoable_count: 5,
+      created_at: '2026-12-25T08:00:00Z',
+    },
+  ]
+}
+
+/** Two mails that a switched-on rule has moved by itself. */
+export function addFiled(state: State) {
+  addMovingRule(state, { automatic: true })
+  const base = state.messages.find((message) => message.group === 'info')!
+  for (let n = 1; n <= 2; n++) {
+    state.messages.push({
+      ...base,
+      id: id(80_000 + n),
+      subject: `Filed mail ${n}`,
+      in_inbox: false,
+      rule_id: id(70_010),
+      action: {
+        id: id(81_000 + n),
+        kind: 'move',
+        target_folder: 'Travel',
+        proposed_by: 'rule',
+        state: 'done',
+        automatic: true,
+      },
+    })
   }
 }

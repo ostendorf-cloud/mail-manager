@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Elastic-2.0
 
 // Package worker does what happens without a request: it reads the mailboxes, asks the model,
-// carries out confirmed actions and cleanups and deletes what is too old. Every piece of work is claimed with a
+// carries out confirmed actions, cleanups, runs of rules and undos and deletes what is too old. Every piece of work is claimed with a
 // lease and then runs as the person it belongs to. No call to a mail server or a model runs inside
 // a database transaction.
 package worker
@@ -43,6 +43,8 @@ const (
 	runTimeout      = time.Hour
 	maxAttempts     = 3
 	maxRetryPause   = time.Hour
+	// AutomaticLimit leaves room above 600 mails of one rule, also when a whole day arrives at once.
+	AutomaticLimit = 1000
 )
 
 // Options are the inputs of a Worker.
@@ -64,6 +66,8 @@ type Options struct {
 	// Allowed reports whether a person with this address may still use the service. It is needed
 	// with Push.
 	Allowed func(email string) bool
+	// AutomaticLimit is the most mails a rule changes by itself per look, AutomaticLimit when 0.
+	AutomaticLimit int
 }
 
 // Worker does the background work.
@@ -79,6 +83,9 @@ func New(o Options) *Worker {
 	}
 	if o.SyncInterval <= 0 {
 		o.SyncInterval = 15 * time.Minute
+	}
+	if o.AutomaticLimit <= 0 {
+		o.AutomaticLimit = AutomaticLimit
 	}
 	return &Worker{o}
 }
@@ -100,6 +107,8 @@ func (w *Worker) Run(ctx context.Context) {
 	// A scan and a cleanup take long, so neither waits for the other.
 	jobs.Go(func() { w.loop(ctx, time.Second, w.ScanNext) })
 	jobs.Go(func() { w.loop(ctx, time.Second, w.CleanNext) })
+	jobs.Go(func() { w.loop(ctx, time.Second, w.UndoNext) })
+	jobs.Go(func() { w.loop(ctx, time.Second, w.RunNext) })
 	jobs.Go(func() {
 		w.loop(ctx, time.Hour, func(ctx context.Context) (bool, error) { return false, w.DeleteOld(ctx) })
 	})
@@ -125,7 +134,7 @@ func (w *Worker) loop(ctx context.Context, pause time.Duration, step func(contex
 }
 
 // DeleteOld deletes the messages that were stored longer ago than the retention, with their
-// actions, and the old scans, cleanups and previews. It does not need the mail server.
+// actions, and the old scans, cleanups, runs of rules and previews. It does not need the mail server.
 func (w *Worker) DeleteOld(ctx context.Context) error {
 	deleted, err := sqlcgen.New(w.Pool).DeleteOldMessages(ctx, w.Now().Add(-Retention))
 	if err != nil {
@@ -142,6 +151,15 @@ func (w *Worker) DeleteOld(ctx context.Context) error {
 	}
 	if deleted > 0 {
 		w.Logger.InfoContext(ctx, "old scans and cleanups deleted", "count", deleted)
+	}
+	deleted, err = sqlcgen.New(w.Pool).DeleteOldRuleRuns(ctx, sqlcgen.DeleteOldRuleRunsParams{
+		Before: w.Now().Add(-Retention), PreviewsBefore: w.Now().Add(-previewRetention),
+	})
+	if err != nil {
+		return err
+	}
+	if deleted > 0 {
+		w.Logger.InfoContext(ctx, "old runs of rules deleted", "count", deleted)
 	}
 	return nil
 }

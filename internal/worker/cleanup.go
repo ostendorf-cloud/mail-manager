@@ -36,12 +36,17 @@ var errScanNeeded = errors.New("the mails of the inbox have new numbers")
 // job is a claimed scan or cleanup.
 type job struct{ id, userID, mailboxID uuid.UUID }
 
+// signIn connects to a mailbox, unless its sign-in was refused before.
+func (w *Worker) signIn(ctx context.Context, box sqlcgen.Mailbox) (*mailbox.Session, error) {
+	if box.State != "active" {
+		return nil, mailbox.ErrSignIn
+	}
+	return w.connect(ctx, box)
+}
+
 // open signs in and opens the inbox of a scan or a cleanup.
 func (w *Worker) open(ctx context.Context, box sqlcgen.Mailbox, readOnly bool) (*mailbox.Session, mailbox.Inbox, error) {
-	if box.State != "active" {
-		return nil, mailbox.Inbox{}, mailbox.ErrSignIn
-	}
-	session, err := w.connect(ctx, box)
+	session, err := w.signIn(ctx, box)
 	if err != nil {
 		return nil, mailbox.Inbox{}, err
 	}
@@ -67,6 +72,10 @@ func (w *Worker) outcome(ctx context.Context, cause error, attempts int32) (next
 		return w.Now(), max(attempts-1, 0), ""
 	case errors.Is(cause, errScanNeeded):
 		return time.Time{}, 0, CodeScanNeeded
+	case errors.Is(cause, errRunOutdated):
+		return time.Time{}, 0, codeRunOutdated
+	case errors.Is(cause, errFolderNotAllowed):
+		return time.Time{}, 0, CodeFolderNotAllowed
 	case attempts < maxAttempts && slices.ContainsFunc(mailboxFailures, func(target error) bool { return errors.Is(cause, target) }):
 		return w.Now().Add(failedPause), attempts, ""
 	}

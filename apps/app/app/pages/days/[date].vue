@@ -105,6 +105,7 @@ const link = (value: string) => localePath(`/days/${value}`)
       {{ t('day.modelNote') }}
     </p>
     <div class="flex flex-col gap-10">
+      <AutomaticSection v-if="day && day.automatic.length > 0" :date="date" :entries="day.automatic" />
       <MessageGroup
         v-for="group in shown"
         :key="`${date}-${group}`"

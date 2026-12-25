@@ -64,6 +64,11 @@ export function useMutations() {
     return body(await $api.POST('/v1/actions', { body: { kind, message_ids: messageIds } })).items
   }
 
+  /** Undoes up to 100 actions of rules. The caller refreshes after the last batch. */
+  async function undoActions(ids: string[]) {
+    return body(await $api.POST('/v1/actions/undo', { body: { ids } })).items
+  }
+
   const decideOne = useMutation({
     mutation: async (input: { decision: 'confirm' | 'dismiss'; id: string }) =>
       (await decide(input.decision, [input.id]))[0],
@@ -175,6 +180,37 @@ export function useMutations() {
     onSettled: changedRules,
   })
 
+  const switchRule = useMutation({
+    mutation: async (input: { id: string; change: 'switch-on' | 'switch-off' | 'continue' }) =>
+      body(
+        await $api.POST(`/v1/rules/{rule_id}/${input.change}`, {
+          params: { path: { rule_id: input.id } },
+        }),
+      ),
+    onSettled: changedRules,
+  })
+
+  const createRuleRun = useMutation({
+    mutation: async (input: { ruleId: string; mailboxId: string }) =>
+      body(
+        await $api.POST('/v1/rules/{rule_id}/runs', {
+          params: { path: { rule_id: input.ruleId } },
+          body: { mailbox_id: input.mailboxId },
+        }),
+      ),
+    onSettled: () => refresh('cleanup'),
+  })
+
+  const changeRuleRun = useMutation({
+    mutation: async (input: { id: string; change: 'confirm' | 'stop' | 'undo' }) =>
+      body(
+        await $api.POST(`/v1/rule-runs/{run_id}/${input.change}`, {
+          params: { path: { run_id: input.id } },
+        }),
+      ),
+    onSettled: () => refresh('cleanup', 'messages'),
+  })
+
   const dismissSuggestion = useMutation({
     mutation: async (id: string) => {
       await $api.POST('/v1/rule-suggestions/{suggestion_id}/dismiss', {
@@ -226,6 +262,10 @@ export function useMutations() {
     deleteRule,
     moveRule,
     dismissSuggestion,
+    switchRule,
+    createRuleRun,
+    changeRuleRun,
+    undoActions,
     createFolder,
     updateMe,
     deleteMe,

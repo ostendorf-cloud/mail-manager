@@ -45,6 +45,8 @@ type Options struct {
 	NoDrafts bool
 	// NoArchive marks no folder as the archive.
 	NoArchive bool
+	// Junk adds a folder that is marked for junk.
+	Junk bool
 	// Addr is where the server listens, 127.0.0.1:0 when empty.
 	Addr string
 }
@@ -71,6 +73,16 @@ type Server struct {
 	fetches int // The same for fetches.
 	appends int // The same for appends.
 	saved   []Saved
+	junk    []string
+	// refuseMoves answers every MOVE with NO.
+	refuseMoves bool
+}
+
+// MarkJunk marks a folder for junk from now on.
+func (s *Server) MarkJunk(name string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.junk = append(s.junk, name)
 }
 
 // Saved is a mail that a client appended.
@@ -108,6 +120,20 @@ func (s *Server) DropAtMove(n int) {
 	s.moves = n
 }
 
+// RefuseMoves answers every MOVE with NO from now on, until it is false.
+func (s *Server) RefuseMoves(refuse bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.refuseMoves = refuse
+}
+
+// refusesMoves reports whether MOVE is answered with NO.
+func (s *Server) refusesMoves() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.refuseMoves
+}
+
 // DropAtFetch cuts the connection instead of the n-th FETCH from now, once.
 func (s *Server) DropAtFetch(n int) {
 	s.mu.Lock()
@@ -141,6 +167,9 @@ const (
 	Trash    = "Trash"
 	Drafts   = "Drafts"
 )
+
+// Junk is the folder of Options.Junk.
+const Junk = "Junk"
 
 func certificate(hosts []string) (tls.Certificate, []byte, error) {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -187,6 +216,10 @@ func Start(o Options) (*Server, error) {
 	}
 	if !o.NoDrafts {
 		folders = append(folders, Drafts)
+	}
+	if o.Junk {
+		folders = append(folders, Junk)
+		s.junk = []string{Junk}
 	}
 	for _, f := range folders {
 		if err := s.CreateFolder(f); err != nil {
@@ -299,6 +332,9 @@ func (s *session) Move(w *imapserver.MoveWriter, numSet imap.NumSet, dest string
 	if s.stub.drops(&s.stub.moves) {
 		return s.conn.NetConn().Close()
 	}
+	if s.stub.refusesMoves() {
+		return &imap.Error{Type: imap.StatusResponseTypeNo, Text: "moves are refused"}
+	}
 	return s.UserSession.Move(w, numSet, dest)
 }
 
@@ -372,6 +408,8 @@ func (s *session) List(w *imapserver.ListWriter, _ string, patterns []string, _ 
 	for _, name := range s.stub.folders {
 		data := &imap.ListData{Mailbox: name, Delim: '/'}
 		switch {
+		case slices.Contains(s.stub.junk, name):
+			data.Attrs = []imap.MailboxAttr{imap.MailboxAttrJunk}
 		case name == Archive && !s.stub.options.NoArchive:
 			data.Attrs = []imap.MailboxAttr{imap.MailboxAttrArchive}
 		case name == Trash:

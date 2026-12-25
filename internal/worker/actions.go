@@ -15,12 +15,21 @@ import (
 	"github.com/ostendorf-cloud/mail-manager/internal/db/sqlcgen"
 	"github.com/ostendorf-cloud/mail-manager/internal/events"
 	"github.com/ostendorf-cloud/mail-manager/internal/mailbox"
+	"github.com/ostendorf-cloud/mail-manager/internal/rules"
 )
 
-// actionsPerConnection is the most actions one connection carries out.
-const actionsPerConnection = 500
+const (
+	// actionsPerConnection is the most actions one connection carries out.
+	actionsPerConnection = 500
+	// automaticPerConnection is the most of them without a click, so that a click in another mailbox
+	// gets its turn soon.
+	automaticPerConnection = 50
+)
 
 type claim = sqlcgen.ClaimActionRow
+
+// CodeFolderNotAllowed says that the target is the trash or the folder for junk.
+const CodeFolderNotAllowed = "folder_not_allowed"
 
 // errUnreachable ends the work on one mailbox, after its actions were paused.
 var errUnreachable = errors.New("the mailbox cannot be reached")
@@ -70,11 +79,18 @@ func (w *Worker) ActNext(ctx context.Context) (bool, error) {
 			return true, err
 		}
 	}
+	// The folders of the server, read once per connection when an automatic action needs them.
+	var folders []mailbox.Folder
+	automatic := 0
 	for n := 1; ; n++ {
-		if err := w.act(ctx, session, inbox, box, c); err != nil {
+		byRule, err := w.act(ctx, session, inbox, box, c, &folders)
+		if err != nil {
 			return true, reached(err)
 		}
-		if n == actionsPerConnection || ctx.Err() != nil {
+		if byRule {
+			automatic++
+		}
+		if n == actionsPerConnection || automatic == automaticPerConnection || ctx.Err() != nil {
 			return true, nil
 		}
 		if c, ok, err = w.claimAction(ctx, &box.ID); err != nil || !ok {
@@ -160,52 +176,118 @@ func (w *Worker) finish(ctx context.Context, c claim, state, code string, extra 
 }
 
 // act carries out one action on the open inbox. It first checks that the UID still holds the same
-// mail, so nothing else is changed and nothing is moved twice after a crash.
-func (w *Worker) act(ctx context.Context, session *mailbox.Session, inbox mailbox.Inbox, box sqlcgen.Mailbox, c claim) error {
+// mail, so nothing else is changed and nothing is moved twice after a crash. It reports whether the
+// action is one without a click.
+func (w *Worker) act(ctx context.Context, session *mailbox.Session, inbox mailbox.Inbox, box sqlcgen.Mailbox, c claim, folders *[]mailbox.Folder) (bool, error) {
 	var action sqlcgen.GetActionRow
 	var message sqlcgen.GetMessageRow
+	switchedOff := false
 	err := db.InUserTx(ctx, w.Pool, c.UserID, func(q *sqlcgen.Queries) error {
 		var err error
 		if action, err = q.GetAction(ctx, sqlcgen.GetActionParams{UserID: c.UserID, ID: c.ID}); err != nil {
 			return err
 		}
+		// The switch may have been turned off while the action waited.
+		if action.Automatic && action.State == "confirmed" {
+			sorting, err := LoadRules(ctx, q, c.UserID)
+			if err != nil {
+				return err
+			}
+			if !slices.ContainsFunc(sorting, func(r rules.Rule) bool {
+				return action.RuleID != nil && r.ID == *action.RuleID && r.Automatic
+			}) {
+				switchedOff = true
+				return q.DropAutomaticAction(ctx, sqlcgen.DropAutomaticActionParams{UserID: c.UserID, ID: c.ID})
+			}
+		}
 		message, err = q.GetMessage(ctx, sqlcgen.GetMessageParams{UserID: c.UserID, ID: action.MessageID})
 		return err
 	})
 	if db.IsNoRows(err) {
-		return nil
+		return false, nil
 	}
-	if err != nil || action.State != "confirmed" {
-		return err
+	if err != nil || switchedOff || action.State != "confirmed" {
+		return action.Automatic, err
 	}
-	if message.UidValidity != int64(inbox.UIDValidity) {
-		return w.finish(ctx, c, "obsolete", "message_gone", nil)
-	}
-	uid := uint32(message.Uid) //nolint:gosec // A UID has 32 bits.
-	switch err := session.Verify(uid, message.MessageIDHash); {
-	case errors.Is(err, mailbox.ErrGone):
-		return w.finish(ctx, c, "obsolete", "message_gone", nil)
-	case err != nil:
-		return w.give(ctx, c, err)
-	}
-	params := sqlcgen.SetMessagesSeenParams{UserID: c.UserID, Ids: []uuid.UUID{message.ID}, Seen: true}
-	moved := func(q *sqlcgen.Queries) error {
-		return q.SetMessageMoved(ctx, sqlcgen.SetMessageMovedParams{UserID: c.UserID, ID: message.ID})
-	}
-	var done func(*sqlcgen.Queries) error
+	return action.Automatic, w.change(ctx, session, inbox, box, c, action, message, folders)
+}
+
+// change does what an action says in the mailbox and stores how it ended.
+func (w *Worker) change(ctx context.Context, session *mailbox.Session, inbox mailbox.Inbox, box sqlcgen.Mailbox, c claim,
+	action sqlcgen.GetActionRow, message sqlcgen.GetMessageRow, folders *[]mailbox.Folder,
+) error {
+	var target *string
 	switch action.Kind {
-	case "mark_read":
-		err = session.MarkRead([]uint32{uid})
-		done = func(q *sqlcgen.Queries) error { return q.SetMessagesSeen(ctx, params) }
-	case "archive":
+	case rules.MarkRead:
+	case rules.Archive:
 		if box.ArchiveFolder == nil {
 			return w.finish(ctx, c, "failed", "archive_unknown", nil)
 		}
-		err, done = session.Move([]uint32{uid}, *box.ArchiveFolder), moved
-	case "move":
-		err, done = session.Move([]uint32{uid}, *action.TargetFolder), moved
+		target = box.ArchiveFolder
+	case rules.Move:
+		target = action.TargetFolder
 	default:
 		return w.finish(ctx, c, "failed", "invalid_request", nil)
+	}
+	// Where an earlier attempt began to move the mail, the archive folder may have changed since.
+	if action.MovedTo != nil {
+		target = action.MovedTo
+	}
+	params := sqlcgen.SetMessagesSeenParams{UserID: c.UserID, Ids: []uuid.UUID{message.ID}, Seen: true}
+	done := func(q *sqlcgen.Queries) error {
+		if action.Kind == rules.MarkRead || action.AlsoMarkRead {
+			if err := q.SetMessagesSeen(ctx, params); err != nil {
+				return err
+			}
+		}
+		if action.Kind == rules.MarkRead {
+			return nil
+		}
+		return q.SetMessageMoved(ctx, sqlcgen.SetMessageMovedParams{UserID: c.UserID, ID: message.ID})
+	}
+	// An earlier attempt got as far as the move: the connection ended after the server did it.
+	gone := func() error {
+		if action.Automatic && action.MovedTo != nil {
+			return w.finish(ctx, c, "done", "", done)
+		}
+		return w.finish(ctx, c, "obsolete", "message_gone", nil)
+	}
+	if message.UidValidity != int64(inbox.UIDValidity) {
+		return gone()
+	}
+	uid := uint32(message.Uid) //nolint:gosec // A UID has 32 bits.
+	seen, err := session.Verify(uid, message.MessageIDHash)
+	switch {
+	case errors.Is(err, mailbox.ErrGone):
+		return gone()
+	case err != nil:
+		return w.give(ctx, c, err)
+	}
+	// Without a click nothing goes where the server may delete it by itself.
+	if action.Automatic && target != nil {
+		if *folders == nil {
+			if *folders, err = session.Folders(); err != nil {
+				return w.give(ctx, c, err)
+			}
+		}
+		if mailbox.TrashOrJunk(*folders, *target) {
+			return w.finish(ctx, c, "failed", CodeFolderNotAllowed, nil)
+		}
+	}
+	if target != nil && !session.MoveSupported() {
+		// Before the mail is marked as read.
+		return w.give(ctx, c, mailbox.ErrMoveMissing)
+	}
+	if err := db.InUserTx(ctx, w.Pool, c.UserID, func(q *sqlcgen.Queries) error {
+		return q.StartChange(ctx, sqlcgen.StartChangeParams{UserID: c.UserID, ID: c.ID, WasUnread: !seen, MovedTo: target})
+	}); err != nil {
+		return err
+	}
+	if action.Kind == rules.MarkRead || action.AlsoMarkRead {
+		err = session.MarkRead([]uint32{uid})
+	}
+	if err == nil && target != nil {
+		err = session.Move([]uint32{uid}, *target)
 	}
 	if err != nil {
 		return w.give(ctx, c, err)

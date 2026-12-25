@@ -74,6 +74,61 @@ func (q *Queries) CountDay(ctx context.Context, arg CountDayParams) ([]CountDayR
 	return items, nil
 }
 
+const countDayAutomatic = `-- name: CountDayAutomatic :many
+SELECT a.rule_id,
+       count(*) FILTER (WHERE a.state = 'done') AS done,
+       count(*) FILTER (WHERE a.state = 'failed') AS failed,
+       count(*) FILTER (WHERE a.state = 'done' AND (a.undo_state IS NULL OR a.undo_state = 'failed')
+                        AND (a.kind = 'mark_read' OR NOT m.in_inbox)) AS undoable
+FROM messages m
+JOIN LATERAL (
+    SELECT x.kind, x.state, x.automatic, x.undo_state, x.rule_id FROM actions x
+    WHERE x.user_id = m.user_id AND x.message_id = m.id
+    ORDER BY x.created_at DESC, x.id DESC LIMIT 1
+) a ON a.automatic AND a.state IN ('confirmed', 'done', 'failed')
+WHERE m.user_id = $1 AND m.received_at >= $2 AND m.received_at < $3
+GROUP BY a.rule_id ORDER BY a.rule_id LIMIT 201
+`
+
+type CountDayAutomaticParams struct {
+	UserID   uuid.UUID
+	FromTime time.Time
+	ToTime   time.Time
+}
+
+type CountDayAutomaticRow struct {
+	RuleID   *uuid.UUID
+	Done     int64
+	Failed   int64
+	Undoable int64
+}
+
+// What the rules did by themselves with the mail of the day, one row per rule.
+func (q *Queries) CountDayAutomatic(ctx context.Context, arg CountDayAutomaticParams) ([]CountDayAutomaticRow, error) {
+	rows, err := q.db.Query(ctx, countDayAutomatic, arg.UserID, arg.FromTime, arg.ToTime)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CountDayAutomaticRow{}
+	for rows.Next() {
+		var i CountDayAutomaticRow
+		if err := rows.Scan(
+			&i.RuleID,
+			&i.Done,
+			&i.Failed,
+			&i.Undoable,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countDayLists = `-- name: CountDayLists :many
 SELECT list_id, count(*) AS total, count(*) FILTER (WHERE NOT seen) AS unread,
        count(*) FILTER (WHERE in_inbox) AS in_inbox,
@@ -141,10 +196,13 @@ SELECT m.id, m.mailbox_id, m.uid_validity, m.uid, m.message_id_hash, m.sender_na
        m.received_at, m.seen, m.in_inbox, m.list_id, m.github_reason, m.github_kind, m.recipients, m.rule_id,
        m.state, m.category, m.summary, m.model,
        coalesce(a.id, '00000000-0000-0000-0000-000000000000'::uuid) AS action_id, coalesce(a.kind, '') AS action_kind, a.target_folder,
-       coalesce(a.proposed_by, '') AS proposed_by, coalesce(a.state, '') AS action_state, a.error_code
+       coalesce(a.proposed_by, '') AS proposed_by, coalesce(a.state, '') AS action_state, a.error_code,
+       coalesce(a.automatic, false) AS automatic, coalesce(a.also_mark_read, false) AS also_mark_read,
+       a.undo_state, a.undo_error_code
 FROM messages m
 LEFT JOIN LATERAL (
-    SELECT x.id, x.kind, x.target_folder, x.proposed_by, x.state, x.error_code FROM actions x
+    SELECT x.id, x.kind, x.target_folder, x.proposed_by, x.state, x.error_code, x.automatic, x.also_mark_read,
+           x.undo_state, x.undo_error_code, x.rule_id FROM actions x
     WHERE x.user_id = m.user_id AND x.message_id = m.id
     ORDER BY x.created_at DESC, x.id DESC LIMIT 1
 ) a ON true
@@ -183,6 +241,10 @@ type GetMessageRow struct {
 	ProposedBy    string
 	ActionState   string
 	ErrorCode     *string
+	Automatic     bool
+	AlsoMarkRead  bool
+	UndoState     *string
+	UndoErrorCode *string
 }
 
 func (q *Queries) GetMessage(ctx context.Context, arg GetMessageParams) (GetMessageRow, error) {
@@ -215,6 +277,10 @@ func (q *Queries) GetMessage(ctx context.Context, arg GetMessageParams) (GetMess
 		&i.ProposedBy,
 		&i.ActionState,
 		&i.ErrorCode,
+		&i.Automatic,
+		&i.AlsoMarkRead,
+		&i.UndoState,
+		&i.UndoErrorCode,
 	)
 	return i, err
 }
@@ -330,10 +396,13 @@ const listMessages = `-- name: ListMessages :many
 SELECT m.id, m.mailbox_id, m.sender_name, m.sender_address, m.subject, m.received_at, m.seen, m.in_inbox,
        m.list_id, m.github_reason, m.github_kind, m.recipients, m.rule_id, m.state, m.category, m.summary, m.model,
        coalesce(a.id, '00000000-0000-0000-0000-000000000000'::uuid) AS action_id, coalesce(a.kind, '') AS action_kind, a.target_folder,
-       coalesce(a.proposed_by, '') AS proposed_by, coalesce(a.state, '') AS action_state, a.error_code
+       coalesce(a.proposed_by, '') AS proposed_by, coalesce(a.state, '') AS action_state, a.error_code,
+       coalesce(a.automatic, false) AS automatic, coalesce(a.also_mark_read, false) AS also_mark_read,
+       a.undo_state, a.undo_error_code
 FROM messages m
 LEFT JOIN LATERAL (
-    SELECT x.id, x.kind, x.target_folder, x.proposed_by, x.state, x.error_code FROM actions x
+    SELECT x.id, x.kind, x.target_folder, x.proposed_by, x.state, x.error_code, x.automatic, x.also_mark_read,
+           x.undo_state, x.undo_error_code, x.rule_id FROM actions x
     WHERE x.user_id = m.user_id AND x.message_id = m.id
     ORDER BY x.created_at DESC, x.id DESC LIMIT 1
 ) a ON true
@@ -343,21 +412,27 @@ WHERE m.user_id = $1 AND m.received_at >= $2 AND m.received_at < $3
   AND ($6::text IS NULL
        OR ($6 = 'not_summarized' AND m.category IS NULL)
        OR (m.category = $6 AND m.state <> 'grouped'))
-  AND (m.received_at, m.id) < ($7::timestamptz, $8::uuid)
+  -- What a rule did by itself: of one rule, or of those that are deleted.
+  AND ($7::uuid IS NULL AND NOT $8::boolean
+       OR (a.automatic AND a.state IN ('confirmed', 'done', 'failed')
+           AND (a.rule_id = $7 OR ($8::boolean AND a.rule_id IS NULL))))
+  AND (m.received_at, m.id) < ($9::timestamptz, $10::uuid)
 ORDER BY m.received_at DESC, m.id DESC
-LIMIT $9
+LIMIT $11
 `
 
 type ListMessagesParams struct {
-	UserID     uuid.UUID
-	FromTime   time.Time
-	ToTime     time.Time
-	MailboxID  *uuid.UUID
-	ListID     *string
-	Category   *string
-	BeforeTime time.Time
-	BeforeID   uuid.UUID
-	MaxRows    int32
+	UserID           uuid.UUID
+	FromTime         time.Time
+	ToTime           time.Time
+	MailboxID        *uuid.UUID
+	ListID           *string
+	Category         *string
+	AutomaticRule    *uuid.UUID
+	AutomaticDeleted bool
+	BeforeTime       time.Time
+	BeforeID         uuid.UUID
+	MaxRows          int32
 }
 
 type ListMessagesRow struct {
@@ -384,6 +459,10 @@ type ListMessagesRow struct {
 	ProposedBy    string
 	ActionState   string
 	ErrorCode     *string
+	Automatic     bool
+	AlsoMarkRead  bool
+	UndoState     *string
+	UndoErrorCode *string
 }
 
 // Newest first. Without list_id the messages of lists are left out of their category.
@@ -395,6 +474,8 @@ func (q *Queries) ListMessages(ctx context.Context, arg ListMessagesParams) ([]L
 		arg.MailboxID,
 		arg.ListID,
 		arg.Category,
+		arg.AutomaticRule,
+		arg.AutomaticDeleted,
 		arg.BeforeTime,
 		arg.BeforeID,
 		arg.MaxRows,
@@ -430,6 +511,10 @@ func (q *Queries) ListMessages(ctx context.Context, arg ListMessagesParams) ([]L
 			&i.ProposedBy,
 			&i.ActionState,
 			&i.ErrorCode,
+			&i.Automatic,
+			&i.AlsoMarkRead,
+			&i.UndoState,
+			&i.UndoErrorCode,
 		); err != nil {
 			return nil, err
 		}

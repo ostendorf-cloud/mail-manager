@@ -81,6 +81,22 @@ FROM messages m
 WHERE m.user_id = @user_id AND m.received_at >= @from_time AND m.received_at < @to_time
 GROUP BY 1;
 
+-- name: CountDayAutomatic :many
+-- What the rules did by themselves with the mail of the day, one row per rule.
+SELECT a.rule_id,
+       count(*) FILTER (WHERE a.state = 'done') AS done,
+       count(*) FILTER (WHERE a.state = 'failed') AS failed,
+       count(*) FILTER (WHERE a.state = 'done' AND (a.undo_state IS NULL OR a.undo_state = 'failed')
+                        AND (a.kind = 'mark_read' OR NOT m.in_inbox)) AS undoable
+FROM messages m
+JOIN LATERAL (
+    SELECT x.kind, x.state, x.automatic, x.undo_state, x.rule_id FROM actions x
+    WHERE x.user_id = m.user_id AND x.message_id = m.id
+    ORDER BY x.created_at DESC, x.id DESC LIMIT 1
+) a ON a.automatic AND a.state IN ('confirmed', 'done', 'failed')
+WHERE m.user_id = @user_id AND m.received_at >= @from_time AND m.received_at < @to_time
+GROUP BY a.rule_id ORDER BY a.rule_id LIMIT 201;
+
 -- name: CountDayLists :many
 SELECT list_id, count(*) AS total, count(*) FILTER (WHERE NOT seen) AS unread,
        count(*) FILTER (WHERE in_inbox) AS in_inbox,
@@ -96,10 +112,13 @@ GROUP BY list_id ORDER BY total DESC, list_id LIMIT 500;
 SELECT m.id, m.mailbox_id, m.sender_name, m.sender_address, m.subject, m.received_at, m.seen, m.in_inbox,
        m.list_id, m.github_reason, m.github_kind, m.recipients, m.rule_id, m.state, m.category, m.summary, m.model,
        coalesce(a.id, '00000000-0000-0000-0000-000000000000'::uuid) AS action_id, coalesce(a.kind, '') AS action_kind, a.target_folder,
-       coalesce(a.proposed_by, '') AS proposed_by, coalesce(a.state, '') AS action_state, a.error_code
+       coalesce(a.proposed_by, '') AS proposed_by, coalesce(a.state, '') AS action_state, a.error_code,
+       coalesce(a.automatic, false) AS automatic, coalesce(a.also_mark_read, false) AS also_mark_read,
+       a.undo_state, a.undo_error_code
 FROM messages m
 LEFT JOIN LATERAL (
-    SELECT x.id, x.kind, x.target_folder, x.proposed_by, x.state, x.error_code FROM actions x
+    SELECT x.id, x.kind, x.target_folder, x.proposed_by, x.state, x.error_code, x.automatic, x.also_mark_read,
+           x.undo_state, x.undo_error_code, x.rule_id FROM actions x
     WHERE x.user_id = m.user_id AND x.message_id = m.id
     ORDER BY x.created_at DESC, x.id DESC LIMIT 1
 ) a ON true
@@ -109,6 +128,10 @@ WHERE m.user_id = @user_id AND m.received_at >= @from_time AND m.received_at < @
   AND (sqlc.narg('category')::text IS NULL
        OR (sqlc.narg('category') = 'not_summarized' AND m.category IS NULL)
        OR (m.category = sqlc.narg('category') AND m.state <> 'grouped'))
+  -- What a rule did by itself: of one rule, or of those that are deleted.
+  AND (sqlc.narg('automatic_rule')::uuid IS NULL AND NOT @automatic_deleted::boolean
+       OR (a.automatic AND a.state IN ('confirmed', 'done', 'failed')
+           AND (a.rule_id = sqlc.narg('automatic_rule') OR (@automatic_deleted::boolean AND a.rule_id IS NULL))))
   AND (m.received_at, m.id) < (@before_time::timestamptz, @before_id::uuid)
 ORDER BY m.received_at DESC, m.id DESC
 LIMIT @max_rows;
@@ -118,10 +141,13 @@ SELECT m.id, m.mailbox_id, m.uid_validity, m.uid, m.message_id_hash, m.sender_na
        m.received_at, m.seen, m.in_inbox, m.list_id, m.github_reason, m.github_kind, m.recipients, m.rule_id,
        m.state, m.category, m.summary, m.model,
        coalesce(a.id, '00000000-0000-0000-0000-000000000000'::uuid) AS action_id, coalesce(a.kind, '') AS action_kind, a.target_folder,
-       coalesce(a.proposed_by, '') AS proposed_by, coalesce(a.state, '') AS action_state, a.error_code
+       coalesce(a.proposed_by, '') AS proposed_by, coalesce(a.state, '') AS action_state, a.error_code,
+       coalesce(a.automatic, false) AS automatic, coalesce(a.also_mark_read, false) AS also_mark_read,
+       a.undo_state, a.undo_error_code
 FROM messages m
 LEFT JOIN LATERAL (
-    SELECT x.id, x.kind, x.target_folder, x.proposed_by, x.state, x.error_code FROM actions x
+    SELECT x.id, x.kind, x.target_folder, x.proposed_by, x.state, x.error_code, x.automatic, x.also_mark_read,
+           x.undo_state, x.undo_error_code, x.rule_id FROM actions x
     WHERE x.user_id = m.user_id AND x.message_id = m.id
     ORDER BY x.created_at DESC, x.id DESC LIMIT 1
 ) a ON true

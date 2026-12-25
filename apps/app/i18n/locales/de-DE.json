@@ -289,7 +289,8 @@
         "text": "Ein neuer Vorschlag ersetzt den Text, den du bearbeitet hast.",
         "button": "Text ersetzen"
       }
-    }
+    },
+    "alsoMarkRead": "{action}, auch als gelesen markieren"
   },
   "mailboxState": {
     "active": "Verbunden",
@@ -467,11 +468,15 @@
       "modelUnusable": "Die Antwort des Modells ist nicht brauchbar. Lass neu vorschlagen oder ändere deinen Hinweis.",
       "ruleLimit": "Du hast 200 Regeln, mehr geht nicht. Lösche zuerst eine.",
       "pushOff": "Auf diesem Server sind Benachrichtigungen aus.",
-      "pushSubscriptionLimit": "Schon 10 Browser bekommen Benachrichtigungen. Entferne zuerst einen unter Einstellungen."
+      "pushSubscriptionLimit": "Schon 10 Browser bekommen Benachrichtigungen. Entferne zuerst einen unter Einstellungen.",
+      "folderNotAllowed": "Eine Regel kann Mails nicht selbst in den Papierkorb oder in den Spam-Ordner verschieben. Wähle einen anderen Ordner.",
+      "folderUnavailable": "Der Ordner lässt sich nicht öffnen. Vielleicht wurde er in deinem Mailprogramm umbenannt oder gelöscht.",
+      "runOpen": "In diesem Postfach läuft noch ein Lauf. Warte, bis er fertig ist, oder halte ihn an.",
+      "runOutdated": "Der Server hat den Mails im Posteingang neue Nummern gegeben. Zähle die Mails erneut."
     }
   },
   "rules": {
-    "intro": "Sortiere Mail nach festen Bedingungen. Eine Regel schlägt nur vor: Nichts wird verschoben, bevor du es bestätigst.",
+    "intro": "Sortiere Mail nach festen Bedingungen. Eine Regel schlägt vor, und du bestätigst. Eine Regel, die du einschaltest, handelt bei neuer Mail ohne Klick.",
     "empty": {
       "title": "Noch keine Regeln",
       "text": "Eine Regel sagt, was eine Mail ist und was dafür vorgeschlagen wird. Lege eine an oder beginne mit den Regeln für GitHub-Mail."
@@ -490,7 +495,7 @@
       "action": "Löschen",
       "named": "Regel {number} löschen",
       "title": "Diese Regel löschen?",
-      "text": "Ihre offenen Vorschläge für Mail der letzten 7 Tage gelten dann nicht mehr. Ältere Vorschläge bleiben offen. Die Mail in deinem Postfach bleibt, wo sie ist.",
+      "text": "Ihre offenen Vorschläge für Mail der letzten 7 Tage gelten dann nicht mehr. Ältere Vorschläge bleiben offen. Die Regel handelt nicht mehr selbst. Die Mail in deinem Postfach bleibt, wo sie ist.",
       "done": "Die Regel ist gelöscht."
     },
     "then": "Dann",
@@ -527,7 +532,7 @@
     "form": {
       "newTitle": "Neue Regel",
       "changeTitle": "Regel ändern",
-      "text": "Wähle, auf welche Mail die Regel passt und was sie vorschlägt.",
+      "text": "Wähle, auf welche Mail die Regel passt und was mit ihr geschieht.",
       "save": "Regel speichern",
       "done": "Die Regel ist gespeichert.",
       "conditions": "Bedingungen",
@@ -540,7 +545,9 @@
       "noMailbox": "Wähle zuerst ein Postfach, weil ein Ordner zu einem gehört.",
       "noFolder": "Wähle einen Ordner.",
       "notify": "Benachrichtige mich",
-      "notifyHint": "Du bekommst eine Benachrichtigung mit Absender und Betreff, wenn eine neue Mail passt. Sie erscheint in den Browsern, die du unter Einstellungen eingeschaltet hast. Eine schon gelesene Mail löst keine aus."
+      "notifyHint": "Du bekommst eine Benachrichtigung mit Absender und Betreff, wenn eine neue Mail passt. Sie erscheint in den Browsern, die du unter Einstellungen eingeschaltet hast. Eine schon gelesene Mail löst keine aus.",
+      "alsoMarkRead": "Die Mail auch als gelesen markieren",
+      "switchesOff": "Diese Regel handelt selbst. Speicherst du eine Änderung, ist das wieder ausgeschaltet."
     },
     "preview": {
       "title": "Passende Mail",
@@ -579,6 +586,78 @@
       "noMailbox": "Verbinde zuerst unter Postfächer ein Postfach.",
       "noMove": "Der Server dieses Postfachs kann keine Mail verschieben, weil ihm der IMAP-Befehl dafür fehlt. Diese Regeln brauchen ihn."
     },
-    "notification": "Benachrichtigung"
+    "notification": "Benachrichtigung",
+    "automatic": {
+      "label": "Selbst handeln",
+      "named": "Selbst handeln, Regel {number}",
+      "on": "Neue Mail, auf die diese Regel passt, wird ohne Klick geändert.",
+      "off": "Diese Regel schlägt nur vor. Schalte sie ein, damit sie neue Mail ohne Klick ändert.",
+      "switchedOff": "Die Regel schlägt wieder nur vor.",
+      "switchedOn": "Die Regel handelt ab jetzt selbst.",
+      "title": "Diese Regel selbst handeln lassen?",
+      "text": "Ab jetzt wird neue Mail, auf die die Regel passt, ohne Klick geändert. Auf der Tagesseite kannst du das rückgängig machen.",
+      "forged": "Wer eine Mail schreibt, bestimmt ihren Absender und ihre GitHub-Kopfzeilen. Auch eine gefälschte Mail kann auf die Regel passen.",
+      "matches": "In den letzten 7 Tagen hat die Regel über {count} Mail entschieden. | In den letzten 7 Tagen hat die Regel über {count} Mails entschieden.",
+      "sample": "Mails der letzten 7 Tage",
+      "confirm": "Einschalten",
+      "held": "Die Regel wartet auf dich: {count} Mail passte auf einmal. Daran ist nichts geändert. | Die Regel wartet auf dich: {count} Mails passten auf einmal. Daran ist nichts geändert.",
+      "continue": "Ausführen und weitermachen",
+      "stopHeld": "Ausschalten",
+      "continued": "Die wartenden Mails werden geändert."
+    },
+    "run": {
+      "action": "Auf den Posteingang anwenden",
+      "named": "Auf den Posteingang anwenden, Regel {number}",
+      "title": "Diese Regel auf den Posteingang anwenden",
+      "text": "mail-manager zählt die Mails im Posteingang, über die diese Regel entscheidet. Nichts wird geändert, bevor du die Zahl bestätigst.",
+      "count": "Mails zählen",
+      "counting": "{done} von {total} Mails gelesen",
+      "countingLabel": "Die Mails werden gezählt",
+      "found": "{count} Mail ändern? | {count} Mails ändern?",
+      "none": "Keine Mail im Posteingang passt auf diese Regel. Mails, über die du schon entschieden hast, zählen nicht.",
+      "confirm": "{count} Mail ändern | {count} Mails ändern",
+      "started": "Die Regel wird angewendet.",
+      "sample": "Die neuesten davon",
+      "label": "Letzter Lauf in {mailbox}",
+      "progress": "{done} von {total} Mails erledigt",
+      "skipped": "{count} Mail wurde nicht geändert, weil sie nicht mehr im Posteingang lag oder gelesen war. | {count} Mails wurden nicht geändert, weil sie nicht mehr im Posteingang lagen oder gelesen waren.",
+      "running": "läuft",
+      "done": "erledigt",
+      "stopped": "angehalten",
+      "failed": "fehlgeschlagen",
+      "stop": "Anhalten",
+      "undo": "Rückgängig",
+      "undoNamed": "Den Lauf in {mailbox} rückgängig machen",
+      "undoing": "Mails werden zurückgelegt: bisher {count}",
+      "undone": "Rückgängig gemacht: {count} Mail ist zurück. | Rückgängig gemacht: {count} Mails sind zurück.",
+      "lost": "{count} Mail wurde nicht gefunden. Suche sie in deinem Mailprogramm. | {count} Mails wurden nicht gefunden. Suche sie in deinem Mailprogramm.",
+      "undoFailed": "Das Rückgängigmachen ist fehlgeschlagen. Starte es erneut."
+    }
+  },
+  "undo": {
+    "action": "Rückgängig",
+    "named": "Rückgängig: {subject}",
+    "all": "Alle rückgängig machen",
+    "byRule": "Von einer Regel ausgeführt",
+    "title": "{count} Aktion einer Regel rückgängig machen? | {count} Aktionen einer Regel rückgängig machen?",
+    "effect": "{count} Mail kommt zurück in den Posteingang und ist wieder ungelesen, wenn die Regel sie als gelesen markiert hat. Die Regel ändert sie nicht noch einmal von selbst. | {count} Mails kommen zurück in den Posteingang und sind wieder ungelesen, wenn die Regel sie als gelesen markiert hat. Die Regel ändert sie nicht noch einmal von selbst.",
+    "requested": "{count} Mail wird zurückgelegt. | {count} Mails werden zurückgelegt.",
+    "notOpen": "Bei {count} Mail gibt es nichts mehr rückgängig zu machen. | Bei {count} Mails gibt es nichts mehr rückgängig zu machen.",
+    "gone": "Die Mail liegt nicht mehr in dem Ordner und kann nicht zurückgelegt werden. Suche sie in deinem Mailprogramm.",
+    "state": {
+      "requested": "Rückgängig gestartet, noch nicht ausgeführt",
+      "done": "Rückgängig gemacht",
+      "failed": "Rückgängig fehlgeschlagen"
+    }
+  },
+  "automatic": {
+    "title": "Von deinen Regeln erledigt",
+    "deleted": "Eine gelöschte Regel",
+    "rule": "Regel {number}",
+    "done": "{count} Mail erledigt | {count} Mails erledigt",
+    "failed": "{count} Mail fehlgeschlagen | {count} Mails fehlgeschlagen",
+    "show": "Mails anzeigen",
+    "hide": "Mails ausblenden",
+    "undoneAll": "Bei dieser Regel gibt es nichts mehr rückgängig zu machen."
   }
 }

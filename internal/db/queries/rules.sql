@@ -3,20 +3,21 @@
 -- name: ListRules :many
 -- In their order: the first that matches decides.
 SELECT id, user_id, mailbox_id, position, sender, recipient, subject, list_id, github_owner, github_repository,
-       github_reason, github_kind, category, action, target_folder, created_at, updated_at, notify
+       github_reason, github_kind, category, action, target_folder, created_at, updated_at, notify, automatic, also_mark_read, held_at
 FROM rules WHERE user_id = @user_id ORDER BY position, id LIMIT 200;
 
 -- name: InsertRule :exec
 INSERT INTO rules (id, user_id, mailbox_id, position, sender, recipient, subject, list_id, github_owner,
-    github_repository, github_reason, github_kind, category, action, target_folder, notify)
+    github_repository, github_reason, github_kind, category, action, target_folder, notify, also_mark_read)
 VALUES (@id, @user_id, @mailbox_id, @position, @sender, @recipient, @subject, @list_id, @github_owner,
-    @github_repository, @github_reason, @github_kind, @category, @action, @target_folder, @notify);
+    @github_repository, @github_reason, @github_kind, @category, @action, @target_folder, @notify, @also_mark_read);
 
 -- name: UpdateRule :execrows
 UPDATE rules SET mailbox_id = @mailbox_id, sender = @sender, recipient = @recipient, subject = @subject,
        list_id = @list_id, github_owner = @github_owner, github_repository = @github_repository,
        github_reason = @github_reason, github_kind = @github_kind, category = @category, action = @action,
-       target_folder = @target_folder, notify = @notify, updated_at = now()
+       target_folder = @target_folder, notify = @notify, also_mark_read = @also_mark_read, automatic = false, held_at = NULL,
+       updated_at = now()
 WHERE user_id = @user_id AND id = @id;
 
 -- name: DeleteRule :execrows
@@ -68,6 +69,29 @@ FROM ranked r JOIN equal e USING (mailbox_id, list_id, github_kind, sender_key)
 WHERE r.rank <= 5
 ORDER BY e.latest DESC, r.mailbox_id, r.list_id, r.github_kind, r.sender_key, r.rank LIMIT 500;
 
+-- name: SwitchRuleOn :exec
+UPDATE rules SET automatic = true, held_at = NULL, updated_at = now()
+WHERE user_id = @user_id AND id = @id AND NOT automatic;
+
+-- name: SwitchRuleOff :exec
+UPDATE rules SET automatic = false, held_at = NULL, updated_at = now()
+WHERE user_id = @user_id AND id = @id;
+
+-- name: HoldRule :exec
+UPDATE rules SET held_at = @now::timestamptz, updated_at = now()
+WHERE user_id = @user_id AND id = @id AND automatic AND held_at IS NULL;
+
+-- name: ReleaseRule :execrows
+UPDATE rules SET held_at = NULL, updated_at = now()
+WHERE user_id = @user_id AND id = @id AND automatic AND held_at IS NOT NULL;
+
+-- name: EndEmptyHolds :exec
+-- A hold ends once no mail of its rule waits any more: there is nothing left to answer.
+UPDATE rules SET held_at = NULL, updated_at = now()
+WHERE rules.user_id = @user_id AND rules.held_at IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM actions a WHERE a.user_id = rules.user_id AND a.rule_id = rules.id
+                  AND a.state = 'proposed' AND a.automatic);
+
 -- name: ListRuleMessages :many
 -- The mail a change of the rules can touch: in the inbox, new enough and not decided by the person.
 SELECT m.id, m.mailbox_id, m.sender_address, m.recipients, m.subject, m.list_id, m.github_reason,
@@ -91,6 +115,14 @@ WHERE messages.user_id = @user_id AND in_inbox AND received_at >= @since
 ORDER BY received_at DESC, id DESC
 LIMIT @max_rows;
 
+-- name: ListDecidedMessages :many
+-- Every mail stored since then, also what left the inbox or was decided.
+SELECT id, mailbox_id, sender_name, sender_address, recipients, subject, received_at, list_id, github_reason, github_kind
+FROM messages
+WHERE messages.user_id = @user_id AND created_at >= @since
+ORDER BY received_at DESC, id DESC
+LIMIT @max_rows;
+
 -- name: ListSuggestionMessages :many
 SELECT id, mailbox_id, sender_address, sender_name, subject, list_id, github_reason, github_kind, recipients, category
 FROM messages WHERE user_id = @user_id AND id = ANY(@ids::uuid[]) ORDER BY id LIMIT 500;
@@ -109,8 +141,9 @@ WHERE user_id = @user_id AND message_id = ANY(@message_ids::uuid[]) AND state = 
 
 -- name: InsertRuleProposals :exec
 -- An empty folder is null. One open action per message: a second one is not added.
-INSERT INTO actions (id, user_id, message_id, kind, target_folder, proposed_by, state, created_at)
-SELECT o.id, @user_id, o.message_id, o.kind, NULLIF(o.folder, ''), 'rule', 'proposed', @created_at
+INSERT INTO actions (id, user_id, message_id, kind, target_folder, proposed_by, state, created_at, rule_id, also_mark_read)
+SELECT o.id, @user_id, o.message_id, o.kind, NULLIF(o.folder, ''), 'rule', 'proposed', @created_at, o.rule_id, o.also_mark_read
 FROM (SELECT unnest(@ids::uuid[]) AS id, unnest(@message_ids::uuid[]) AS message_id,
-             unnest(@kinds::text[]) AS kind, unnest(@folders::text[]) AS folder) AS o
+             unnest(@kinds::text[]) AS kind, unnest(@folders::text[]) AS folder,
+             unnest(@rule_ids::uuid[]) AS rule_id, unnest(@also_mark_reads::boolean[]) AS also_mark_read) AS o
 ON CONFLICT (message_id) WHERE state IN ('proposed', 'confirmed') DO NOTHING;

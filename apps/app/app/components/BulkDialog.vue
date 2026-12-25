@@ -10,12 +10,14 @@ const { t } = useI18n()
 
 // The keys are declared with messageKey, so that the i18n check can see them.
 const titles = {
+  undo: messageKey('undo.title'),
   confirm: messageKey('bulk.confirm.title'),
   archive: messageKey('bulk.archive.title'),
   move: messageKey('bulk.confirm.title'),
   mark_read: messageKey('bulk.markRead.title'),
 }
 const buttons = {
+  undo: messageKey('undo.all'),
   confirm: messageKey('bulk.confirm.button'),
   archive: messageKey('bulk.archive.button'),
   move: messageKey('bulk.confirm.button'),
@@ -29,13 +31,14 @@ const effects = {
 
 const count = computed(() => props.plan?.ids.length ?? 0)
 const title = computed(() => t(titles[props.plan?.kind ?? 'confirm'], count.value))
-const description = computed(() =>
-  actionKinds
+const description = computed(() => {
+  if (props.plan?.kind === 'undo') return t('undo.effect', count.value)
+  return actionKinds
     .filter((kind) => (props.plan?.kinds[kind] ?? 0) > 0)
     .map((kind) => t(effects[kind], props.plan?.kinds[kind] ?? 0))
     .concat(t('bulk.group', { group: props.group }))
-    .join(' '),
-)
+    .join(' ')
+})
 </script>
 
 <template>

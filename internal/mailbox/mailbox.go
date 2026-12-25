@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: Elastic-2.0
 
-// Package mailbox reads a mailbox by IMAP, marks mails as read or moves them into another folder,
-// writes drafts of replies, and on request of the person creates a folder and subscribes to it. It
-// never expunges or sends, it deletes only by moving to the trash, and it never renames or deletes a
-// folder.
+// Package mailbox reads a mailbox by IMAP, marks mails as read or unread or moves them into another
+// folder, finds a moved mail again, writes drafts of replies, and on request of the person creates a
+// folder and subscribes to it. It never expunges or sends, it deletes only by moving to the trash,
+// and it never renames or deletes a folder.
 //
 // No type of the IMAP library leaves the package. No error holds text of the server, because it
 // could repeat an address or a subject.
 package mailbox
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"crypto/tls"
@@ -45,6 +46,7 @@ var (
 	ErrNoDrafts       = errors.New("the drafts folder is not there")
 	ErrUnconfirmed    = errors.New("the connection ended while the draft was saved")
 	ErrFolderName     = errors.New("the folder cannot be created with this name")
+	ErrFolder         = errors.New("the folder cannot be opened")
 )
 
 // CodeInternal is the code of an error that is not one of this package.
@@ -56,6 +58,7 @@ func Code(err error) string {
 		"connect_failed": ErrConnect, "host_not_allowed": ErrHostNotAllowed, "tls_failed": ErrTLS, "sign_in_failed": ErrSignIn,
 		"inbox_unavailable": ErrInbox, "message_gone": ErrGone, "move_not_supported": ErrMoveMissing,
 		"mailbox_unavailable": ErrFailed, "drafts_unknown": ErrNoDrafts, "draft_unconfirmed": ErrUnconfirmed,
+		"folder_unavailable": ErrFolder,
 	} {
 		if errors.Is(err, target) {
 			return code
@@ -109,7 +112,8 @@ type Session struct {
 	stop    func() bool
 	// redial makes another connection to the same mailbox, after one was closed for too much.
 	redial func() (*Session, error)
-	// The inbox as it was opened.
+	// The open folder.
+	folder   string
 	readOnly bool
 	validity uint32
 }
@@ -245,6 +249,14 @@ type Folder struct {
 	Trash bool
 	// Drafts marks the folder with the special use \Drafts.
 	Drafts bool
+	// Junk marks the folder with the special use \Junk.
+	Junk bool
+}
+
+// TrashOrJunk says whether the folder name is marked as the trash or for junk. A server can empty
+// both by itself.
+func TrashOrJunk(folders []Folder, name string) bool {
+	return slices.ContainsFunc(folders, func(f Folder) bool { return (f.Trash || f.Junk) && f.Name == name })
 }
 
 // Folders lists the folders a mail can be moved to.
@@ -264,9 +276,10 @@ func (s *Session) Folders() ([]Folder, error) {
 		archive := slices.Contains(l.Attrs, imap.MailboxAttrArchive)
 		trash := slices.Contains(l.Attrs, imap.MailboxAttrTrash)
 		drafts := slices.Contains(l.Attrs, imap.MailboxAttrDrafts)
+		junk := slices.Contains(l.Attrs, imap.MailboxAttrJunk)
 		// The folders with a special use that matters here are kept also when they come late.
-		if len(folders) < maxFolders || archive || trash || drafts {
-			folders = append(folders, Folder{Name: l.Mailbox, Archive: archive, Trash: trash, Drafts: drafts})
+		if len(folders) < maxFolders || archive || trash || drafts || junk {
+			folders = append(folders, Folder{Name: l.Mailbox, Archive: archive, Trash: trash, Drafts: drafts, Junk: junk})
 		}
 		if len(folders) > 2*maxFolders {
 			break
@@ -370,7 +383,7 @@ func (s *Session) lookUp(name string) (rune, bool, error) {
 	return separator, found, nil
 }
 
-// Inbox is the state of the inbox when it was opened.
+// Inbox is the state of the inbox, or of another folder, when it was opened.
 type Inbox struct {
 	UIDValidity uint32
 	// UIDNext is the UID the next mail gets, 0 when the server does not say.
@@ -378,20 +391,27 @@ type Inbox struct {
 }
 
 // SelectInbox opens the inbox. Reading opens it read-only.
-func (s *Session) SelectInbox(readOnly bool) (Inbox, error) {
+func (s *Session) SelectInbox(readOnly bool) (Inbox, error) { return s.SelectFolder("INBOX", readOnly) }
+
+// SelectFolder opens a folder. An inbox that cannot be opened gives ErrInbox, another folder
+// ErrFolder.
+func (s *Session) SelectFolder(name string, readOnly bool) (Inbox, error) {
 	defer s.begin(controlBytes)()
-	data, err := s.client.Select("INBOX", &imap.SelectOptions{ReadOnly: readOnly}).Wait()
+	data, err := s.client.Select(name, &imap.SelectOptions{ReadOnly: readOnly}).Wait()
 	if err != nil {
 		if err = s.wrap(err); errors.Is(err, ErrFailed) {
-			return Inbox{}, ErrInbox
+			if strings.EqualFold(name, "INBOX") {
+				return Inbox{}, ErrInbox
+			}
+			return Inbox{}, ErrFolder
 		}
 		return Inbox{}, err
 	}
-	s.readOnly, s.validity = readOnly, data.UIDValidity
+	s.folder, s.readOnly, s.validity = name, readOnly, data.UIDValidity
 	return Inbox{UIDValidity: data.UIDValidity, UIDNext: uint32(data.UIDNext)}, nil
 }
 
-// reopen replaces a connection that was closed and opens the inbox again.
+// reopen replaces a connection that was closed and opens the same folder again.
 func (s *Session) reopen() error {
 	fresh, err := s.redial()
 	if errors.Is(err, ErrSignIn) {
@@ -401,7 +421,7 @@ func (s *Session) reopen() error {
 	if err != nil {
 		return err
 	}
-	inbox, err := fresh.SelectInbox(s.readOnly)
+	inbox, err := fresh.SelectFolder(s.folder, s.readOnly)
 	if err == nil && inbox.UIDValidity != s.validity {
 		// The UIDs name other mails now.
 		err = ErrFailed
@@ -643,34 +663,86 @@ func uidSet(uids []uint32) imap.UIDSet {
 	return set
 }
 
-// Verify checks that the UID of the open inbox still holds the mail with the hash.
-func (s *Session) Verify(uid uint32, hash []byte) error {
+// Verify checks that the UID of the open folder still holds the mail with the hash, and returns
+// whether it is read.
+func (s *Session) Verify(uid uint32, hash []byte) (bool, error) {
 	headers, err := s.Headers([]uint32{uid})
+	if err != nil {
+		return false, err
+	}
+	if len(headers) != 1 || headers[0].UID != uid || string(headers[0].MessageIDHash) != string(hash) {
+		return false, ErrGone
+	}
+	return headers[0].Seen, nil
+}
+
+// Found is a mail of the open folder that Find looked for.
+type Found struct {
+	UID  uint32
+	Hash []byte
+	Seen bool
+}
+
+// findBatch is how many headers Find reads at a time.
+const findBatch = 200
+
+// Find looks for the mails with the hashes in the open folder, the newest first, at most as many
+// per hash as it is wanted. It calls found after each batch of headers, also without a match, until
+// every mail is found or the folder ends. The hash is all it needs, so it finds a moved mail on every
+// server.
+func (s *Session) Find(wanted [][]byte, found func([]Found) error) error {
+	left := map[string]int{}
+	for _, hash := range wanted {
+		left[string(hash)]++
+	}
+	missing := len(wanted)
+	if missing == 0 {
+		return nil
+	}
+	uids, err := s.SearchAbove(0)
 	if err != nil {
 		return err
 	}
-	if len(headers) != 1 || headers[0].UID != uid || string(headers[0].MessageIDHash) != string(hash) {
-		return ErrGone
+	for end := len(uids); end > 0 && missing > 0; end -= findBatch {
+		headers, err := s.Headers(uids[max(0, end-findBatch):end])
+		if err != nil {
+			return err
+		}
+		slices.SortFunc(headers, func(x, y Header) int { return cmp.Compare(y.UID, x.UID) })
+		var batch []Found
+		for _, h := range headers {
+			if left[string(h.MessageIDHash)] > 0 {
+				left[string(h.MessageIDHash)]--
+				missing--
+				batch = append(batch, Found{UID: h.UID, Hash: h.MessageIDHash, Seen: h.Seen})
+			}
+		}
+		if err := found(batch); err != nil {
+			return err
+		}
 	}
 	return nil
 }
 
-// MarkRead adds the flag \Seen to the mails. The inbox is open for writing.
-func (s *Session) MarkRead(uids []uint32) error {
+// MarkRead adds the flag \Seen to the mails. The folder is open for writing.
+func (s *Session) MarkRead(uids []uint32) error { return s.seen(uids, imap.StoreFlagsAdd) }
+
+// MarkUnread removes the flag \Seen from the mails. The folder is open for writing.
+func (s *Session) MarkUnread(uids []uint32) error { return s.seen(uids, imap.StoreFlagsDel) }
+
+func (s *Session) seen(uids []uint32, op imap.StoreFlagsOp) error {
 	if len(uids) == 0 {
 		return nil
 	}
 	defer s.begin(controlBytes)()
-	err := s.client.Store(uidSet(uids), &imap.StoreFlags{
-		Op: imap.StoreFlagsAdd, Silent: true, Flags: []imap.Flag{imap.FlagSeen},
-	}, nil).Close()
+	err := s.client.Store(uidSet(uids), &imap.StoreFlags{Op: op, Silent: true, Flags: []imap.Flag{imap.FlagSeen}}, nil).Close()
 	if err != nil {
 		return s.wrap(err)
 	}
 	return nil
 }
 
-// Move moves mails of the open inbox into another folder. Without the extension MOVE it does
+// Move moves mails of the open folder into another folder. Without the extension MOVE it does
 // nothing: the library would copy, mark as deleted and expunge, which removes every mail of the
 // folder that is marked as deleted.
 func (s *Session) Move(uids []uint32, folder string) error {

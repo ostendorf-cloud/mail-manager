@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Elastic-2.0
 
 import { describe, expect, it } from 'vitest'
-import type { DayList, Message, MessagePage } from '../../../packages/api-client/src/index'
+import type { DayList, Message, MessagePage, RuleRun } from '../../../packages/api-client/src/index'
 import { walkGroup } from '../app/utils/bulk'
 import {
   accountNames,
   githubRules,
+  lastRuns,
+  ruleBody,
   ruleConditions,
   ruleForm,
   ruleFromMessage,
@@ -56,6 +58,23 @@ describe('the form', () => {
   it('sends only what is set, and a folder only for a move', () => {
     const form = { ...ruleForm(), sender: '  a@example.com ', target_folder: 'F' }
     expect(ruleInput(form)).toEqual({ sender: 'a@example.com', category: 'info', action: 'keep' })
+  })
+
+  it('marks as read only with an archive or a move', () => {
+    const form = { ...ruleForm(), subject: 's', also_mark_read: true }
+    expect(ruleInput({ ...form, action: 'archive' }).also_mark_read).toBe(true)
+    expect(ruleInput({ ...form, action: 'move' }).also_mark_read).toBe(true)
+    expect(ruleInput({ ...form, action: 'mark_read' }).also_mark_read).toBeUndefined()
+    expect(ruleInput(form).also_mark_read).toBeUndefined()
+  })
+
+  it('sends a stored rule back without what only the server says', () => {
+    const rule = { id: 'r', subject: 's', category: 'info', action: 'archive' } as const
+    expect(ruleBody({ ...rule, automatic: true, held_count: 1200 })).toEqual({
+      subject: 's',
+      category: 'info',
+      action: 'archive',
+    })
   })
 
   it('names what is missing', () => {
@@ -117,5 +136,38 @@ describe('the switch of a notification', () => {
     const form = { ...ruleForm({ category: 'info', action: 'keep', subject: 'Release', notify: true }) }
     expect(ruleInput(form)).toEqual({ subject: 'Release', category: 'info', action: 'keep', notify: true })
     expect(ruleInput({ ...form, action: 'archive' })).not.toHaveProperty('notify')
+  })
+})
+
+describe('lastRuns', () => {
+  const run = (id: string, values: Partial<RuleRun> = {}): RuleRun => ({
+    id,
+    rule_id: 'r',
+    mailbox_id: 'b',
+    kind: 'archive',
+    also_mark_read: false,
+    state: 'done',
+    read_count: 3,
+    inbox_count: 3,
+    total_count: 3,
+    processed_count: 3,
+    skipped_count: 0,
+    undone_count: 0,
+    lost_count: 0,
+    undoable_count: 3,
+    created_at: '2026-12-25T08:00:00Z',
+    ...values,
+  })
+
+  it('takes the newest of each mailbox and skips what was not carried out', () => {
+    const runs = [
+      run('empty', { total_count: 0, processed_count: 0 }),
+      run('waiting', { state: 'preview' }),
+      run('last'),
+      run('older'),
+      run('other-mailbox', { mailbox_id: 'c' }),
+      run('other-rule', { rule_id: 's', mailbox_id: 'd' }),
+    ]
+    expect(lastRuns(runs, 'r').map((entry) => entry.id)).toEqual(['last', 'other-mailbox'])
   })
 })

@@ -79,6 +79,9 @@ func (a *api) choose(ctx context.Context, q *sqlcgen.Queries, messageID uuid.UUI
 	if n == 0 {
 		return uuid.Nil, gen.ResultResultActionOpen, nil
 	}
+	if err := q.EndEmptyHolds(ctx, user); err != nil {
+		return uuid.Nil, "", err
+	}
 	return id, gen.ResultResultConfirmed, nil
 }
 
@@ -107,7 +110,7 @@ func (a *api) CreateAction(ctx context.Context, r gen.CreateActionRequestObject)
 			return refuse(http.StatusConflict, gen.ProblemCodeMoveNotSupported, "The server cannot move mail")
 		case gen.ResultResultArchiveUnknown:
 			return refuse(http.StatusConflict, gen.ProblemCodeArchiveUnknown, "Choose an archive folder first")
-		case gen.ResultResultActionOpen, gen.ResultResultDismissed:
+		case gen.ResultResultActionOpen, gen.ResultResultDismissed, gen.ResultResultUndoRequested:
 		}
 		return refuse(http.StatusConflict, gen.ProblemCodeActionOpen, "An action of this mail is not done yet")
 	})
@@ -212,7 +215,7 @@ func (a *api) decideAll(ctx context.Context, ids []uuid.UUID, confirm bool) ([]g
 			}
 			results = append(results, gen.Result{Id: id, Result: result})
 		}
-		return nil
+		return q.EndEmptyHolds(ctx, a.user(ctx))
 	})
 	if err != nil {
 		return nil, err
@@ -237,4 +240,36 @@ func (a *api) DismissActions(ctx context.Context, r gen.DismissActionsRequestObj
 		return nil, err
 	}
 	return gen.DismissActions200JSONResponse{Items: results}, nil
+}
+
+// UndoActions implements gen.StrictServerInterface.
+func (a *api) UndoActions(ctx context.Context, r gen.UndoActionsRequestObject) (gen.UndoActionsResponseObject, error) {
+	if err := idsOK(len(r.Body.Ids)); err != nil {
+		return nil, err
+	}
+	user := a.user(ctx)
+	out := gen.UndoActions200JSONResponse{Items: []gen.Result{}}
+	if err := a.tx(ctx, func(q *sqlcgen.Queries) error {
+		for _, id := range r.Body.Ids {
+			result := gen.ResultResultUndoRequested
+			n, err := q.RequestUndo(ctx, sqlcgen.RequestUndoParams{UserID: user, ID: id, Now: a.s.Now()})
+			if err != nil {
+				return err
+			}
+			if n == 0 {
+				result = gen.ResultResultNotOpen
+				if _, err := q.GetAction(ctx, sqlcgen.GetActionParams{UserID: user, ID: id}); db.IsNoRows(err) {
+					result = gen.ResultResultNotFound
+				} else if err != nil {
+					return err
+				}
+			}
+			out.Items = append(out.Items, gen.Result{Id: id, Result: result})
+		}
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	a.publish(ctx, events.Messages)
+	return out, nil
 }

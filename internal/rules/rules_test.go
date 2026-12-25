@@ -276,3 +276,24 @@ func TestNotify(t *testing.T) {
 		}
 	}
 }
+
+func TestAlsoMarkRead(t *testing.T) {
+	t.Parallel()
+	rule := rules.Rule{Conditions: rules.Conditions{Sender: "a@example.com"}, Category: "info", Action: rules.Archive, AlsoMarkRead: true}
+	if _, err := rules.Normalize(rule); err != nil {
+		t.Errorf("archive: %v", err)
+	}
+	out := rules.Decide(&rule, rules.Mail{}, rules.Mailbox{Move: true, Archive: true})
+	if out.Action != rules.Archive || !out.AlsoMarkRead {
+		t.Errorf("outcome: %+v", out)
+	}
+	if out := rules.Decide(&rule, rules.Mail{}, rules.Mailbox{}); out.AlsoMarkRead {
+		t.Errorf("without MOVE: %+v", out)
+	}
+	for _, action := range []string{rules.Keep, rules.MarkRead} {
+		rule.Action = action
+		if _, err := rules.Normalize(rule); err == nil {
+			t.Errorf("%s is accepted", action)
+		}
+	}
+}

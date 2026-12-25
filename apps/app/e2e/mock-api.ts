@@ -10,11 +10,16 @@
 // A cleanup stays running until it is stopped. `POST /__mock/github` adds two lists with proposals of
 // a rule, `POST /__mock/suggest` adds a suggested rule and `POST /__mock/two-mailboxes` adds a
 // mailbox and a rule for each of the two, and `POST /__mock/example?locale=de-DE` loads the invented
-// day of the screenshots. `GET /__mock/calls` lists the changing requests.
+// day of the screenshots. `POST /__mock/filed` adds mail that a rule moved by itself,
+// `POST /__mock/held` adds a held rule and `POST /__mock/begun` a run that stopped in its first
+// batch. `GET /__mock/calls` lists the changing requests.
 import { createHash } from 'node:crypto'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import {
+  addFiled,
   addGitHubLists,
+  addBegunRun,
+  addMovingRule,
   addSecondMailbox,
   id,
   mailboxId,
@@ -65,6 +70,20 @@ function ofDay(date: string) {
   return date === today() ? state.messages : []
 }
 
+/** What the rules did by themselves, one entry per rule. */
+function automaticOf(messages: StoredMessage[]) {
+  const done = messages.filter((message) => message.action?.automatic)
+  return [...new Set(done.map((message) => message.rule_id))].map((rule_id) => {
+    const own = done.filter((message) => message.rule_id === rule_id)
+    return {
+      rule_id,
+      done: own.length,
+      failed: 0,
+      undoable: own.filter((message) => !message.action!.undo_state).length,
+    }
+  })
+}
+
 function day(date: string) {
   const messages = ofDay(date)
   const count = (group: string) => messages.filter((message) => message.group === group).length
@@ -92,6 +111,7 @@ function day(date: string) {
     },
     lists,
     mailboxes: state.mailboxes,
+    automatic: automaticOf(messages),
   }
 }
 
@@ -142,6 +162,9 @@ createServer(async (request, response) => {
     if (action === 'example') {
       state = exampleDay(url.searchParams.get('locale') === 'de-DE' ? 'de-DE' : 'en-US')
     }
+    if (action === 'filed') addFiled(state)
+    if (action === 'held') addMovingRule(state, { automatic: true, held_count: 1200 })
+    if (action === 'begun') addBegunRun(state)
     if (action === 'two-mailboxes') addSecondMailbox(state)
     if (action === 'suggest') state.suggestions = [suggestion(state)]
     if (action === 'arrive') {
@@ -224,13 +247,49 @@ createServer(async (request, response) => {
     if (!item) {
       if (method === 'GET') return send(response, 200, { items: state.rules })
       const { place, ...fields } = body
-      const rule = { ...(fields as State['rules'][number]), id: id(counter++) }
+      const rule = { ...(fields as State['rules'][number]), id: id(counter++), automatic: false }
       if (place === 'first') state.rules.unshift(rule)
       else state.rules.push(rule)
       return send(response, 201, rule)
     }
     const index = state.rules.findIndex((rule) => rule.id === item)
     if (index < 0) return problem(response, 404, 'not_found')
+    const found = state.rules[index]!
+    if (action === 'preview') {
+      const items = state.messages.filter((message) => message.sender_address === found.sender)
+      return send(response, 200, { matches: items.length, items: items.map(view) })
+    }
+    if (action === 'switch-on' || action === 'switch-off' || action === 'continue') {
+      found.automatic = action === 'switch-on' || (action === 'continue' && found.automatic)
+      delete found.held_count
+      return send(response, 200, found)
+    }
+    if (action === 'runs') {
+      const run = {
+        id: id(counter++),
+        rule_id: found.id,
+        mailbox_id: body.mailbox_id as string,
+        kind: 'move' as const,
+        target_folder: found.target_folder,
+        also_mark_read: false,
+        state: 'counting' as const,
+        read_count: 0,
+        inbox_count: 40,
+        total_count: 0,
+        processed_count: 0,
+        skipped_count: 0,
+        undone_count: 0,
+        lost_count: 0,
+        undoable_count: 0,
+        created_at: new Date().toISOString(),
+      }
+      state.runs = [run]
+      setTimeout(() => {
+        Object.assign(run, { state: 'preview', read_count: 40, total_count: 3 })
+        publish('cleanup')
+      }, 300)
+      return send(response, 201, run)
+    }
     if (action === 'move') {
       const [moved] = state.rules.splice(index, 1)
       state.rules.splice(body.index as number, 0, moved!)
@@ -240,8 +299,34 @@ createServer(async (request, response) => {
       state.rules.splice(index, 1)
       return send(response, 204)
     }
-    state.rules[index] = { ...(body as State['rules'][number]), id: item }
+    state.rules[index] = { ...(body as State['rules'][number]), id: item, automatic: false }
     return send(response, 200, state.rules[index])
+  }
+
+  if (resource === 'rule-runs') {
+    if (!item) return send(response, 200, { items: state.runs })
+    const run = state.runs.find((entry) => entry.id === item)
+    if (!run) return problem(response, 404, 'not_found')
+    if (action === 'sample') {
+      return send(response, 200, {
+        items: [
+          {
+            sender_name: 'Jamie',
+            sender_address: 'jamie@example.com',
+            subject: 'An old invoice',
+            received_at: '2026-01-05T08:00:00Z',
+          },
+        ],
+      })
+    }
+    if (action === 'confirm') {
+      Object.assign(run, { state: 'done', processed_count: run.total_count, undoable_count: run.total_count })
+    }
+    if (action === 'stop') state.runs = []
+    if (action === 'undo')
+      Object.assign(run, { undo_state: 'done', undone_count: run.undoable_count, undoable_count: 0 })
+    publish('cleanup')
+    return send(response, 200, run)
   }
 
   if (resource === 'days') return send(response, 200, day(item!))
@@ -251,8 +336,10 @@ createServer(async (request, response) => {
     const offset = Number(url.searchParams.get('cursor') ?? 0)
     const category = url.searchParams.get('category')
     const list = url.searchParams.get('list_id')
+    const by = url.searchParams.get('automatic_by')
     const all = ofDay(url.searchParams.get('date') ?? '').filter(
       (message) =>
+        (!by || (message.action?.automatic === true && message.rule_id === by)) &&
         (!category || (message.group === category && message.state !== 'grouped')) &&
         (!list || (message.list_id === list && message.state === 'grouped')),
     )
@@ -312,6 +399,16 @@ createServer(async (request, response) => {
     }
     const ids = body.ids as string[]
     if (ids.length > 100) return problem(response, 400, 'invalid_request')
+    if (item === 'undo') {
+      const items = ids.map((actionId) => {
+        const found = state.messages.find((m) => m.action?.id === actionId)?.action
+        if (!found?.automatic || found.undo_state) return { id: actionId, result: 'not_open' }
+        found.undo_state = 'done'
+        return { id: actionId, result: 'undo_requested' }
+      })
+      publish('messages')
+      return send(response, 200, { items })
+    }
     const next = item === 'confirm' ? 'confirmed' : 'dismissed'
     const items = ids.map((actionId) => {
       const found = state.messages.find((m) => m.action?.id === actionId)?.action

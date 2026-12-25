@@ -149,6 +149,21 @@ func seedPush(t *testing.T, p *pgxpool.Pool, ids person) {
 	})
 }
 
+// seedRuns adds a run of a rule with one mail, for a person that seed made.
+func seedRuns(t *testing.T, p *pgxpool.Pool, ids person) {
+	t.Helper()
+	run := uuid.New()
+	insert(t, p, []statement{
+		{
+			`INSERT INTO rule_runs (id, user_id, mailbox_id, kind) VALUES ($1, $2, $3, 'mark_read')`,
+			[]any{run, ids.user, ids.mailbox},
+		},
+		{`INSERT INTO rule_run_mails (id, user_id, run_id, uid, message_id_hash, was_unread)
+			VALUES ($1, $2, $3, 1, sha256('m'), true)`, []any{uuid.New(), ids.user, run}},
+		{`UPDATE actions SET state = 'confirmed', automatic = true WHERE id = $1`, []any{ids.action}},
+	})
+}
+
 // seedRules adds what the migration of the rules brought, with a mail that a rule decided.
 func seedRules(t *testing.T, p *pgxpool.Pool, ids person) {
 	t.Helper()
@@ -176,6 +191,8 @@ func TestRowLevelSecurity(t *testing.T) {
 	seedRules(t, owner, bob)
 	seedPush(t, owner, alice)
 	seedPush(t, owner, bob)
+	seedRuns(t, owner, alice)
+	seedRuns(t, owner, bob)
 
 	asUser := func(user uuid.UUID, fn func(tx pgx.Tx)) {
 		tx, err := app.Begin(t.Context())
@@ -341,6 +358,9 @@ func TestMigrationsUpDownUp(t *testing.T) {
 			seedCleanup(t, p, ids)
 		case 4:
 			seedPush(t, p, ids)
+		case 5:
+			seedRules(t, p, ids)
+			seedRuns(t, p, ids)
 		}
 		apply(false)
 		if diff := cmp.Diff(before, snapshot(t, p)); diff != "" {
@@ -452,5 +472,104 @@ func TestBackgroundFunctionsOfTheCleanup(t *testing.T) {
 	}
 	if left := column(t, owner, "SELECT id::text FROM scan_mails"); len(left) != 0 {
 		t.Errorf("mails of a scan are left: %v", left)
+	}
+}
+
+// Down of the automatic rules leaves nothing for an older program to carry out by itself.
+func TestDownOfAutomaticRulesKeepsProposals(t *testing.T) {
+	t.Parallel()
+	database := dbtest.NewMigrated(t)
+	conn, err := sql.Open("pgx", database.Owner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = conn.Close() })
+	p := pool(t, database.Owner)
+	seedRuns(t, p, seed(t, p, "alice"))
+	provider, err := goose.NewProvider(goose.DialectPostgres, conn, os.DirFS("migrations"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.ApplyVersion(t.Context(), 20261225195500, false); err != nil {
+		t.Fatal(err)
+	}
+	if diff := cmp.Diff([]string{"proposed"}, column(t, p, "SELECT state FROM actions")); diff != "" {
+		t.Error(diff)
+	}
+}
+
+func TestBackgroundFunctionsOfTheAutomaticRules(t *testing.T) {
+	t.Parallel()
+	database := dbtest.NewMigrated(t)
+	owner, app := pool(t, database.Owner), pool(t, database.App)
+	alice, bob := seed(t, owner, "alice"), seed(t, owner, "bob")
+	seedRuns(t, owner, alice)
+	seedRuns(t, owner, bob)
+	q := sqlcgen.New(app)
+	now := time.Now().Add(time.Minute)
+	lease := now.Add(time.Minute)
+
+	runs := map[uuid.UUID]uuid.UUID{}
+	for range 3 {
+		rows, err := q.ClaimRun(t.Context(), sqlcgen.ClaimRunParams{Now: now, LeaseUntil: lease})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range rows {
+			runs[r.MailboxID] = r.UserID
+		}
+	}
+	if diff := cmp.Diff(map[uuid.UUID]uuid.UUID{alice.mailbox: alice.user, bob.mailbox: bob.user}, runs); diff != "" {
+		t.Errorf("claimed runs:\n%s", diff)
+	}
+	if _, err := owner.Exec(t.Context(), "UPDATE rule_runs SET state = 'running' WHERE user_id = $1", alice.user); err == nil {
+		t.Error("a run works without a click")
+	}
+
+	undo := func() []sqlcgen.ClaimUndoRow {
+		rows, err := q.ClaimUndo(t.Context(), sqlcgen.ClaimUndoParams{Now: now, LeaseUntil: lease})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return rows
+	}
+	if rows := undo(); len(rows) != 0 {
+		t.Errorf("claimed without a request: %v", rows)
+	}
+	if _, err := owner.Exec(t.Context(), `UPDATE actions SET state = 'done', undo_state = 'requested', undo_requested_at = now()
+		WHERE id = $1`, alice.action); err != nil {
+		t.Fatal(err)
+	}
+	want := []sqlcgen.ClaimUndoRow{{ID: alice.action, UserID: alice.user, MailboxID: alice.mailbox}}
+	if diff := cmp.Diff(want, undo()); diff != "" {
+		t.Errorf("claimed undo:\n%s", diff)
+	}
+	if rows := undo(); len(rows) != 0 {
+		t.Errorf("claimed twice: %v", rows)
+	}
+
+	gone := func(before, previewsBefore time.Time) int64 {
+		n, err := q.DeleteOldRuleRuns(t.Context(), sqlcgen.DeleteOldRuleRunsParams{Before: before, PreviewsBefore: previewsBefore})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	past := time.Now().Add(-time.Hour)
+	if _, err := owner.Exec(t.Context(), "UPDATE rule_runs SET state = 'running', confirmed_at = now() WHERE user_id = $1", alice.user); err != nil {
+		t.Fatal(err)
+	}
+	if n := gone(past, past); n != 0 {
+		t.Errorf("new rows are deleted: %d", n)
+	}
+	// The run of bob that nobody confirmed goes, the one of alice stays.
+	if n := gone(past, now); n != 1 {
+		t.Errorf("without a click: %d", n)
+	}
+	if n := gone(now, past); n != 1 {
+		t.Errorf("old rows: %d", n)
+	}
+	if left := column(t, owner, "SELECT id::text FROM rule_run_mails"); len(left) != 0 {
+		t.Errorf("mails of a run are left: %v", left)
 	}
 }
