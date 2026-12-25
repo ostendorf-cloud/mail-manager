@@ -54,7 +54,7 @@
     },
     "rules": {
       "title": "Rules",
-      "text": "You write fixed conditions, and a matching mail needs no model to get its category and proposal. After five equal decisions about similar mail, mail-manager suggests a rule. A rule can also notify your browser about a new mail that stays in the inbox."
+      "text": "You write fixed conditions, and a matching mail needs no model to get its category and proposal. A rule you switch on archives, moves or marks new mail as read without a click, and you can undo it. After five equal decisions about similar mail, mail-manager suggests a rule. A rule can also notify your browser about a new mail that stays in the inbox."
     },
     "cleanup": {
       "title": "Cleanup",
