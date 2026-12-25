@@ -1,0 +1,741 @@
+# SPDX-License-Identifier: Elastic-2.0
+openapi: 3.0.3
+info:
+  title: mail-manager
+  version: "1"
+  description: >-
+    The API of mail-manager, an inbox with AI. The web app signs in through OpenID Connect and
+    calls the API with its session cookie.
+  license:
+    name: Elastic License 2.0
+    url: https://www.elastic.co/licensing/elastic-license
+  contact:
+    name: mail-manager
+    url: https://github.com/ostendorf-cloud/mail-manager
+servers:
+  - url: http://localhost:8080
+    description: A local installation.
+security:
+  - session: []
+tags:
+  - name: me
+    description: The signed-in person.
+  - name: mailboxes
+    description: The connected mailboxes.
+  - name: messages
+    description: What came in.
+  - name: actions
+    description: What happens in the mailbox after a click.
+  - name: auth
+    description: Sign-in with redirects and cookies.
+  - name: events
+    description: What changed.
+paths:
+  /v1/me:
+    get:
+      tags: [me]
+      operationId: getMe
+      summary: The signed-in person
+      description: Returns the person of the session with the settings.
+      responses:
+        "200":
+          description: The person.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Me" }
+        default: { $ref: "#/components/responses/Problem" }
+    patch:
+      tags: [me]
+      operationId: updateMe
+      summary: Change the settings
+      description: Changes the language and the time zone. A field that is left out stays.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MeUpdate" }
+      responses:
+        "200":
+          description: The person after the change.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Me" }
+        default: { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [me]
+      operationId: deleteMe
+      summary: Delete the account
+      description: >-
+        Deletes the person, the mailboxes, the stored messages, the actions and every session.
+        Nothing changes in a mailbox.
+      responses:
+        "204":
+          description: Everything is deleted.
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/mailboxes:
+    get:
+      tags: [mailboxes]
+      operationId: listMailboxes
+      summary: The connected mailboxes
+      description: A person has at most 5 mailboxes, so the list has no pages.
+      responses:
+        "200":
+          description: The mailboxes.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MailboxList" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [mailboxes]
+      operationId: createMailbox
+      summary: Connect a mailbox
+      description: >-
+        Signs in by IMAP and opens the inbox before anything is stored. At most 5 tries in 10
+        minutes for one person.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MailboxCreate" }
+      responses:
+        "201":
+          description: The mailbox is connected.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Mailbox" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/mailboxes/{mailbox_id}:
+    parameters:
+      - $ref: "#/components/parameters/MailboxID"
+    get:
+      tags: [mailboxes]
+      operationId: getMailbox
+      summary: One mailbox
+      description: The password is never returned.
+      responses:
+        "200":
+          description: The mailbox.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Mailbox" }
+        default: { $ref: "#/components/responses/Problem" }
+    patch:
+      tags: [mailboxes]
+      operationId: updateMailbox
+      summary: Change a mailbox
+      description: >-
+        A new password is tried at the server first. A field that is left out stays. An empty
+        archive folder forgets the choice.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MailboxUpdate" }
+      responses:
+        "200":
+          description: The mailbox after the change.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Mailbox" }
+        default: { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [mailboxes]
+      operationId: deleteMailbox
+      summary: Remove a mailbox
+      description: Deletes what is stored about it. Nothing changes in the mailbox.
+      responses:
+        "204":
+          description: Removed.
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/mailboxes/{mailbox_id}/sync:
+    parameters:
+      - $ref: "#/components/parameters/MailboxID"
+    post:
+      tags: [mailboxes]
+      operationId: syncMailbox
+      summary: Look for new mail now
+      description: The server does the work afterwards and reports it on the event stream.
+      responses:
+        "202":
+          description: The mailbox is due.
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/mailboxes/{mailbox_id}/folders:
+    parameters:
+      - $ref: "#/components/parameters/MailboxID"
+    get:
+      tags: [mailboxes]
+      operationId: listFolders
+      summary: The folders of a mailbox
+      description: Read from the server at the time of the request.
+      responses:
+        "200":
+          description: The folders.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FolderList" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/days/{date}:
+    get:
+      tags: [messages]
+      operationId: getDay
+      summary: One day
+      description: >-
+        The counts of the messages that arrived on this day in the time zone of the person, the
+        lists with their numbers and the state of each mailbox.
+      parameters:
+        - name: date
+          in: path
+          required: true
+          description: The day.
+          schema: { type: string, format: date }
+          example: "2026-12-25"
+      responses:
+        "200":
+          description: The day.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Day" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/messages:
+    get:
+      tags: [messages]
+      operationId: listMessages
+      summary: The messages of a day
+      description: >-
+        Newest first. With a category the messages of lists are left out. With a list_id only the
+        messages of that list are returned.
+      parameters:
+        - name: date
+          in: query
+          required: true
+          description: The day.
+          schema: { type: string, format: date }
+          example: "2026-12-25"
+        - name: category
+          in: query
+          description: A group of the day.
+          schema: { $ref: "#/components/schemas/Group" }
+        - name: list_id
+          in: query
+          description: The List-Id of a list.
+          schema: { type: string, maxLength: 255 }
+          example: windkraft.ostendorf-cloud.github.com
+        - name: mailbox_id
+          in: query
+          description: Only this mailbox.
+          schema: { type: string, format: uuid }
+          example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f
+        - name: limit
+          in: query
+          description: The most messages of one answer.
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+          example: 50
+        - name: cursor
+          in: query
+          description: The next_cursor of the answer before.
+          schema: { type: string, maxLength: 200 }
+          example: MTc5ODE5MjgwMDAwMDAwMCww
+      responses:
+        "200":
+          description: A page of messages.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MessagePage" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/messages/{message_id}:
+    parameters:
+      - $ref: "#/components/parameters/MessageID"
+    get:
+      tags: [messages]
+      operationId: getMessage
+      summary: One message
+      description: The stored data of a message, without its text.
+      responses:
+        "200":
+          description: The message.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Message" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/messages/{message_id}/content:
+    parameters:
+      - $ref: "#/components/parameters/MessageID"
+    get:
+      tags: [messages]
+      operationId: getMessageContent
+      summary: The text of a mail
+      description: >-
+        Read from the mailbox at the time of the request and returned as plain text. Nothing is
+        stored. The answer is 409 message_gone when the mail is no longer in the inbox.
+      responses:
+        "200":
+          description: The text.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Content" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/messages/{message_id}/actions:
+    parameters:
+      - $ref: "#/components/parameters/MessageID"
+    post:
+      tags: [actions]
+      operationId: createAction
+      summary: An action of your own choice
+      description: The action is confirmed at once. An open proposal of the message is dismissed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ActionCreate" }
+      responses:
+        "201":
+          description: The action is confirmed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Action" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/actions:
+    post:
+      tags: [actions]
+      operationId: createActions
+      summary: The same action of your own choice for several messages
+      description: >-
+        For a list of up to 100 messages, for example all of one mailing list. Every action is
+        confirmed at once, and each message has its own result.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ActionsCreate" }
+      responses:
+        "200":
+          description: One result per message.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResultList" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/actions/confirm:
+    post:
+      tags: [actions]
+      operationId: confirmActions
+      summary: Confirm proposals
+      description: Confirms up to 100 proposals. Each one has its own result.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ActionIDs" }
+      responses:
+        "200":
+          description: One result per id.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResultList" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/actions/dismiss:
+    post:
+      tags: [actions]
+      operationId: dismissActions
+      summary: Dismiss proposals
+      description: Dismisses up to 100 proposals. Nothing changes in the mailbox.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ActionIDs" }
+      responses:
+        "200":
+          description: One result per id.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResultList" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/auth/login:
+    get:
+      tags: [auth]
+      operationId: startSignIn
+      summary: Start the sign-in
+      description: Sends the browser to the OpenID Connect provider.
+      security: []
+      parameters:
+        - name: locale
+          in: query
+          description: The language of the sign-in.
+          schema: { $ref: "#/components/schemas/Locale" }
+      responses:
+        "302":
+          description: To the provider.
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/auth/callback:
+    get:
+      tags: [auth]
+      operationId: finishSignIn
+      summary: End the sign-in
+      description: The redirect address at the provider.
+      security: []
+      parameters:
+        - name: state
+          in: query
+          description: The state of the sign-in.
+          schema: { type: string }
+          example: 8f0c
+        - name: code
+          in: query
+          description: The code of the provider.
+          schema: { type: string }
+          example: 4a1b
+      responses:
+        "302":
+          description: To the web app.
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/auth/logout:
+    post:
+      tags: [auth]
+      operationId: signOut
+      summary: Sign out
+      description: Deletes the session and the cookie.
+      responses:
+        "204":
+          description: Signed out.
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/events:
+    get:
+      tags: [events]
+      operationId: streamEvents
+      summary: What changed
+      description: >-
+        Server-sent events named messages and mailboxes, without data. Read the resource again
+        when one arrives.
+      responses:
+        "200":
+          description: The stream.
+          content:
+            text/event-stream:
+              schema: { type: string, example: "event: messages\ndata: {}\n\n" }
+        default: { $ref: "#/components/responses/Problem" }
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: __Host-mail_manager_session
+      description: The session of the web app.
+  parameters:
+    MailboxID:
+      name: mailbox_id
+      in: path
+      required: true
+      description: The mailbox.
+      schema: { type: string, format: uuid }
+      example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f
+    MessageID:
+      name: message_id
+      in: path
+      required: true
+      description: The message.
+      schema: { type: string, format: uuid }
+      example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e70
+  responses:
+    Problem:
+      description: Why the request failed.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+  schemas:
+    Problem:
+      type: object
+      description: An error with a stable code.
+      required: [title, status, code]
+      properties:
+        title: { type: string, description: A short text., example: Not found }
+        status: { type: integer, description: The HTTP status., example: 404 }
+        detail: { type: string, description: More about this case., example: The mailbox is full. }
+        code: { $ref: "#/components/schemas/ProblemCode" }
+    ProblemCode:
+      type: string
+      description: What went wrong.
+      example: not_found
+      enum:
+        - unauthenticated
+        - forbidden
+        - not_found
+        - invalid_request
+        - too_large
+        - rate_limited
+        - method_not_allowed
+        - internal
+        - unavailable
+        - mailbox_limit
+        - mailbox_exists
+        - host_not_allowed
+        - connect_failed
+        - tls_failed
+        - sign_in_failed
+        - inbox_unavailable
+        - mailbox_unavailable
+        - message_gone
+        - move_not_supported
+        - archive_unknown
+        - action_open
+    Locale:
+      type: string
+      description: A language of mail-manager.
+      enum: [en-US, de-DE]
+      example: de-DE
+    Me:
+      type: object
+      description: The signed-in person.
+      required: [id, email, name, locale, time_zone]
+      properties:
+        id: { type: string, format: uuid, description: The id., example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f }
+        email: { type: string, description: The verified address., example: user@example.com }
+        name: { type: string, description: The name of the provider., example: Alex }
+        locale: { $ref: "#/components/schemas/Locale" }
+        time_zone: { type: string, description: An IANA time zone., example: Europe/Berlin }
+    MeUpdate:
+      type: object
+      description: The settings to change.
+      properties:
+        locale: { $ref: "#/components/schemas/Locale" }
+        time_zone: { type: string, description: An IANA time zone., maxLength: 64, example: Europe/Berlin }
+    Security:
+      type: string
+      description: How the connection is encrypted. tls is port 993, starttls is port 143.
+      enum: [tls, starttls]
+      example: tls
+    MailboxState:
+      type: string
+      description: After sign_in_failed nothing is tried until the person enters the password again.
+      enum: [active, sign_in_failed]
+      example: active
+    Mailbox:
+      type: object
+      description: A connected mailbox.
+      required: [id, name, host, port, security, username, state, proposal_folders, move_supported]
+      properties:
+        id: { type: string, format: uuid, description: The id., example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f }
+        name: { type: string, description: The name you gave it., example: Private }
+        host: { type: string, description: The IMAP server., example: mail.example.com }
+        port: { type: integer, description: The port., example: 993 }
+        security: { $ref: "#/components/schemas/Security" }
+        username: { type: string, description: The sign-in name., example: user@example.com }
+        state: { $ref: "#/components/schemas/MailboxState" }
+        archive_folder: { type: string, description: Where archive moves a mail., example: Archive }
+        proposal_folders:
+          type: array
+          description: The folders the model may propose.
+          items: { type: string }
+          example: [Invoices]
+        move_supported: { type: boolean, description: Whether the server can move mail., example: true }
+        last_synced_at: { type: string, format: date-time, description: The last look for mail., example: "2026-12-25T08:00:00Z" }
+        error_code: { type: string, description: Why the last look failed., example: connect_failed }
+    MailboxList:
+      type: object
+      description: The mailboxes of the person.
+      required: [items]
+      properties:
+        items:
+          type: array
+          description: The mailboxes.
+          items: { $ref: "#/components/schemas/Mailbox" }
+    MailboxCreate:
+      type: object
+      description: How to reach a mailbox.
+      required: [name, host, port, security, username, password]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100, description: A name for you., example: Private }
+        host: { type: string, minLength: 1, maxLength: 253, description: The IMAP server., example: mail.example.com }
+        port: { type: integer, description: 993 with tls or 143 with starttls., example: 993 }
+        security: { $ref: "#/components/schemas/Security" }
+        username: { type: string, minLength: 1, maxLength: 320, description: The sign-in name., example: user@example.com }
+        password: { type: string, minLength: 1, maxLength: 1024, format: password, description: The password., example: secret }
+    MailboxUpdate:
+      type: object
+      description: What to change.
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100, description: A name for you., example: Private }
+        password: { type: string, minLength: 1, maxLength: 1024, format: password, description: The new password., example: secret }
+        archive_folder: { type: string, maxLength: 500, description: Where archive moves a mail., example: Archive }
+        proposal_folders:
+          type: array
+          description: The folders the model may propose.
+          maxItems: 20
+          items: { type: string, minLength: 1, maxLength: 500 }
+          example: [Invoices]
+    Folder:
+      type: object
+      description: A folder of a mailbox.
+      required: [name, archive]
+      properties:
+        name: { type: string, description: The name at the server., example: Archive }
+        archive: { type: boolean, description: The server marks it as the archive., example: true }
+    FolderList:
+      type: object
+      description: The folders without the inbox.
+      required: [items, move_supported]
+      properties:
+        items:
+          type: array
+          description: The folders.
+          items: { $ref: "#/components/schemas/Folder" }
+        move_supported: { type: boolean, description: Whether the server can move mail., example: true }
+    Category:
+      type: string
+      description: What a message is.
+      enum: [needs_you, info, newsletter, automated]
+      example: needs_you
+    Group:
+      type: string
+      description: A category, or the messages without a summary.
+      enum: [needs_you, info, newsletter, automated, not_summarized]
+      example: needs_you
+    DayCounts:
+      type: object
+      description: How many messages each group has. The messages of lists count as automated.
+      required: [needs_you, info, newsletter, automated, not_summarized]
+      properties:
+        needs_you: { type: integer, description: Messages that need you., example: 2 }
+        info: { type: integer, description: Good to know., example: 5 }
+        newsletter: { type: integer, description: Newsletters and advertising., example: 7 }
+        automated: { type: integer, description: Automatic messages., example: 600 }
+        not_summarized: { type: integer, description: Without a summary., example: 1 }
+    DayList:
+      type: object
+      description: The messages of one mailing list on one day.
+      required: [list_id, count, unread, in_inbox]
+      properties:
+        list_id: { type: string, description: The List-Id., example: windkraft.ostendorf-cloud.github.com }
+        count: { type: integer, description: All messages of the day., example: 412 }
+        unread: { type: integer, description: Not read yet., example: 400 }
+        in_inbox: { type: integer, description: Still in the inbox., example: 410 }
+    Day:
+      type: object
+      description: One day.
+      required: [date, counts, lists, mailboxes]
+      properties:
+        date: { type: string, format: date, description: The day., example: "2026-12-25" }
+        counts: { $ref: "#/components/schemas/DayCounts" }
+        lists:
+          type: array
+          description: The lists, the largest first.
+          items: { $ref: "#/components/schemas/DayList" }
+        mailboxes:
+          type: array
+          description: The mailboxes with their state.
+          items: { $ref: "#/components/schemas/Mailbox" }
+    ActionKind:
+      type: string
+      description: What happens in the mailbox.
+      enum: [archive, move, mark_read]
+      example: archive
+    ActionState:
+      type: string
+      description: Only a click turns proposed into confirmed.
+      enum: [proposed, confirmed, done, failed, dismissed, obsolete]
+      example: proposed
+    Action:
+      type: object
+      description: An action on a message.
+      required: [id, kind, proposed_by, state]
+      properties:
+        id: { type: string, format: uuid, description: The id., example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e71 }
+        kind: { $ref: "#/components/schemas/ActionKind" }
+        target_folder: { type: string, description: The folder of a move., example: Invoices }
+        proposed_by: { type: string, enum: [model, person], description: Who proposed it., example: model }
+        state: { $ref: "#/components/schemas/ActionState" }
+        error_code: { type: string, description: Why it failed., example: move_not_supported }
+    ActionCreate:
+      type: object
+      description: An action of your own choice.
+      required: [kind]
+      properties:
+        kind: { $ref: "#/components/schemas/ActionKind" }
+        target_folder: { type: string, maxLength: 500, description: Required for move and only for move., example: Invoices }
+    ActionsCreate:
+      type: object
+      description: One action for several messages.
+      required: [message_ids, kind]
+      properties:
+        message_ids:
+          type: array
+          description: The messages.
+          minItems: 1
+          maxItems: 100
+          items: { type: string, format: uuid }
+          example: [01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e70]
+        kind: { $ref: "#/components/schemas/ActionKind" }
+        target_folder: { type: string, maxLength: 500, description: Required for move and only for move., example: Invoices }
+    ActionIDs:
+      type: object
+      description: Proposals.
+      required: [ids]
+      properties:
+        ids:
+          type: array
+          description: The ids of the actions.
+          minItems: 1
+          maxItems: 100
+          items: { type: string, format: uuid }
+          example: [01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e71]
+    Result:
+      type: object
+      description: What happened to one id.
+      required: [id, result]
+      properties:
+        id: { type: string, format: uuid, description: The id of the request., example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e71 }
+        result:
+          type: string
+          description: not_open means that the proposal is already decided or gone.
+          enum: [confirmed, dismissed, not_found, not_open, move_not_supported, archive_unknown, action_open]
+          example: confirmed
+    ResultList:
+      type: object
+      description: One result per id.
+      required: [items]
+      properties:
+        items:
+          type: array
+          description: The results in the order of the request.
+          items: { $ref: "#/components/schemas/Result" }
+    MessageState:
+      type: string
+      description: grouped is a message of a list, which the model does not see.
+      enum: [pending, summarized, failed, grouped]
+      example: summarized
+    Message:
+      type: object
+      description: What is stored about a mail.
+      required: [id, mailbox_id, sender_name, sender_address, subject, received_at, seen, in_inbox, state]
+      properties:
+        id: { type: string, format: uuid, description: The id., example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e70 }
+        mailbox_id: { type: string, format: uuid, description: The mailbox., example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f }
+        sender_name: { type: string, description: The name of the sender., example: Jamie }
+        sender_address: { type: string, description: The address of the sender., example: jamie@example.com }
+        subject: { type: string, description: The subject., example: Invoice 42 }
+        received_at: { type: string, format: date-time, description: When it arrived., example: "2026-12-25T08:00:00Z" }
+        seen: { type: boolean, description: Read in the mailbox., example: false }
+        in_inbox: { type: boolean, description: Still in the inbox., example: true }
+        state: { $ref: "#/components/schemas/MessageState" }
+        category: { $ref: "#/components/schemas/Category" }
+        summary: { type: string, description: The summary of the model., example: An invoice of 42 euros is due on January 8. }
+        model: { type: string, description: The model of the summary., example: "llama3.2:3b" }
+        list_id: { type: string, description: The List-Id., example: windkraft.ostendorf-cloud.github.com }
+        github_reason: { type: string, description: Why GitHub sent it., example: ci_activity }
+        action: { $ref: "#/components/schemas/Action" }
+    MessagePage:
+      type: object
+      description: A page of messages.
+      required: [items]
+      properties:
+        items:
+          type: array
+          description: The messages.
+          items: { $ref: "#/components/schemas/Message" }
+        next_cursor: { type: string, description: Left out on the last page., example: MTc5ODE5MjgwMDAwMDAwMCww }
+    Content:
+      type: object
+      description: The text of a mail.
+      required: [text, truncated]
+      properties:
+        text: { type: string, description: Plain text., example: "Hello, the invoice is attached." }
+        truncated: { type: boolean, description: The mail is longer than what was read., example: false }

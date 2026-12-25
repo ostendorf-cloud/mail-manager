@@ -1,0 +1,312 @@
+// SPDX-License-Identifier: Elastic-2.0
+
+package worker
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/ostendorf-cloud/mail-manager/internal/db"
+	"github.com/ostendorf-cloud/mail-manager/internal/db/sqlcgen"
+	"github.com/ostendorf-cloud/mail-manager/internal/events"
+	"github.com/ostendorf-cloud/mail-manager/internal/mailbox"
+	"github.com/ostendorf-cloud/mail-manager/internal/triage"
+)
+
+// batch is how many headers are read and stored at a time.
+const batch = 200
+
+// SyncNext claims the next mailbox that is due, reads it and asks the model about new mail. It
+// reports false when none is due.
+func (w *Worker) SyncNext(ctx context.Context) (bool, error) {
+	now := w.Now()
+	claimed, err := sqlcgen.New(w.Pool).ClaimMailbox(ctx, sqlcgen.ClaimMailboxParams{Now: now, LeaseUntil: now.Add(mailboxLease)})
+	if err != nil || len(claimed) == 0 {
+		return false, err
+	}
+	return true, w.run(ctx, claimed[0].UserID, claimed[0].ID)
+}
+
+// keepLease renews the lease of a mailbox until the result is called.
+func (w *Worker) keepLease(ctx context.Context, userID, mailboxID uuid.UUID) func() {
+	ctx, cancel := context.WithCancel(ctx)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		ticker := time.NewTicker(mailboxLease / 3)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				until := w.Now().Add(mailboxLease)
+				err := db.InUserTx(ctx, w.Pool, userID, func(q *sqlcgen.Queries) error {
+					return q.RenewMailboxLease(ctx, sqlcgen.RenewMailboxLeaseParams{UserID: userID, ID: mailboxID, LeaseExpiresAt: &until})
+				})
+				if err != nil && ctx.Err() == nil {
+					w.Logger.WarnContext(ctx, "renewing the lease of a mailbox failed", "mailbox_id", mailboxID, "error", err)
+				}
+			}
+		}
+	}()
+	return func() {
+		cancel()
+		<-done
+	}
+}
+
+func (w *Worker) run(ctx context.Context, userID, mailboxID uuid.UUID) error {
+	ctx, cancel := context.WithTimeout(ctx, runTimeout)
+	defer cancel()
+	started := w.Now()
+	box, user, err := w.load(ctx, userID, mailboxID)
+	if db.IsNoRows(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	stop := w.keepLease(ctx, userID, mailboxID)
+	defer stop()
+
+	next, code := started.Add(w.SyncInterval), ""
+	defer func() {
+		var errorCode *string
+		if code != "" {
+			errorCode = &code
+		}
+		// Also after the shutdown began, so the mailbox is free for the next process.
+		release, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		err := db.InUserTx(release, w.Pool, userID, func(q *sqlcgen.Queries) error {
+			return q.ReleaseMailbox(release, sqlcgen.ReleaseMailboxParams{
+				UserID: userID, ID: mailboxID, RunStarted: started, NextSyncAt: next, ErrorCode: errorCode,
+			})
+		})
+		if err != nil {
+			w.Logger.ErrorContext(release, "releasing a mailbox failed", "mailbox_id", mailboxID, "error", err)
+		}
+		w.publish(release, userID, events.Mailboxes)
+	}()
+
+	session, err := w.connect(ctx, box)
+	if errors.Is(err, mailbox.ErrSignIn) {
+		w.Metrics.Sync(ctx, "sign_in_failed")
+		code = mailbox.Code(err)
+		return nil
+	}
+	if err == nil {
+		defer session.Close()
+		err = w.read(ctx, session, box, user)
+	}
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil
+		}
+		w.Metrics.Sync(ctx, "failed")
+		code = mailbox.Code(err)
+		w.Logger.WarnContext(ctx, "reading a mailbox failed", "mailbox_id", mailboxID, "code", code)
+		return nil
+	}
+	w.Metrics.Sync(ctx, "ok")
+	w.publish(ctx, userID, events.Messages)
+
+	more, retry, err := w.summarize(ctx, session, box, user)
+	if err != nil {
+		return err
+	}
+	switch {
+	case more:
+		next = w.Now()
+	case retry != nil && retry.Before(next):
+		next = *retry
+	}
+	return nil
+}
+
+// read brings the stored messages up to date with the inbox.
+func (w *Worker) read(ctx context.Context, session *mailbox.Session, box sqlcgen.Mailbox, user sqlcgen.GetUserRow) error {
+	inbox, err := session.SelectInbox(true)
+	if err != nil {
+		return err
+	}
+	moves := session.MoveSupported()
+	var archive *string
+	if box.ArchiveFolder == nil {
+		folders, err := session.Folders()
+		if err != nil {
+			return err
+		}
+		for _, f := range folders {
+			if f.Archive {
+				archive = &f.Name
+				break
+			}
+		}
+	}
+
+	var uids []uint32
+	var since time.Time
+	changed := box.UidValidity != 0 && box.UidValidity != int64(inbox.UIDValidity)
+	switch {
+	case box.UidValidity == 0:
+		// The first look starts at the beginning of yesterday.
+		since = dayStart(w.Now(), location(user.TimeZone)).AddDate(0, 0, -1)
+	case changed:
+		since = w.Now()
+		if box.LastSyncedAt != nil {
+			since = *box.LastSyncedAt
+		}
+		since = since.Add(-24 * time.Hour)
+	}
+	if since.IsZero() {
+		uids, err = session.SearchAbove(uint32(box.LastUid)) //nolint:gosec // A UID has 32 bits.
+	} else {
+		// The server compares dates in a zone of its own, so it is asked for a day more.
+		uids, err = session.SearchSince(since.AddDate(0, 0, -1))
+	}
+	if err != nil {
+		return err
+	}
+	last := int64(0)
+	if !changed {
+		last = box.LastUid
+	}
+	for chunk := range slices.Chunk(uids, batch) {
+		headers, err := session.Headers(chunk)
+		if err != nil {
+			return err
+		}
+		if !since.IsZero() {
+			headers = slices.DeleteFunc(headers, func(h mailbox.Header) bool { return h.ReceivedAt.Before(since) })
+		}
+		if err := w.store(ctx, box, int64(inbox.UIDValidity), headers, changed); err != nil {
+			return err
+		}
+	}
+	if len(uids) > 0 {
+		last = max(last, int64(uids[len(uids)-1]))
+	}
+	// Older mail than yesterday must not count as new at the next look.
+	if !since.IsZero() && inbox.UIDNext > 0 {
+		last = max(last, int64(inbox.UIDNext)-1)
+	}
+	seen, err := session.Seen()
+	if err != nil {
+		return err
+	}
+	if !since.IsZero() && inbox.UIDNext == 0 {
+		for uid := range seen {
+			last = max(last, int64(uid))
+		}
+	}
+	now := w.Now()
+	return db.InUserTx(ctx, w.Pool, box.UserID, func(q *sqlcgen.Queries) error {
+		if changed {
+			if err := q.ObsoleteStaleMessages(ctx, sqlcgen.ObsoleteStaleMessagesParams{
+				UserID: box.UserID, MailboxID: box.ID, UidValidity: int64(inbox.UIDValidity),
+			}); err != nil {
+				return err
+			}
+		}
+		if err := apply(ctx, q, box, int64(inbox.UIDValidity), seen); err != nil {
+			return err
+		}
+		if err := q.ObsoleteProposals(ctx, sqlcgen.ObsoleteProposalsParams{UserID: box.UserID, MailboxID: box.ID, Now: &now}); err != nil {
+			return err
+		}
+		return q.SaveMailboxPosition(ctx, sqlcgen.SaveMailboxPositionParams{
+			UserID: box.UserID, ID: box.ID, UidValidity: int64(inbox.UIDValidity), LastUid: last,
+			LastSyncedAt: &now, MoveSupported: moves, FoundArchiveFolder: archive,
+		})
+	})
+}
+
+// apply stores what changed elsewhere: mails that left the inbox or were read.
+func apply(ctx context.Context, q *sqlcgen.Queries, box sqlcgen.Mailbox, validity int64, seen map[uint32]bool) error {
+	known, err := q.ListInboxMessages(ctx, sqlcgen.ListInboxMessagesParams{UserID: box.UserID, MailboxID: box.ID, UidValidity: validity})
+	if err != nil {
+		return err
+	}
+	var read, unread, gone []uuid.UUID
+	for _, m := range known {
+		isSeen, there := seen[uint32(m.Uid)] //nolint:gosec // A UID has 32 bits.
+		switch {
+		case !there:
+			gone = append(gone, m.ID)
+		case isSeen && !m.Seen:
+			read = append(read, m.ID)
+		case !isSeen && m.Seen:
+			unread = append(unread, m.ID)
+		}
+	}
+	if len(read) > 0 {
+		if err := q.SetMessagesSeen(ctx, sqlcgen.SetMessagesSeenParams{UserID: box.UserID, Ids: read, Seen: true}); err != nil {
+			return err
+		}
+	}
+	if len(unread) > 0 {
+		if err := q.SetMessagesSeen(ctx, sqlcgen.SetMessagesSeenParams{UserID: box.UserID, Ids: unread, Seen: false}); err != nil {
+			return err
+		}
+	}
+	if len(gone) > 0 {
+		return q.SetMessagesGone(ctx, sqlcgen.SetMessagesGoneParams{UserID: box.UserID, Ids: gone})
+	}
+	return nil
+}
+
+// store adds new mails. A mail of a list is grouped with its list and never goes to the model.
+func (w *Worker) store(ctx context.Context, box sqlcgen.Mailbox, validity int64, headers []mailbox.Header, changed bool) error {
+	added := 0
+	err := db.InUserTx(ctx, w.Pool, box.UserID, func(q *sqlcgen.Queries) error {
+		added = 0
+		for _, h := range headers {
+			if changed {
+				n, err := q.MoveMessageToUID(ctx, sqlcgen.MoveMessageToUIDParams{
+					UserID: box.UserID, MailboxID: box.ID, MessageIDHash: h.MessageIDHash, UidValidity: validity, Uid: int64(h.UID),
+				})
+				if err != nil {
+					return err
+				}
+				if n > 0 {
+					continue
+				}
+			}
+			n, err := q.ReviveMessage(ctx, sqlcgen.ReviveMessageParams{
+				UserID: box.UserID, MailboxID: box.ID, MessageIDHash: h.MessageIDHash, UidValidity: validity, Uid: int64(h.UID),
+			})
+			if err != nil {
+				return err
+			}
+			if n > 0 {
+				continue
+			}
+			state, category := "pending", (*string)(nil)
+			if h.ListID != "" {
+				automated := triage.Automated
+				state, category = "grouped", &automated
+			}
+			n, err = q.InsertMessage(ctx, sqlcgen.InsertMessageParams{
+				ID: uuid.Must(uuid.NewV7()), UserID: box.UserID, MailboxID: box.ID, UidValidity: validity, Uid: int64(h.UID),
+				MessageIDHash: h.MessageIDHash, SenderName: h.SenderName, SenderAddress: h.SenderAddress, Subject: h.Subject,
+				ReceivedAt: h.ReceivedAt, Seen: h.Seen, ListID: h.ListID, GithubReason: h.GitHubReason, Automated: h.Automated,
+				State: state, Category: category, CreatedAt: w.Now(),
+			})
+			if err != nil {
+				return err
+			}
+			added += int(n)
+		}
+		return nil
+	})
+	if err == nil {
+		w.Metrics.Messages(ctx, added)
+	}
+	return err
+}

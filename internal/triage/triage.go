@@ -128,8 +128,8 @@ func cut(s string, n int) string {
 
 // The mail is data between these lines. A mail cannot write them itself.
 const (
-	open  = "<<<MAIL"
-	close = "MAIL>>>"
+	opening = "<<<MAIL"
+	closing = "MAIL>>>"
 )
 
 var neutral = strings.NewReplacer("<<<", "‹‹‹", ">>>", "›››", "<|", "‹|", "|>", "|›")
@@ -156,9 +156,9 @@ func Request(m Mail) ai.Request {
 	if len(m.Folders) == 0 {
 		b.WriteString(" none")
 	}
-	fmt.Fprintf(&b, "\n%s\nFrom: %s\nDate: %s\nSubject: %s\n\n%s\n%s\n", open,
+	fmt.Fprintf(&b, "\n%s\nFrom: %s\nDate: %s\nSubject: %s\n\n%s\n%s\n", opening,
 		line(m.SenderName+" <"+m.SenderAddress+">", maxSenderBytes), m.Date.Format("Monday, 2006-01-02 15:04"),
-		line(m.Subject, maxSubjectBytes), cut(neutral.Replace(m.Text), maxTextBytes), close)
+		line(m.Subject, maxSubjectBytes), cut(neutral.Replace(m.Text), maxTextBytes), closing)
 	return ai.Request{System: system, User: b.String(), MaxTokens: maxAnswerTokens, Schema: schema}
 }
 

@@ -1,0 +1,166 @@
+// SPDX-License-Identifier: Elastic-2.0
+
+package mailbox
+
+import (
+	"context"
+	"crypto/x509"
+	"errors"
+	"net"
+	"net/netip"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/google/go-cmp/cmp"
+
+	"github.com/ostendorf-cloud/mail-manager/internal/mailstub"
+	"github.com/ostendorf-cloud/mail-manager/internal/secret"
+)
+
+type names map[string][]string
+
+func (n names) LookupNetIP(_ context.Context, _, host string) ([]netip.Addr, error) {
+	var out []netip.Addr
+	for _, a := range n[host] {
+		out = append(out, netip.MustParseAddr(a))
+	}
+	return out, nil
+}
+
+func TestInternalAddressesAreRefused(t *testing.T) {
+	t.Parallel()
+	resolver := names{"public.example": {"93.184.215.14"}, "inside.example": {"10.0.0.5"}, "mixed.example": {"93.184.215.14", "127.0.0.1"}}
+	for _, host := range []string{
+		"127.0.0.1", "127.8.8.8", "0.0.0.0", "10.1.2.3", "172.16.0.1", "192.168.1.1", "169.254.169.254", "100.64.0.1",
+		"224.0.0.1", "255.255.255.255", "::1", "::", "fe80::1", "fd00::1", "fc00::1", "ff02::1", "::ffff:127.0.0.1",
+		"::ffff:10.0.0.1", "::ffff:169.254.169.254", "64:ff9b::a00:1", "2002:a00:1::", "inside.example", "mixed.example",
+	} {
+		if _, err := resolve(t.Context(), resolver, host, nil); !errors.Is(err, ErrHostNotAllowed) {
+			t.Errorf("%s: %v", host, err)
+		}
+		if _, err := resolve(t.Context(), resolver, host, []string{strings.ToUpper(host)}); err != nil {
+			t.Errorf("%s as a private mail host: %v", host, err)
+		}
+	}
+	for _, host := range []string{"93.184.215.14", "2606:2800:21f:cb07:6820:80da:af6b:8b2c", "public.example"} {
+		if _, err := resolve(t.Context(), resolver, host, nil); err != nil {
+			t.Errorf("%s: %v", host, err)
+		}
+	}
+	if _, err := resolve(t.Context(), resolver, "unknown.example", nil); !errors.Is(err, ErrConnect) {
+		t.Errorf("unknown name: %v", err)
+	}
+}
+
+func start(t *testing.T, o mailstub.Options) (*mailstub.Server, *Dialer, Login) {
+	t.Helper()
+	o.Username, o.Password = "u", "p"
+	server, err := mailstub.Start(o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(server.Close)
+	roots := x509.NewCertPool()
+	roots.AppendCertsFromPEM(server.CA)
+	security := SecurityTLS
+	if o.StartTLS {
+		security = SecurityStartTLS
+	}
+	return server, &Dialer{PrivateHosts: []string{"127.0.0.1"}, Roots: roots, Timeout: 2 * time.Second},
+		Login{Host: "127.0.0.1", Port: server.Port(), Security: security, Username: "u", Password: secret.String("p")}
+}
+
+func connect(t *testing.T, d *Dialer, l Login) *Session {
+	t.Helper()
+	s, err := d.Connect(t.Context(), l)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.Close)
+	return s
+}
+
+func TestReadAMail(t *testing.T) {
+	t.Parallel()
+	for name, startTLS := range map[string]bool{"tls": false, "starttls": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			server, dialer, login := start(t, mailstub.Options{StartTLS: startTLS})
+			if _, err := server.Append(mailstub.Inbox, []byte("From: =?utf-8?q?J=C3=BCrgen?= <j@example.com>\n"+
+				"Subject: =?iso-8859-1?q?Gr=FC=DFe?=\nMessage-ID: <1@x>\nList-Id: The list <list.example.com>\n"+
+				"X-GitHub-Reason: mention\n\nHello\n"), time.Now()); err != nil {
+				t.Fatal(err)
+			}
+			s := connect(t, dialer, login)
+			inbox, err := s.SelectInbox(true)
+			if err != nil || inbox.UIDValidity == 0 {
+				t.Fatal(inbox, err)
+			}
+			uids, err := s.SearchAbove(0)
+			if err != nil || len(uids) != 1 {
+				t.Fatal(uids, err)
+			}
+			if again, err := s.SearchAbove(uids[0]); err != nil || len(again) != 0 {
+				t.Fatal(again, err)
+			}
+			h, err := s.Headers(uids)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := h[0]
+			if got.Subject != "Grüße" || got.SenderName != "Jürgen" || got.SenderAddress != "j@example.com" ||
+				got.ListID != "list.example.com" || got.GitHubReason != "mention" || !got.Automated || got.Seen {
+				t.Errorf("%+v", got)
+			}
+			if text, _, err := s.Text(uids[0]); err != nil || text != "Hello" {
+				t.Errorf("%q %v", text, err)
+			}
+			if server.Unseen(mailstub.Inbox) != 1 {
+				t.Error("reading marked the mail as read")
+			}
+			folders, err := s.Folders()
+			want := []Folder{{Name: mailstub.Archive, Archive: true}, {Name: mailstub.Invoices}}
+			if diff := cmp.Diff(want, folders); err != nil || diff != "" {
+				t.Errorf("%v %s", err, diff)
+			}
+		})
+	}
+}
+
+func TestConnectFailures(t *testing.T) {
+	t.Parallel()
+	server, dialer, login := start(t, mailstub.Options{})
+
+	wrong := login
+	wrong.Password = "nope"
+	if _, err := dialer.Connect(t.Context(), wrong); !errors.Is(err, ErrSignIn) {
+		t.Errorf("wrong password: %v", err)
+	}
+	if server.Logins.Load() != 1 {
+		t.Errorf("%d sign-ins", server.Logins.Load())
+	}
+	untrusted := *dialer
+	untrusted.Roots = x509.NewCertPool()
+	if _, err := untrusted.Connect(t.Context(), login); !errors.Is(err, ErrTLS) {
+		t.Errorf("wrong certificate: %v", err)
+	}
+
+	// A server that accepts and says nothing.
+	listener, err := net.Listen("tcp", "127.0.0.1:0") //nolint:noctx // A test.
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = listener.Close() }()
+	hanging := *dialer
+	hanging.Timeout = 300 * time.Millisecond
+	silent := login
+	silent.Port = listener.Addr().(*net.TCPAddr).Port
+	for _, security := range []string{SecurityTLS, SecurityStartTLS} {
+		silent.Security = security
+		started := time.Now()
+		if _, err := hanging.Connect(t.Context(), silent); err == nil || time.Since(started) > 5*time.Second {
+			t.Errorf("%s hangs: %v", security, err)
+		}
+	}
+}

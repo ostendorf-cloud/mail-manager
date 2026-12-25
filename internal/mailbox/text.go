@@ -169,7 +169,7 @@ func fromHTML(markup string) string {
 			b.WriteByte('\n')
 			continue
 		}
-		switch n.Type {
+		switch n.Type { //nolint:exhaustive // Comments and the rest hold no text a person sees.
 		case html.TextNode:
 			b.WriteString(strings.Map(func(r rune) rune {
 				if r == '\n' || r == '\r' || r == '\t' {
@@ -212,7 +212,7 @@ func tidy(s string) string {
 	var out []string
 	empty := 0
 	for line := range strings.SplitSeq(s, "\n") {
-		line = strings.TrimRight(line, "  \t")
+		line = strings.TrimRight(line, " \t")
 		if strings.TrimSpace(line) == "" {
 			empty++
 			continue

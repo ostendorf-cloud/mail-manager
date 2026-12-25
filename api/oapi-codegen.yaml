@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: Elastic-2.0
+# yaml-language-server: $schema=https://raw.githubusercontent.com/oapi-codegen/oapi-codegen/HEAD/configuration-schema.json
+package: gen
+generate:
+  models: true
+  std-http-server: true
+  strict-server: true
+output-options:
+  # These routes are mounted by hand: cookies and redirects, a stream, raw bodies.
+  exclude-tags: [auth, events]
