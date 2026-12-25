@@ -1,0 +1,9 @@
+From: Jamie Doe <jamie@example.com>
+To: user@example.com
+Subject: Lunch next week
+Date: {{date}}
+Message-ID: <02-note@example.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Hello, I am in town on Tuesday. Lunch at noon?

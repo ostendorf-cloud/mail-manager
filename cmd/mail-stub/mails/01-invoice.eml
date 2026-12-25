@@ -1,0 +1,9 @@
+From: Billing <billing@example.com>
+To: user@example.com
+Subject: Invoice 2026-042
+Date: {{date}}
+Message-ID: <01-invoice@example.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Please pay 42.00 EUR by January 8, 2027. Thank you.
