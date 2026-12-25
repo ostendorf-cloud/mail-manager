@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Elastic-2.0
 
-// Package mailbox reads a mailbox by IMAP, marks mails as read or moves them into another folder
-// and writes drafts of replies. It never expunges or sends, and it deletes only by moving to the
-// trash.
+// Package mailbox reads a mailbox by IMAP, marks mails as read or moves them into another folder,
+// writes drafts of replies, and on request of the person creates a folder and subscribes to it. It
+// never expunges or sends, it deletes only by moving to the trash, and it never renames or deletes a
+// folder.
 //
 // No type of the IMAP library leaves the package. No error holds text of the server, because it
 // could repeat an address or a subject.
@@ -21,6 +22,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/emersion/go-imap/v2"
@@ -42,6 +44,7 @@ var (
 	ErrFailed         = errors.New("the server refused the command")
 	ErrNoDrafts       = errors.New("the drafts folder is not there")
 	ErrUnconfirmed    = errors.New("the connection ended while the draft was saved")
+	ErrFolderName     = errors.New("the folder cannot be created with this name")
 )
 
 // CodeInternal is the code of an error that is not one of this package.
@@ -290,6 +293,83 @@ func Special(folders []Folder) (archive, drafts *string) {
 	return archive, drafts
 }
 
+// CreateFolder creates the folder name below parent, or at the top without one, and returns its
+// full name. A folder that exists already counts as created.
+func (s *Session) CreateFolder(parent, name string) (string, error) {
+	prefix, separator, err := s.place(parent)
+	if err != nil {
+		return "", err
+	}
+	full := prefix + name
+	if strings.TrimSpace(name) == "" || !utf8.ValidString(name) || strings.ContainsFunc(name, unicode.IsControl) ||
+		(separator != 0 && strings.ContainsRune(name, separator)) || utf8.RuneCountInString(full) > maxFolderName ||
+		strings.EqualFold(full, "INBOX") {
+		return "", ErrFolderName
+	}
+	done := s.begin(controlBytes)
+	err = s.client.Create(full, nil).Wait()
+	done()
+	if err != nil {
+		var refusal *imap.Error
+		if !errors.As(err, &refusal) || refusal.Code != imap.ResponseCodeAlreadyExists {
+			wrapped := s.wrap(err)
+			// Not every server says why it refused.
+			if _, ok, listErr := s.lookUp(full); listErr != nil || !ok {
+				return "", wrapped
+			}
+		}
+	}
+	// Mail clients show subscribed folders. The folder is there also when this fails.
+	done = s.begin(controlBytes)
+	defer done()
+	_ = s.client.Subscribe(full).Wait()
+	return full, nil
+}
+
+// place is what a new folder name is appended to, and the separator of the folders there.
+func (s *Session) place(parent string) (string, rune, error) {
+	if parent != "" {
+		separator, ok, err := s.lookUp(parent)
+		if err != nil {
+			return "", 0, err
+		}
+		if !ok || separator == 0 {
+			return "", 0, ErrFolderName
+		}
+		return parent + string(separator), separator, nil
+	}
+	if !s.client.Caps().Has(imap.CapNamespace) {
+		return "", 0, nil
+	}
+	defer s.begin(controlBytes)()
+	data, err := s.client.Namespace().Wait()
+	if err != nil {
+		return "", 0, s.wrap(err)
+	}
+	if len(data.Personal) == 0 {
+		return "", 0, nil
+	}
+	return data.Personal[0].Prefix, data.Personal[0].Delim, nil
+}
+
+// lookUp asks for one folder and returns its separator.
+func (s *Session) lookUp(name string) (rune, bool, error) {
+	defer s.begin(folderBytes)()
+	command := s.client.List("", name, nil)
+	var separator rune
+	found := false
+	// A name with a wildcard matches more than itself.
+	for l := command.Next(); l != nil; l = command.Next() {
+		if l.Mailbox == name && !slices.Contains(l.Attrs, imap.MailboxAttrNonExistent) {
+			separator, found = l.Delim, true
+		}
+	}
+	if err := command.Close(); err != nil {
+		return 0, false, s.wrap(err)
+	}
+	return separator, found, nil
+}
+
 // Inbox is the state of the inbox when it was opened.
 type Inbox struct {
 	UIDValidity uint32
@@ -441,6 +521,10 @@ type Header struct {
 	// UnsubscribeWeb and UnsubscribeMail are the https and the mailto address to unsubscribe.
 	UnsubscribeWeb  string
 	UnsubscribeMail string
+	// Recipients are the addresses of To and Cc, lower case, at most 20.
+	Recipients []string
+	// GitHubKind is what a mail of GitHub is about, empty when that is not known.
+	GitHubKind string
 	// TooLarge says that the headers are more than a command may receive. None of them is known.
 	TooLarge bool
 }
@@ -506,7 +590,7 @@ func (s *Session) headers(uids []uint32, tooLarge bool) ([]Header, error) {
 			continue
 		}
 		delete(asked, uint32(m.UID))
-		h := Header{UID: uint32(m.UID), ReceivedAt: m.InternalDate.UTC(), Seen: slices.Contains(m.Flags, imap.FlagSeen)}
+		h := Header{UID: uint32(m.UID), ReceivedAt: m.InternalDate.UTC(), Seen: slices.Contains(m.Flags, imap.FlagSeen), Recipients: []string{}}
 		if tooLarge {
 			h.TooLarge, h.MessageIDHash = true, identityWithoutHeaders(m.InternalDate, m.RFC822Size)
 			out = append(out, h)
@@ -519,6 +603,7 @@ func (s *Session) headers(uids []uint32, tooLarge bool) ([]Header, error) {
 			h.SenderAddress = clean(from.Addr(), 320)
 		}
 		readKind(&h, m.FindBodySection(headerSection))
+		readAddresses(&h, m.Envelope)
 		out = append(out, h)
 	}
 	if err := command.Close(); err != nil {

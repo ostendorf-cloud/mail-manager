@@ -191,7 +191,7 @@ func Start(o Options) (*Server, error) {
 			return nil, err
 		}
 	}
-	caps := imap.CapSet{imap.CapIMAP4rev1: {}, imap.CapSpecialUse: {}, imap.CapListExtended: {}, imap.CapUIDPlus: {}}
+	caps := imap.CapSet{imap.CapIMAP4rev1: {}, imap.CapSpecialUse: {}, imap.CapListExtended: {}, imap.CapUIDPlus: {}, imap.CapNamespace: {}}
 	if !o.NoMove {
 		caps[imap.CapMove] = struct{}{}
 	}
@@ -324,6 +324,11 @@ func (s *session) Append(folder string, r imap.LiteralReader, options *imap.Appe
 		s.stub.saved = append(s.stub.saved, Saved{Folder: folder, Raw: raw, Flags: options.Flags})
 	}
 	return data, err
+}
+
+// Create implements imapserver.Session. List answers from the folders of the stub.
+func (s *session) Create(name string, _ *imap.CreateOptions) error {
+	return s.stub.CreateFolder(name)
 }
 
 // Close implements imapserver.Session, also for a connection that never signed in.
