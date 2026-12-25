@@ -15,6 +15,7 @@ import (
 	"github.com/ostendorf-cloud/mail-manager/internal/db/sqlcgen"
 	"github.com/ostendorf-cloud/mail-manager/internal/events"
 	"github.com/ostendorf-cloud/mail-manager/internal/mailbox"
+	"github.com/ostendorf-cloud/mail-manager/internal/push"
 	"github.com/ostendorf-cloud/mail-manager/internal/rules"
 )
 
@@ -107,7 +108,10 @@ func (w *Worker) run(ctx context.Context, userID, mailboxID uuid.UUID) error {
 	}
 	if err == nil {
 		defer session.Close()
-		err = w.read(ctx, session, box, user)
+		var found []push.Mail
+		found, err = w.read(ctx, session, box, user)
+		// Also when a later batch failed: the next look skips the mails of the stored ones.
+		w.notify(ctx, user, found)
 	}
 	if err != nil {
 		if ctx.Err() != nil {
@@ -138,11 +142,13 @@ func (w *Worker) run(ctx context.Context, userID, mailboxID uuid.UUID) error {
 	return nil
 }
 
-// read brings the stored messages up to date with the inbox.
-func (w *Worker) read(ctx context.Context, session *mailbox.Session, box sqlcgen.Mailbox, user sqlcgen.GetUserRow) error {
+// read brings the stored messages up to date with the inbox. It returns the new mails to notify
+// about, also with an error when some were stored before it.
+func (w *Worker) read(ctx context.Context, session *mailbox.Session, box sqlcgen.Mailbox, user sqlcgen.GetUserRow) ([]push.Mail, error) {
+	var found []push.Mail
 	inbox, err := session.SelectInbox(true)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	moves := session.MoveSupported()
 	// The special folders that the mailbox has no choice for yet.
@@ -150,7 +156,7 @@ func (w *Worker) read(ctx context.Context, session *mailbox.Session, box sqlcgen
 	if box.ArchiveFolder == nil || box.DraftsFolder == nil {
 		folders, err := session.Folders()
 		if err != nil {
-			return err
+			return nil, err
 		}
 		archive, drafts = mailbox.Special(folders)
 	}
@@ -183,7 +189,7 @@ func (w *Worker) read(ctx context.Context, session *mailbox.Session, box sqlcgen
 		uids, err = session.SearchSince(since.AddDate(0, 0, -1))
 	}
 	if err != nil {
-		return err
+		return nil, err
 	}
 	last := int64(0)
 	if !changed {
@@ -192,13 +198,18 @@ func (w *Worker) read(ctx context.Context, session *mailbox.Session, box sqlcgen
 	for chunk := range slices.Chunk(uids, batch) {
 		headers, err := session.Headers(chunk)
 		if err != nil {
-			return err
+			return found, err
 		}
 		if !since.IsZero() {
 			headers = slices.DeleteFunc(headers, func(h mailbox.Header) bool { return h.ReceivedAt.Before(since) })
 		}
-		if err := w.store(ctx, current, int64(inbox.UIDValidity), headers, changed); err != nil {
-			return err
+		stored, err := w.store(ctx, current, int64(inbox.UIDValidity), headers, changed)
+		if err != nil {
+			return found, err
+		}
+		// The first look at a mailbox and a folder that is read again bring no news.
+		if since.IsZero() {
+			found = append(found, stored...)
 		}
 	}
 	if len(uids) > 0 {
@@ -210,7 +221,7 @@ func (w *Worker) read(ctx context.Context, session *mailbox.Session, box sqlcgen
 	}
 	seen, err := session.Seen()
 	if err != nil {
-		return err
+		return found, err
 	}
 	if !since.IsZero() && inbox.UIDNext == 0 {
 		for uid := range seen {
@@ -218,7 +229,7 @@ func (w *Worker) read(ctx context.Context, session *mailbox.Session, box sqlcgen
 		}
 	}
 	now := w.Now()
-	return db.InUserTx(ctx, w.Pool, box.UserID, func(q *sqlcgen.Queries) error {
+	return found, db.InUserTx(ctx, w.Pool, box.UserID, func(q *sqlcgen.Queries) error {
 		if changed {
 			if err := q.ObsoleteStaleMessages(ctx, sqlcgen.ObsoleteStaleMessagesParams{
 				UserID: box.UserID, MailboxID: box.ID, UidValidity: int64(inbox.UIDValidity),
@@ -274,11 +285,13 @@ func apply(ctx context.Context, q *sqlcgen.Queries, box sqlcgen.Mailbox, validit
 }
 
 // store adds new mails. The first rule that matches a mail decides about it. Without one a mail of a
-// list is grouped with its list. A mail of a list never goes to the model.
-func (w *Worker) store(ctx context.Context, box sqlcgen.Mailbox, validity int64, headers []mailbox.Header, changed bool) error {
+// list is grouped with its list. A mail of a list never goes to the model. It returns the mails to
+// notify about, once they are stored.
+func (w *Worker) store(ctx context.Context, box sqlcgen.Mailbox, validity int64, headers []mailbox.Header, changed bool) ([]push.Mail, error) {
 	added := 0
+	var found []push.Mail
 	err := db.InUserTx(ctx, w.Pool, box.UserID, func(q *sqlcgen.Queries) error {
-		added = 0
+		added, found = 0, nil
 		// A change of the rules waits, so a mail is never stored by rules that are gone.
 		if err := q.LockUser(ctx, box.UserID); err != nil {
 			return err
@@ -320,22 +333,27 @@ func (w *Worker) store(ctx context.Context, box sqlcgen.Mailbox, validity int64,
 			if n > 0 {
 				continue
 			}
-			n, err = w.add(ctx, q, box, validity, h, sorting)
+			n, mail, err := w.add(ctx, q, box, validity, h, sorting)
 			if err != nil {
 				return err
 			}
 			added += int(n)
+			if mail != nil {
+				found = append(found, *mail)
+			}
 		}
 		return nil
 	})
-	if err == nil {
-		w.Metrics.Messages(ctx, added)
+	if err != nil {
+		return nil, err
 	}
-	return err
+	w.Metrics.Messages(ctx, added)
+	return found, nil
 }
 
-// add stores one new mail and, when a rule says so, its proposal. Nothing confirms it.
-func (w *Worker) add(ctx context.Context, q *sqlcgen.Queries, box sqlcgen.Mailbox, validity int64, h mailbox.Header, sorting []rules.Rule) (int64, error) {
+// add stores one new mail and, when a rule says so, its proposal. Nothing confirms it. It returns
+// the mail when the person is to be notified about it.
+func (w *Worker) add(ctx context.Context, q *sqlcgen.Queries, box sqlcgen.Mailbox, validity int64, h mailbox.Header, sorting []rules.Rule) (int64, *push.Mail, error) {
 	mail := rules.Mail{
 		MailboxID: box.ID, SenderAddress: h.SenderAddress, Recipients: h.Recipients, Subject: h.Subject,
 		ListID: h.ListID, GithubReason: h.GitHubReason, GithubKind: h.GitHubKind, Seen: h.Seen,
@@ -366,8 +384,15 @@ func (w *Worker) add(ctx context.Context, q *sqlcgen.Queries, box sqlcgen.Mailbo
 		ReceivedAt: h.ReceivedAt, Seen: h.Seen, ListID: h.ListID, GithubReason: h.GitHubReason, GithubKind: h.GitHubKind,
 		Recipients: h.Recipients, Automated: h.Automated, State: out.State, Category: category, RuleID: ruleID, CreatedAt: now,
 	})
-	if err != nil || n == 0 || out.Action == "" {
-		return n, err
+	if err != nil || n == 0 {
+		return n, nil, err
+	}
+	var note *push.Mail
+	if out.Notify {
+		note = &push.Mail{ID: id, SenderName: h.SenderName, SenderAddress: h.SenderAddress, Subject: h.Subject, ReceivedAt: h.ReceivedAt}
+	}
+	if out.Action == "" {
+		return n, note, nil
 	}
 	var folder *string
 	if out.Folder != "" {
@@ -377,5 +402,5 @@ func (w *Worker) add(ctx context.Context, q *sqlcgen.Queries, box sqlcgen.Mailbo
 		ID: uuid.Must(uuid.NewV7()), UserID: box.UserID, MessageID: id, Kind: out.Action, TargetFolder: folder,
 		ProposedBy: "rule", State: "proposed", CreatedAt: now,
 	})
-	return n, err
+	return n, note, err
 }

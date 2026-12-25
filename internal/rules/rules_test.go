@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/ostendorf-cloud/mail-manager/internal/rules"
+	"github.com/ostendorf-cloud/mail-manager/internal/triage"
 )
 
 var box = uuid.MustParse("01900000-0000-7000-8000-000000000001")
@@ -236,5 +237,42 @@ func TestSuggest(t *testing.T) {
 				t.Error(diff)
 			}
 		})
+	}
+}
+
+func TestNotify(t *testing.T) {
+	t.Parallel()
+	rule := rules.Rule{Conditions: rules.Conditions{Subject: "Release"}, Category: triage.Info, Action: rules.Keep, Notify: true}
+	for name, tc := range map[string]struct {
+		rule rules.Rule
+		mail rules.Mail
+		want bool
+	}{
+		"an unread mail":           {rule, rules.Mail{}, true},
+		"an unread mail of a list": {rule, rules.Mail{ListID: "a.example.com"}, true},
+		"a read mail":              {rule, rules.Mail{Seen: true}, false},
+		"without the switch":       {rules.Rule{Category: triage.Info, Action: rules.Keep}, rules.Mail{}, false},
+		"another action":           {rules.Rule{Category: triage.Info, Action: rules.MarkRead, Notify: true}, rules.Mail{}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			if got := rules.Decide(&tc.rule, tc.mail, rules.Mailbox{}).Notify; got != tc.want {
+				t.Errorf("notify = %v", got)
+			}
+		})
+	}
+	if rules.Decide(nil, rules.Mail{}, rules.Mailbox{}).Notify {
+		t.Error("a mail without a rule notifies")
+	}
+	if got, err := rules.Normalize(rule); err != nil || !got.Notify {
+		t.Errorf("keep: %v %v", got.Notify, err)
+	}
+	for _, action := range []string{rules.Archive, rules.MarkRead} {
+		wrong := rule
+		wrong.Action = action
+		var invalid rules.Invalid
+		if _, err := rules.Normalize(wrong); !errors.As(err, &invalid) {
+			t.Errorf("%s with notify: %v", action, err)
+		}
 	}
 }

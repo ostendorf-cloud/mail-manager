@@ -14,6 +14,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -96,8 +97,9 @@ func (s *Sender) PublicKey() string { return s.public }
 
 // Send sends one payload to one browser. The status is that of the push service, 0 without an
 // answer. The error of the request holds the endpoint, so it is not returned.
+// The library pads the slice it gets, so it gets a copy: one payload goes to several browsers at once.
 func (s *Sender) Send(ctx context.Context, to Subscription, payload []byte) (Result, int) {
-	resp, err := webpush.SendNotificationWithContext(ctx, payload, &webpush.Subscription{
+	resp, err := webpush.SendNotificationWithContext(ctx, slices.Clone(payload), &webpush.Subscription{
 		Endpoint: to.Endpoint,
 		Keys: webpush.Keys{
 			P256dh: base64.RawURLEncoding.EncodeToString(to.P256dh),

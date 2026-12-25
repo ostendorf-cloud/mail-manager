@@ -17,7 +17,7 @@ export interface paths {
         post?: never;
         /**
          * Delete the account
-         * @description Deletes the person, the mailboxes, everything stored about them, also the rules and refused suggestions, and every session. Nothing changes in a mailbox.
+         * @description Deletes the person, the mailboxes, everything stored about them, also the rules and refused suggestions, the browsers that get notifications, and every session. Nothing changes in a mailbox.
          */
         delete: operations["deleteMe"];
         options?: never;
@@ -709,6 +709,56 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/push-subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The browsers that get notifications
+         * @description A person has at most 10, so the list has no pages. The address at the push service and the keys are never returned.
+         */
+        get: operations["listPushSubscriptions"];
+        put?: never;
+        /**
+         * Notify a browser
+         * @description Stores the push subscription of a browser. The same endpoint of the same person again replaces the keys and the label and keeps the id. Answers push_off when the server has no key and push_subscription_limit for an 11th browser.
+         */
+        post: operations["createPushSubscription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/push-subscriptions/{subscription_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The id of the entry.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e73
+                 */
+                subscription_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Stop notifying a browser
+         * @description Deletes the entry. The browser gets no notification any more.
+         */
+        delete: operations["deletePushSubscription"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/login": {
         parameters: {
             query?: never;
@@ -817,7 +867,7 @@ export interface components {
          * @example not_found
          * @enum {string}
          */
-        ProblemCode: "unauthenticated" | "forbidden" | "not_found" | "invalid_request" | "too_large" | "rate_limited" | "method_not_allowed" | "internal" | "unavailable" | "mailbox_limit" | "mailbox_exists" | "host_not_allowed" | "connect_failed" | "tls_failed" | "sign_in_failed" | "inbox_unavailable" | "mailbox_unavailable" | "message_gone" | "move_not_supported" | "archive_unknown" | "action_open" | "trash_unknown" | "scan_needed" | "recipient_unknown" | "sender_unknown" | "drafts_unknown" | "draft_unconfirmed" | "model_unavailable" | "model_unusable" | "rule_limit";
+        ProblemCode: "unauthenticated" | "forbidden" | "not_found" | "invalid_request" | "too_large" | "rate_limited" | "method_not_allowed" | "internal" | "unavailable" | "mailbox_limit" | "mailbox_exists" | "host_not_allowed" | "connect_failed" | "tls_failed" | "sign_in_failed" | "inbox_unavailable" | "mailbox_unavailable" | "message_gone" | "move_not_supported" | "archive_unknown" | "action_open" | "trash_unknown" | "scan_needed" | "recipient_unknown" | "sender_unknown" | "drafts_unknown" | "draft_unconfirmed" | "model_unavailable" | "model_unusable" | "rule_limit" | "push_off" | "push_subscription_limit";
         /**
          * @description A language of mail-manager.
          * @example de-DE
@@ -853,6 +903,11 @@ export interface components {
              * @example true
              */
             model_configured: boolean;
+            /**
+             * @description The key a browser subscribes with. Left out when notifications are off.
+             * @example BNJxwH7YbXZ5ZbVv2yUEs4JOk7Lq3bX3nqXGxAQx6e3qYb0p9C4mY2lqkXw0m0J3x6Uu0m8x4yqWm1a2b3c4d5E
+             */
+            push_public_key?: string;
         };
         /** @description The settings to change. */
         MeUpdate: {
@@ -1422,6 +1477,12 @@ export interface components {
              * @example GitHub
              */
             target_folder?: string;
+            /**
+             * @description Notify by web push about a new mail that matches. Only for the action keep.
+             * @default false
+             * @example false
+             */
+            notify: boolean;
         };
         /**
          * @description Where a new rule goes in the order.
@@ -1451,6 +1512,59 @@ export interface components {
              * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e72
              */
             id: string;
+        };
+        /** @description A browser that gets notifications. */
+        PushSubscription: {
+            /**
+             * Format: uuid
+             * @description The id.
+             * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e73
+             */
+            id: string;
+            /**
+             * @description The browser and its system.
+             * @example Firefox, Linux
+             */
+            label: string;
+            /**
+             * @description The SHA-256 of the endpoint in hex, with which a browser finds its own entry.
+             * @example 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+             */
+            fingerprint: string;
+            /**
+             * Format: date-time
+             * @description When the browser was added.
+             * @example 2026-12-25T08:00:00Z
+             */
+            created_at: string;
+        };
+        /** @description The browsers of the person. */
+        PushSubscriptionList: {
+            /** @description The browsers. */
+            items: components["schemas"]["PushSubscription"][];
+        };
+        /** @description The push subscription as the browser gives it. */
+        PushSubscriptionCreate: {
+            /**
+             * @description An https address at the push service.
+             * @example https://push.example.com/send/abc123
+             */
+            endpoint: string;
+            /**
+             * @description The public key of the browser, Base64 URL form.
+             * @example BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM
+             */
+            p256dh: string;
+            /**
+             * @description The secret of the browser, Base64 URL form.
+             * @example tBHItJI5svbpez7KI4CCXg
+             */
+            auth: string;
+            /**
+             * @description The browser and its system.
+             * @example Firefox, Linux
+             */
+            label: string;
         };
         /** @description The rules in their order. */
         RuleList: {
@@ -2909,6 +3023,77 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description The rule is not suggested again. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listPushSubscriptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The browsers, the oldest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushSubscriptionList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createPushSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushSubscriptionCreate"];
+            };
+        };
+        responses: {
+            /** @description The entry of the browser. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushSubscription"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deletePushSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The id of the entry.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e73
+                 */
+                subscription_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
             204: {
                 headers: {
                     [name: string]: unknown;

@@ -140,6 +140,17 @@ type Message struct {
 	RuleID         *uuid.UUID
 }
 
+type PushSubscription struct {
+	ID        uuid.UUID
+	UserID    uuid.UUID
+	Endpoint  string
+	P256dh    []byte
+	Auth      []byte
+	Label     string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
 type RefusedSuggestion struct {
 	ID          uuid.UUID
 	UserID      uuid.UUID
@@ -167,6 +178,7 @@ type Rule struct {
 	TargetFolder     *string
 	CreatedAt        time.Time
 	UpdatedAt        time.Time
+	Notify           bool
 }
 
 type ScanMail struct {

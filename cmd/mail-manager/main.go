@@ -28,6 +28,7 @@ import (
 	"github.com/ostendorf-cloud/mail-manager/internal/httpserver"
 	"github.com/ostendorf-cloud/mail-manager/internal/mailbox"
 	"github.com/ostendorf-cloud/mail-manager/internal/metrics"
+	"github.com/ostendorf-cloud/mail-manager/internal/push"
 	"github.com/ostendorf-cloud/mail-manager/internal/seal"
 	"github.com/ostendorf-cloud/mail-manager/internal/telemetry"
 	"github.com/ostendorf-cloud/mail-manager/internal/triage"
@@ -183,16 +184,24 @@ func serve(ctx context.Context, logger *slog.Logger, getenv config.Getenv, cfg c
 		model = triage.New(ai.NewOpenAICompatible(ai.NewHTTPClient(), service.AI.BaseURL, service.AI.Model, service.AI.Key))
 		logger.InfoContext(ctx, "mails are summarized by a model", "model", service.AI.Model)
 	}
+	var sender *push.Sender
+	if service.Push.PrivateKey != "" {
+		if sender, err = push.New(push.Options{PrivateKey: service.Push.PrivateKey, Subject: service.Push.Subject}); err != nil {
+			return err
+		}
+		logger.InfoContext(ctx, "notifications by web push are on")
+	}
 	work := worker.New(worker.Options{
 		Pool: pool, Cipher: cipher, Dialer: dialer, Triage: model, Logger: logger, Metrics: counters,
 		SyncInterval: service.SyncInterval, DailyMessages: service.AI.DailyMessages,
+		Push: sender, Allowed: signIn.Allowed,
 	})
 
 	lifecycle := httpserver.NewLifecycle()
 	handler := httpserver.New(httpserver.Options{
 		Logger: logger, MeterProvider: tel.MeterProvider, Lifecycle: lifecycle,
 		Pool: pool, Auth: signIn, Cipher: cipher, Dialer: dialer, Events: bus,
-		Triage: model, Metrics: counters,
+		Triage: model, Metrics: counters, Push: sender,
 		AppURL: service.AppURL, AllowedHosts: service.AllowedHosts, TrustedProxyHeader: service.TrustedProxyHeader,
 	})
 

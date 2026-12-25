@@ -54,9 +54,9 @@ func (q *Queries) InsertRefusedSuggestion(ctx context.Context, arg InsertRefused
 
 const insertRule = `-- name: InsertRule :exec
 INSERT INTO rules (id, user_id, mailbox_id, position, sender, recipient, subject, list_id, github_owner,
-    github_repository, github_reason, github_kind, category, action, target_folder)
+    github_repository, github_reason, github_kind, category, action, target_folder, notify)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9,
-    $10, $11, $12, $13, $14, $15)
+    $10, $11, $12, $13, $14, $15, $16)
 `
 
 type InsertRuleParams struct {
@@ -75,6 +75,7 @@ type InsertRuleParams struct {
 	Category         string
 	Action           string
 	TargetFolder     *string
+	Notify           bool
 }
 
 func (q *Queries) InsertRule(ctx context.Context, arg InsertRuleParams) error {
@@ -94,6 +95,7 @@ func (q *Queries) InsertRule(ctx context.Context, arg InsertRuleParams) error {
 		arg.Category,
 		arg.Action,
 		arg.TargetFolder,
+		arg.Notify,
 	)
 	return err
 }
@@ -355,7 +357,7 @@ func (q *Queries) ListRuleMessages(ctx context.Context, arg ListRuleMessagesPara
 const listRules = `-- name: ListRules :many
 
 SELECT id, user_id, mailbox_id, position, sender, recipient, subject, list_id, github_owner, github_repository,
-       github_reason, github_kind, category, action, target_folder, created_at, updated_at
+       github_reason, github_kind, category, action, target_folder, created_at, updated_at, notify
 FROM rules WHERE user_id = $1 ORDER BY position, id LIMIT 200
 `
 
@@ -388,6 +390,7 @@ func (q *Queries) ListRules(ctx context.Context, userID uuid.UUID) ([]Rule, erro
 			&i.TargetFolder,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Notify,
 		); err != nil {
 			return nil, err
 		}
@@ -518,8 +521,8 @@ const updateRule = `-- name: UpdateRule :execrows
 UPDATE rules SET mailbox_id = $1, sender = $2, recipient = $3, subject = $4,
        list_id = $5, github_owner = $6, github_repository = $7,
        github_reason = $8, github_kind = $9, category = $10, action = $11,
-       target_folder = $12, updated_at = now()
-WHERE user_id = $13 AND id = $14
+       target_folder = $12, notify = $13, updated_at = now()
+WHERE user_id = $14 AND id = $15
 `
 
 type UpdateRuleParams struct {
@@ -535,6 +538,7 @@ type UpdateRuleParams struct {
 	Category         string
 	Action           string
 	TargetFolder     *string
+	Notify           bool
 	UserID           uuid.UUID
 	ID               uuid.UUID
 }
@@ -553,6 +557,7 @@ func (q *Queries) UpdateRule(ctx context.Context, arg UpdateRuleParams) (int64, 
 		arg.Category,
 		arg.Action,
 		arg.TargetFolder,
+		arg.Notify,
 		arg.UserID,
 		arg.ID,
 	)

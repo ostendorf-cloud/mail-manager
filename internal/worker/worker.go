@@ -21,6 +21,7 @@ import (
 	"github.com/ostendorf-cloud/mail-manager/internal/events"
 	"github.com/ostendorf-cloud/mail-manager/internal/mailbox"
 	"github.com/ostendorf-cloud/mail-manager/internal/metrics"
+	"github.com/ostendorf-cloud/mail-manager/internal/push"
 	"github.com/ostendorf-cloud/mail-manager/internal/seal"
 	"github.com/ostendorf-cloud/mail-manager/internal/triage"
 )
@@ -58,6 +59,11 @@ type Options struct {
 	SyncInterval time.Duration
 	// DailyMessages is the most mails of one person the model sees in a day.
 	DailyMessages int
+	// Push notifies browsers. Without it no notification is sent.
+	Push *push.Sender
+	// Allowed reports whether a person with this address may still use the service. It is needed
+	// with Push.
+	Allowed func(email string) bool
 }
 
 // Worker does the background work.

@@ -21,6 +21,7 @@ import (
 	"github.com/ostendorf-cloud/mail-manager/internal/events"
 	"github.com/ostendorf-cloud/mail-manager/internal/mailbox"
 	"github.com/ostendorf-cloud/mail-manager/internal/metrics"
+	"github.com/ostendorf-cloud/mail-manager/internal/push"
 	"github.com/ostendorf-cloud/mail-manager/internal/seal"
 	"github.com/ostendorf-cloud/mail-manager/internal/triage"
 )
@@ -62,6 +63,8 @@ type Options struct {
 	Triage *triage.Triage
 	// Metrics counts the requests to the model. It is needed with Triage.
 	Metrics *metrics.Metrics
+	// Push sends web push. It is nil when notifications are off.
+	Push *push.Sender
 	// Now is the clock, time.Now when nil.
 	Now func() time.Time
 
