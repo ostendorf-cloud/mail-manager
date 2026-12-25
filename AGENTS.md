@@ -25,6 +25,7 @@ A change to a feature touches each that applies: `api/openapi.yaml`, `internal/`
 - Every table with `user_id` needs a row-level security policy. Only `web_sessions` is global: sign-in reads it before the person is known.
 - Call MOVE only when the server has the capability. Without it the library copies and expunges, which can remove other mail.
 - No code path expunges or sends a mail. A delete is a `MOVE` to the folder marked `\Trash`, exists only in `cleanups` and never comes from a model or a rule.
+- `APPEND` only writes a draft after a click. Its recipient and headers come from the server, never from the model.
 
 ## Rules
 
