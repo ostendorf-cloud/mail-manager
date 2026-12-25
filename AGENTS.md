@@ -22,6 +22,7 @@ A change to a feature touches each that applies: `api/openapi.yaml`, `internal/`
 
 - No body of a mail is stored or logged. No log, metric or error holds an address, subject, summary, folder name or secret.
 - The output of the model is only ever a proposal.
+- A rule only proposes. A suggestion becomes a rule only after a click.
 - Every table with `user_id` needs a row-level security policy. Only `web_sessions` is global: sign-in reads it before the person is known.
 - Call MOVE only when the server has the capability. Without it the library copies and expunges, which can remove other mail.
 - No code path expunges or sends a mail. A delete is a `MOVE` to the folder marked `\Trash`, exists only in `cleanups` and never comes from a model or a rule.

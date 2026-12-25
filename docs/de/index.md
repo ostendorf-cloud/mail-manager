@@ -9,6 +9,7 @@ mail-manager liest deine Postfächer per IMAP und zeigt jeden Tag sortiert: was 
 - [mail-manager starten](/de/getting-started/run-mail-manager), auf deinem Rechner mit Compose.
 - [Postfach verbinden](/de/guides/connect-a-mailbox) und [Modell wählen](/de/guides/choose-a-model), dann [auf eine Mail antworten](/de/guides/reply-to-a-mail).
 - [Postfach aufräumen](/de/guides/clean-up-a-mailbox), wenn es voll von alter Mail und Newslettern ist.
+- [Mail mit Regeln sortieren](/de/guides/sort-mail-with-rules). Eine Regel schlägt vor, und mail-manager schlägt aus deinen Entscheidungen Regeln vor.
 - [Wie ein Tag entsteht](/de/concepts/how-a-day-is-made) und [was gespeichert wird](/de/concepts/what-is-stored).
 - [Einstellungen](/de/reference/settings), [Befehle](/de/reference/commands) und [Betrieb](/de/operations/database-roles).
 

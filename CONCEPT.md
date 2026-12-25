@@ -20,6 +20,9 @@ People who get many mails, much of it from programs, and who run the service the
 - Reads the whole inbox after a click and shows which senders fill it, with the address to unsubscribe where a mail names one.
 - Archives, moves, marks as read or deletes all mail of a sender, or all mail older than a date. It first shows the number and a sample, and runs after a click.
 - Proposes a reply to a mail on request. The person edits it, and after a click it is saved as a draft in the mailbox.
+- Sorts mail by rules of fixed conditions that the person writes. A rule gives the category and proposes an action.
+- Suggests a rule when the person decided five times the same about similar mail.
+- Creates a folder on the mail server after a click.
 
 ## What it does not do
 
@@ -34,6 +37,8 @@ People who get many mails, much of it from programs, and who run the service the
 ## Basics
 
 - The mail server stays the only home of the mail. What is stored is derived data, for 90 days. [Why](decisions/0001-keep-derived-data-only.md).
+- Rules stay until they are deleted, because the person wrote them.
+- Suggestions are counted by code, not by the model, and apply only after a click.
 - A model reads mail written by strangers. Its answer is checked and only ever becomes a proposal.
 - Nothing in a mailbox changes without a click of its owner.
 - Mail of people goes before mail of programs.
