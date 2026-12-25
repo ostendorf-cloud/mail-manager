@@ -242,6 +242,68 @@ func TestALimitHoldsTheRule(t *testing.T) {
 	}
 }
 
+// A held rule with nothing left to answer for is not held, and acts again.
+func TestAHoldEndsWithTheLastWaitingMail(t *testing.T) {
+	t.Parallel()
+	for name, answer := range map[string]struct {
+		give  func(a automated, ids []uuid.UUID)
+		moved int
+	}{
+		"confirm": {func(a automated, ids []uuid.UUID) { a.c.confirm(ids...) }, 5},
+		"dismiss": {func(a automated, ids []uuid.UUID) {
+			a.c.call(http.MethodPost, "/v1/actions/dismiss", map[string]any{"ids": ids}, http.StatusOK, nil)
+		}, 0},
+		"gone": {func(a automated, _ []uuid.UUID) {
+			session := a.e.session()
+			if _, err := session.SelectInbox(false); err != nil {
+				a.e.t.Fatal(err)
+			}
+			if err := session.Move([]uint32{1, 2, 3, 4, 5}, mailstub.Invoices); err != nil {
+				a.e.t.Fatal(err)
+			}
+			a.e.sync()
+		}, 0},
+		"delete the mailbox": {nil, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a := newAutomated(t, options{limit: 3})
+			e, c := a.e, a.c
+			rule := a.moveRule("acme")
+			if answer.give == nil {
+				// Only a rule of every mailbox outlives its mailbox.
+				rule = c.rule(map[string]any{"github_owner": "acme", "category": "automated", "action": "mark_read", "place": "first"})
+			}
+			c.switchOn(rule.Id)
+			e.pulls("acme", 0, 5)
+			e.sync()
+			if held := c.rules()[0].HeldCount; held == nil || *held != 5 {
+				t.Fatalf("held: %v", held)
+			}
+			if answer.give == nil {
+				c.call(http.MethodDelete, "/v1/mailboxes/"+a.box.Id.String(), nil, http.StatusNoContent, nil)
+				if held := c.rules()[0].HeldCount; held != nil {
+					t.Errorf("still held: %d", *held)
+				}
+				return
+			}
+			var ids []uuid.UUID
+			for _, m := range c.messages() {
+				ids = append(ids, m.Action.Id)
+			}
+			answer.give(a, ids)
+			e.drain()
+			if got := c.rules()[0]; got.HeldCount != nil || !got.Automatic {
+				t.Fatalf("the rule: %+v", got)
+			}
+			// The next mail is filed without a click.
+			e.pulls("acme", 5, 1)
+			e.sync()
+			e.mails(map[string]int{folderGitHub: answer.moved + 1})
+		})
+	}
+}
+
 // The answer to a held rule holds for all that waits, also when the rules change before it is
 // carried out. What the change takes from the rule does not run.
 func TestContinueOutlivesAChangeOfTheRules(t *testing.T) {

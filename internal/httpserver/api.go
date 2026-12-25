@@ -435,7 +435,10 @@ func (a *api) DeleteMailbox(ctx context.Context, r gen.DeleteMailboxRequestObjec
 	err := a.tx(ctx, func(q *sqlcgen.Queries) error {
 		var err error
 		n, err = q.DeleteMailbox(ctx, sqlcgen.DeleteMailboxParams{UserID: a.user(ctx), ID: r.MailboxId})
-		return err
+		if err != nil {
+			return err
+		}
+		return q.EndEmptyHolds(ctx, a.user(ctx))
 	})
 	if err != nil {
 		return nil, err

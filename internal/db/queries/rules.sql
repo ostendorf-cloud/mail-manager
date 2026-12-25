@@ -85,6 +85,13 @@ WHERE user_id = @user_id AND id = @id AND automatic AND held_at IS NULL;
 UPDATE rules SET held_at = NULL, updated_at = now()
 WHERE user_id = @user_id AND id = @id AND automatic AND held_at IS NOT NULL;
 
+-- name: EndEmptyHolds :exec
+-- A hold ends once no mail of its rule waits any more: there is nothing left to answer.
+UPDATE rules SET held_at = NULL, updated_at = now()
+WHERE rules.user_id = @user_id AND rules.held_at IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM actions a WHERE a.user_id = rules.user_id AND a.rule_id = rules.id
+                  AND a.state = 'proposed' AND a.automatic);
+
 -- name: ListRuleMessages :many
 -- The mail a change of the rules can touch: in the inbox, new enough and not decided by the person.
 SELECT m.id, m.mailbox_id, m.sender_address, m.recipients, m.subject, m.list_id, m.github_reason,

@@ -79,6 +79,9 @@ func (a *api) choose(ctx context.Context, q *sqlcgen.Queries, messageID uuid.UUI
 	if n == 0 {
 		return uuid.Nil, gen.ResultResultActionOpen, nil
 	}
+	if err := q.EndEmptyHolds(ctx, user); err != nil {
+		return uuid.Nil, "", err
+	}
 	return id, gen.ResultResultConfirmed, nil
 }
 
@@ -212,7 +215,7 @@ func (a *api) decideAll(ctx context.Context, ids []uuid.UUID, confirm bool) ([]g
 			}
 			results = append(results, gen.Result{Id: id, Result: result})
 		}
-		return nil
+		return q.EndEmptyHolds(ctx, a.user(ctx))
 	})
 	if err != nil {
 		return nil, err

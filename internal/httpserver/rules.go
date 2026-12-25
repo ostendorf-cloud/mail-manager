@@ -211,6 +211,10 @@ func (a *api) changeRules(ctx context.Context, change func(q *sqlcgen.Queries, b
 				return err
 			}
 		}
+		// A change can take the last waiting mail from a held rule.
+		if err := q.EndEmptyHolds(ctx, user); err != nil {
+			return err
+		}
 		ids := make([]uuid.UUID, 0, len(sorting))
 		for _, r := range sorting {
 			ids = append(ids, r.ID)

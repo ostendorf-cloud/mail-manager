@@ -262,6 +262,10 @@ func (w *Worker) read(ctx context.Context, session *mailbox.Session, box sqlcgen
 // and so their number is known. A rule with more than the limit is held: none of them runs until the
 // person answers, and what it matches later waits too.
 func (w *Worker) release(ctx context.Context, q *sqlcgen.Queries, box sqlcgen.Mailbox) error {
+	// Mail that waited can be gone by now.
+	if err := q.EndEmptyHolds(ctx, box.UserID); err != nil {
+		return err
+	}
 	waiting, err := q.CountWaitingAutomatic(ctx, sqlcgen.CountWaitingAutomaticParams{UserID: box.UserID, MailboxID: box.ID})
 	if err != nil || len(waiting) == 0 {
 		return err

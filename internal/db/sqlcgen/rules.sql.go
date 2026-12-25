@@ -29,6 +29,19 @@ func (q *Queries) DeleteRule(ctx context.Context, arg DeleteRuleParams) (int64, 
 	return result.RowsAffected(), nil
 }
 
+const endEmptyHolds = `-- name: EndEmptyHolds :exec
+UPDATE rules SET held_at = NULL, updated_at = now()
+WHERE rules.user_id = $1 AND rules.held_at IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM actions a WHERE a.user_id = rules.user_id AND a.rule_id = rules.id
+                  AND a.state = 'proposed' AND a.automatic)
+`
+
+// A hold ends once no mail of its rule waits any more: there is nothing left to answer.
+func (q *Queries) EndEmptyHolds(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, endEmptyHolds, userID)
+	return err
+}
+
 const holdRule = `-- name: HoldRule :exec
 UPDATE rules SET held_at = $1::timestamptz, updated_at = now()
 WHERE user_id = $2 AND id = $3 AND automatic AND held_at IS NULL
