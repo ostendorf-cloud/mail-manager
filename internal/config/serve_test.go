@@ -14,15 +14,15 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
-	"github.com/ostendorf-cloud/mail-manager/internal/config"
+	"github.com/ostendorf-cloud/inbox-agent/internal/config"
 )
 
 func complete() map[string]string {
 	return map[string]string{ //nolint:gosec // Made up values.
-		"MAIL_MANAGER_DATABASE_URL": "postgres://u:hunter2@db/x", "MAIL_MANAGER_PUBLIC_URL": "https://api.example.com/",
-		"MAIL_MANAGER_APP_URL": "https://app.example.com", "MAIL_MANAGER_OIDC_ISSUER": "https://id.example.com/realms/x",
-		"MAIL_MANAGER_OIDC_CLIENT_ID": "mail-manager", "MAIL_MANAGER_OIDC_CLIENT_SECRET": "s3cret",
-		"MAIL_MANAGER_ALLOWED_EMAILS": " a@example.com, b@example.com ", "MAIL_MANAGER_SECRETS_ENCRYPTION_KEY": base64.StdEncoding.EncodeToString(make([]byte, 32)),
+		"INBOX_AGENT_DATABASE_URL": "postgres://u:hunter2@db/x", "INBOX_AGENT_PUBLIC_URL": "https://api.example.com/",
+		"INBOX_AGENT_APP_URL": "https://app.example.com", "INBOX_AGENT_OIDC_ISSUER": "https://id.example.com/realms/x",
+		"INBOX_AGENT_OIDC_CLIENT_ID": "inbox-agent", "INBOX_AGENT_OIDC_CLIENT_SECRET": "s3cret",
+		"INBOX_AGENT_ALLOWED_EMAILS": " a@example.com, b@example.com ", "INBOX_AGENT_SECRETS_ENCRYPTION_KEY": base64.StdEncoding.EncodeToString(make([]byte, 32)),
 	}
 }
 
@@ -57,8 +57,8 @@ func TestLoadServiceReadsSecretFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	env := complete()
-	delete(env, "MAIL_MANAGER_OIDC_CLIENT_SECRET")
-	env["MAIL_MANAGER_OIDC_CLIENT_SECRET_FILE"] = file
+	delete(env, "INBOX_AGENT_OIDC_CLIENT_SECRET")
+	env["INBOX_AGENT_OIDC_CLIENT_SECRET_FILE"] = file
 	got, err := load(env)
 	if err != nil || got.OIDCClientSecret.Reveal() != "from-a-file" {
 		t.Errorf("secret from the file: %v", err)
@@ -68,14 +68,14 @@ func TestLoadServiceReadsSecretFiles(t *testing.T) {
 func TestLoadServiceRefuses(t *testing.T) {
 	t.Parallel()
 	for name, change := range map[string]map[string]string{
-		"MAIL_MANAGER_DATABASE_URL":           {"MAIL_MANAGER_DATABASE_URL": ""},
-		"MAIL_MANAGER_PUBLIC_URL":             {"MAIL_MANAGER_PUBLIC_URL": "http://api.example.com"},
-		"MAIL_MANAGER_APP_URL":                {"MAIL_MANAGER_APP_URL": "https://app.example.com/mail"},
-		"MAIL_MANAGER_OIDC_ISSUER":            {"MAIL_MANAGER_OIDC_ISSUER": "http://id.example.com"},
-		"MAIL_MANAGER_ALLOWED_EMAILS":         {"MAIL_MANAGER_ALLOWED_EMAILS": " , "},
-		"MAIL_MANAGER_SECRETS_ENCRYPTION_KEY": {"MAIL_MANAGER_SECRETS_ENCRYPTION_KEY": "c2hvcnQ="}, //nolint:gosec // Made up.
-		"MAIL_MANAGER_SESSION_TTL":            {"MAIL_MANAGER_SESSION_TTL": "1s"},
-		"MAIL_MANAGER_OIDC_CLIENT_SECRET":     {"MAIL_MANAGER_OIDC_CLIENT_SECRET_FILE": "/does/not/matter"},
+		"INBOX_AGENT_DATABASE_URL":           {"INBOX_AGENT_DATABASE_URL": ""},
+		"INBOX_AGENT_PUBLIC_URL":             {"INBOX_AGENT_PUBLIC_URL": "http://api.example.com"},
+		"INBOX_AGENT_APP_URL":                {"INBOX_AGENT_APP_URL": "https://app.example.com/mail"},
+		"INBOX_AGENT_OIDC_ISSUER":            {"INBOX_AGENT_OIDC_ISSUER": "http://id.example.com"},
+		"INBOX_AGENT_ALLOWED_EMAILS":         {"INBOX_AGENT_ALLOWED_EMAILS": " , "},
+		"INBOX_AGENT_SECRETS_ENCRYPTION_KEY": {"INBOX_AGENT_SECRETS_ENCRYPTION_KEY": "c2hvcnQ="}, //nolint:gosec // Made up.
+		"INBOX_AGENT_SESSION_TTL":            {"INBOX_AGENT_SESSION_TTL": "1s"},
+		"INBOX_AGENT_OIDC_CLIENT_SECRET":     {"INBOX_AGENT_OIDC_CLIENT_SECRET_FILE": "/does/not/matter"},
 	} {
 		env := complete()
 		maps.Copy(env, change)
@@ -85,8 +85,8 @@ func TestLoadServiceRefuses(t *testing.T) {
 		}
 	}
 	local := complete()
-	local["MAIL_MANAGER_PUBLIC_URL"], local["MAIL_MANAGER_APP_URL"] = "http://localhost:8080", "http://127.0.0.1:3000"
-	local["MAIL_MANAGER_OIDC_ISSUER"] = "http://oidc-stub:8090"
+	local["INBOX_AGENT_PUBLIC_URL"], local["INBOX_AGENT_APP_URL"] = "http://localhost:8080", "http://127.0.0.1:3000"
+	local["INBOX_AGENT_OIDC_ISSUER"] = "http://oidc-stub:8090"
 	if got, err := load(local); err != nil || !got.InsecureCookies {
 		t.Errorf("loopback: %v", err)
 	}
@@ -100,15 +100,15 @@ func TestLoadServiceModel(t *testing.T) {
 	}
 	// Without an address no mail goes to a model, and the other settings are not read.
 	env := complete()
-	env["MAIL_MANAGER_AI_DAILY_MESSAGES"] = "x"
+	env["INBOX_AGENT_AI_DAILY_MESSAGES"] = "x"
 	if got, err := load(env); err != nil || got.AI.BaseURL != "" || got.SyncInterval != 15*time.Minute {
 		t.Errorf("off: %+v %v", got.AI, err)
 	}
 	env = complete()
 	maps.Copy(env, map[string]string{
-		"MAIL_MANAGER_AI_BASE_URL": "http://10.0.0.5:11434/v1", "MAIL_MANAGER_AI_MODEL": "local",
-		"MAIL_MANAGER_AI_API_KEY_FILE": file, "MAIL_MANAGER_AI_DAILY_MESSAGES": "0",
-		"MAIL_MANAGER_PRIVATE_MAIL_HOSTS": "mail.internal, mail-stub", "MAIL_MANAGER_SYNC_INTERVAL": "1h",
+		"INBOX_AGENT_AI_BASE_URL": "http://10.0.0.5:11434/v1", "INBOX_AGENT_AI_MODEL": "local",
+		"INBOX_AGENT_AI_API_KEY_FILE": file, "INBOX_AGENT_AI_DAILY_MESSAGES": "0",
+		"INBOX_AGENT_PRIVATE_MAIL_HOSTS": "mail.internal, mail-stub", "INBOX_AGENT_SYNC_INTERVAL": "1h",
 	})
 	got, err := load(env)
 	if err != nil {
@@ -127,15 +127,15 @@ func TestLoadServiceModel(t *testing.T) {
 
 func TestLoadServiceRefusesModelSettings(t *testing.T) {
 	t.Parallel()
-	base := map[string]string{"MAIL_MANAGER_AI_BASE_URL": "https://llm.example.com/v1", "MAIL_MANAGER_AI_MODEL": "m"}
+	base := map[string]string{"INBOX_AGENT_AI_BASE_URL": "https://llm.example.com/v1", "INBOX_AGENT_AI_MODEL": "m"}
 	for _, tc := range []struct{ name, value string }{
-		{"MAIL_MANAGER_AI_MODEL", ""},
-		{"MAIL_MANAGER_AI_BASE_URL", "ftp://llm.example.com"},
-		{"MAIL_MANAGER_AI_BASE_URL", "https://user:hunter2@llm.example.com"}, //nolint:gosec // Made up.
-		{"MAIL_MANAGER_AI_DAILY_MESSAGES", "-1"},
-		{"MAIL_MANAGER_AI_DAILY_MESSAGES", "many"},
-		{"MAIL_MANAGER_SYNC_INTERVAL", "1s"},
-		{"MAIL_MANAGER_MAIL_CA_FILE", "/does/not/exist"},
+		{"INBOX_AGENT_AI_MODEL", ""},
+		{"INBOX_AGENT_AI_BASE_URL", "ftp://llm.example.com"},
+		{"INBOX_AGENT_AI_BASE_URL", "https://user:hunter2@llm.example.com"}, //nolint:gosec // Made up.
+		{"INBOX_AGENT_AI_DAILY_MESSAGES", "-1"},
+		{"INBOX_AGENT_AI_DAILY_MESSAGES", "many"},
+		{"INBOX_AGENT_SYNC_INTERVAL", "1s"},
+		{"INBOX_AGENT_MAIL_CA_FILE", "/does/not/exist"},
 	} {
 		env := complete()
 		maps.Copy(env, base)
@@ -161,9 +161,9 @@ func TestLoadServicePush(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, settings := range map[string]map[string]string{
-		"URL form":         {"MAIL_MANAGER_VAPID_PRIVATE_KEY": vapidKey, "MAIL_MANAGER_VAPID_SUBJECT": "mailto:user@example.com"},
-		"standard, padded": {"MAIL_MANAGER_VAPID_PRIVATE_KEY": vapidKey + "=", "MAIL_MANAGER_VAPID_SUBJECT": "https://example.com/contact"},
-		"read from a file": {"MAIL_MANAGER_VAPID_PRIVATE_KEY_FILE": file, "MAIL_MANAGER_VAPID_SUBJECT": "mailto:user@example.com"},
+		"URL form":         {"INBOX_AGENT_VAPID_PRIVATE_KEY": vapidKey, "INBOX_AGENT_VAPID_SUBJECT": "mailto:user@example.com"},
+		"standard, padded": {"INBOX_AGENT_VAPID_PRIVATE_KEY": vapidKey + "=", "INBOX_AGENT_VAPID_SUBJECT": "https://example.com/contact"},
+		"read from a file": {"INBOX_AGENT_VAPID_PRIVATE_KEY_FILE": file, "INBOX_AGENT_VAPID_SUBJECT": "mailto:user@example.com"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -173,7 +173,7 @@ func TestLoadServicePush(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got.Push.PrivateKey.Reveal() != vapidKey || got.Push.Subject != settings["MAIL_MANAGER_VAPID_SUBJECT"] {
+			if got.Push.PrivateKey.Reveal() != vapidKey || got.Push.Subject != settings["INBOX_AGENT_VAPID_SUBJECT"] {
 				t.Errorf("push settings: subject %q", got.Push.Subject)
 			}
 			if printed := fmt.Sprintf("%v %+v %#v", got.Push, got.Push, got.Push); strings.Contains(printed, vapidKey) {
@@ -189,19 +189,19 @@ func TestLoadServiceRefusesPushSettings(t *testing.T) {
 	zero := base64.StdEncoding.EncodeToString(make([]byte, 32))
 	short := base64.StdEncoding.EncodeToString([]byte("too short"))
 	for name, tc := range map[string]struct{ key, subject, want string }{
-		"only the key":     {vapidKey, "", "MAIL_MANAGER_VAPID_SUBJECT"},
-		"only the subject": {"", subject, "MAIL_MANAGER_VAPID_PRIVATE_KEY"},
-		"not Base64":       {"not a key!", subject, "MAIL_MANAGER_VAPID_PRIVATE_KEY"},
-		"too short":        {short, subject, "MAIL_MANAGER_VAPID_PRIVATE_KEY"},
-		"zero":             {zero, subject, "MAIL_MANAGER_VAPID_PRIVATE_KEY"},
-		"no scheme":        {vapidKey, "user@example.com", "MAIL_MANAGER_VAPID_SUBJECT"},
-		"plain HTTP":       {vapidKey, "http://example.com", "MAIL_MANAGER_VAPID_SUBJECT"},
-		"empty mailto":     {vapidKey, "mailto:", "MAIL_MANAGER_VAPID_SUBJECT"},
+		"only the key":     {vapidKey, "", "INBOX_AGENT_VAPID_SUBJECT"},
+		"only the subject": {"", subject, "INBOX_AGENT_VAPID_PRIVATE_KEY"},
+		"not Base64":       {"not a key!", subject, "INBOX_AGENT_VAPID_PRIVATE_KEY"},
+		"too short":        {short, subject, "INBOX_AGENT_VAPID_PRIVATE_KEY"},
+		"zero":             {zero, subject, "INBOX_AGENT_VAPID_PRIVATE_KEY"},
+		"no scheme":        {vapidKey, "user@example.com", "INBOX_AGENT_VAPID_SUBJECT"},
+		"plain HTTP":       {vapidKey, "http://example.com", "INBOX_AGENT_VAPID_SUBJECT"},
+		"empty mailto":     {vapidKey, "mailto:", "INBOX_AGENT_VAPID_SUBJECT"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			env := complete()
-			env["MAIL_MANAGER_VAPID_PRIVATE_KEY"], env["MAIL_MANAGER_VAPID_SUBJECT"] = tc.key, tc.subject
+			env["INBOX_AGENT_VAPID_PRIVATE_KEY"], env["INBOX_AGENT_VAPID_SUBJECT"] = tc.key, tc.subject
 			_, err := load(env)
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("error = %v, want one about %s", err, tc.want)

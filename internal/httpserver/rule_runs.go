@@ -10,12 +10,12 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/ostendorf-cloud/mail-manager/internal/api/gen"
-	"github.com/ostendorf-cloud/mail-manager/internal/db"
-	"github.com/ostendorf-cloud/mail-manager/internal/db/sqlcgen"
-	"github.com/ostendorf-cloud/mail-manager/internal/events"
-	"github.com/ostendorf-cloud/mail-manager/internal/mailbox"
-	"github.com/ostendorf-cloud/mail-manager/internal/rules"
+	"github.com/ostendorf-cloud/inbox-agent/internal/api/gen"
+	"github.com/ostendorf-cloud/inbox-agent/internal/db"
+	"github.com/ostendorf-cloud/inbox-agent/internal/db/sqlcgen"
+	"github.com/ostendorf-cloud/inbox-agent/internal/events"
+	"github.com/ostendorf-cloud/inbox-agent/internal/mailbox"
+	"github.com/ostendorf-cloud/inbox-agent/internal/rules"
 )
 
 var errRunOpen = refuse(http.StatusConflict, gen.ProblemCodeRunOpen, "A run of this mailbox is not done yet")

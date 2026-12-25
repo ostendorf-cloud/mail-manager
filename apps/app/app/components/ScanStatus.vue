@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
 import { CircleAlert, RefreshCw } from '@lucide/vue'
-import type { Mailbox } from '@mail-manager/api-client'
+import type { Mailbox } from '@inbox-agent/api-client'
 
 // The state of the scan of one mailbox: never read, reading, failed or read at a time.
 const props = defineProps<{ mailbox: Mailbox }>()

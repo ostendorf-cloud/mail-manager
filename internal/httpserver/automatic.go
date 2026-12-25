@@ -9,12 +9,12 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/ostendorf-cloud/mail-manager/internal/api/gen"
-	"github.com/ostendorf-cloud/mail-manager/internal/db/sqlcgen"
-	"github.com/ostendorf-cloud/mail-manager/internal/events"
-	"github.com/ostendorf-cloud/mail-manager/internal/mailbox"
-	"github.com/ostendorf-cloud/mail-manager/internal/rules"
-	"github.com/ostendorf-cloud/mail-manager/internal/worker"
+	"github.com/ostendorf-cloud/inbox-agent/internal/api/gen"
+	"github.com/ostendorf-cloud/inbox-agent/internal/db/sqlcgen"
+	"github.com/ostendorf-cloud/inbox-agent/internal/events"
+	"github.com/ostendorf-cloud/inbox-agent/internal/mailbox"
+	"github.com/ostendorf-cloud/inbox-agent/internal/rules"
+	"github.com/ostendorf-cloud/inbox-agent/internal/worker"
 )
 
 // effectSample is the most mails the preview of a switch lists.

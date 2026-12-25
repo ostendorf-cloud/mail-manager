@@ -7,9 +7,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/ostendorf-cloud/mail-manager/internal/db"
-	"github.com/ostendorf-cloud/mail-manager/internal/db/sqlcgen"
-	"github.com/ostendorf-cloud/mail-manager/internal/push"
+	"github.com/ostendorf-cloud/inbox-agent/internal/db"
+	"github.com/ostendorf-cloud/inbox-agent/internal/db/sqlcgen"
+	"github.com/ostendorf-cloud/inbox-agent/internal/push"
 )
 
 const (

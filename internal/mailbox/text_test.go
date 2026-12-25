@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ostendorf-cloud/mail-manager/internal/mailstub"
+	"github.com/ostendorf-cloud/inbox-agent/internal/mailstub"
 )
 
 func TestText(t *testing.T) {

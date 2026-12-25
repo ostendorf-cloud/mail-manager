@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/ostendorf-cloud/mail-manager/internal/api/gen"
+	"github.com/ostendorf-cloud/inbox-agent/internal/api/gen"
 )
 
 // ProblemContentType is the media type of every error answer.

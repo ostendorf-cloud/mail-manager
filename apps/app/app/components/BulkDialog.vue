@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
-import { actionKinds } from '@mail-manager/api-client'
+import { actionKinds } from '@inbox-agent/api-client'
 
 // Asks before an action on many messages and names how many and what happens to them.
 const props = defineProps<{ plan: BulkPlan | null; group: string }>()

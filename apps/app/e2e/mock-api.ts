@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Elastic-2.0
 
-// A small stand-in for the mail-manager API, for the browser tests. It answers the calls of the web
+// A small stand-in for the Inbox-Agent API, for the browser tests. It answers the calls of the web
 // app and keeps the changes in memory. It is not a server.
 // `POST /__mock/reset` puts the data back, `POST /__mock/empty` removes the mailboxes and messages,
 // `POST /__mock/sign-in-failed` breaks the mailbox, `POST /__mock/no-move` takes away moving,

@@ -17,8 +17,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ostendorf-cloud/mail-manager/internal/mailstub"
-	"github.com/ostendorf-cloud/mail-manager/internal/secret"
+	"github.com/ostendorf-cloud/inbox-agent/internal/mailstub"
+	"github.com/ostendorf-cloud/inbox-agent/internal/secret"
 )
 
 // answers writes what a hostile server says to one command, before it accepts it.

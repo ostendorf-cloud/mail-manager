@@ -10,7 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"github.com/ostendorf-cloud/mail-manager/internal/dbwait"
+	"github.com/ostendorf-cloud/inbox-agent/internal/dbwait"
 )
 
 var errRefused = errors.New("connection refused")

@@ -1,18 +1,18 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
-// The two ways to run mail-manager that exist, with the commands of the documentation.
+// The two ways to run Inbox-Agent that exist, with the commands of the documentation.
 const { t } = useI18n()
 const links = useSiteLinks()
 
 const commands = computed(() => {
   const clone = links.value.repository
-    ? [`git clone ${links.value.repository}`, 'cd mail-manager', 'mise install']
+    ? [`git clone ${links.value.repository}`, 'cd inbox-agent', 'mise install']
     : ['mise install']
   return {
     compose: [...clone, 'mise exec -- task up'].join('\n'),
     helm: [
-      'helm install mail-manager oci://ghcr.io/ostendorf-cloud/charts/mail-manager \\',
-      '  --namespace mail-manager --values values.yaml',
+      'helm install inbox-agent oci://ghcr.io/ostendorf-cloud/charts/inbox-agent \\',
+      '  --namespace inbox-agent --values values.yaml',
     ].join('\n'),
   }
 })

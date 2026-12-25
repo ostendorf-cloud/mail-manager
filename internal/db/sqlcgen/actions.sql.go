@@ -14,7 +14,7 @@ import (
 
 const claimAction = `-- name: ClaimAction :many
 SELECT id::uuid AS id, user_id::uuid AS user_id, mailbox_id::uuid AS mailbox_id
-FROM mail_manager_claim_action($1::timestamptz, $2::timestamptz, $3::uuid)
+FROM inbox_agent_claim_action($1::timestamptz, $2::timestamptz, $3::uuid)
 `
 
 type ClaimActionParams struct {
@@ -51,7 +51,7 @@ func (q *Queries) ClaimAction(ctx context.Context, arg ClaimActionParams) ([]Cla
 
 const claimUndo = `-- name: ClaimUndo :many
 SELECT id::uuid AS id, user_id::uuid AS user_id, mailbox_id::uuid AS mailbox_id
-FROM mail_manager_claim_undo($1::timestamptz, $2::timestamptz)
+FROM inbox_agent_claim_undo($1::timestamptz, $2::timestamptz)
 `
 
 type ClaimUndoParams struct {

@@ -10,11 +10,11 @@
 -- The role of `serve` owns nothing and the policies bind it.
 DO $$
 BEGIN
-    IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'mail_manager_owner') THEN
-        CREATE ROLE mail_manager_owner LOGIN PASSWORD 'mail_manager_owner' NOSUPERUSER BYPASSRLS;
+    IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'inbox_agent_owner') THEN
+        CREATE ROLE inbox_agent_owner LOGIN PASSWORD 'inbox_agent_owner' NOSUPERUSER BYPASSRLS;
     END IF;
-    IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'mail_manager_app') THEN
-        CREATE ROLE mail_manager_app LOGIN PASSWORD 'mail_manager_app' NOSUPERUSER NOBYPASSRLS;
+    IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'inbox_agent_app') THEN
+        CREATE ROLE inbox_agent_app LOGIN PASSWORD 'inbox_agent_app' NOSUPERUSER NOBYPASSRLS;
     END IF;
 END
 $$;

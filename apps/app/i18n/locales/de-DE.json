@@ -1,6 +1,6 @@
 {
   "app": {
-    "name": "mail-manager"
+    "name": "Inbox-Agent"
   },
   "a11y": {
     "skip": "Zum Inhalt springen"
@@ -138,7 +138,7 @@
       "label": "Einlesen des Posteingangs",
       "empty": {
         "title": "Der Posteingang ist noch nicht eingelesen",
-        "text": "mail-manager liest von jeder Mail im Posteingang den Absender, den Zeitpunkt der Ankunft und ob sie gelesen ist. Kein Modell bekommt diese Angaben."
+        "text": "Inbox-Agent liest von jeder Mail im Posteingang den Absender, den Zeitpunkt der Ankunft und ob sie gelesen ist. Kein Modell bekommt diese Angaben."
       },
       "start": "Posteingang einlesen",
       "stop": "Einlesen anhalten",
@@ -316,7 +316,7 @@
     "syncStarted": "Neue Mail wird in {name} gesucht.",
     "connect": {
       "title": "Postfach verbinden",
-      "text": "mail-manager meldet sich einmal an, um die Angaben zu prüfen, und speichert sie dann.",
+      "text": "Inbox-Agent meldet sich einmal an, um die Angaben zu prüfen, und speichert sie dann.",
       "action": "Postfach verbinden",
       "done": "Das Postfach ist verbunden."
     },
@@ -333,7 +333,7 @@
     },
     "password": {
       "title": "Neues Passwort für {name}",
-      "text": "mail-manager probiert das Passwort beim Server aus, bevor es gespeichert wird.",
+      "text": "Inbox-Agent probiert das Passwort beim Server aus, bevor es gespeichert wird.",
       "field": "Neues Passwort",
       "action": "Passwort ändern",
       "done": "Das Passwort ist geändert."
@@ -351,7 +351,7 @@
     "remove": {
       "action": "Postfach entfernen",
       "title": "Postfach {name} entfernen?",
-      "text": "mail-manager löscht die dazu gespeicherten Nachrichten, Zusammenfassungen und Aktionen und die Regeln dieses Postfachs. Die Mail bei deinem Anbieter bleibt, wie sie ist.",
+      "text": "Inbox-Agent löscht die dazu gespeicherten Nachrichten, Zusammenfassungen und Aktionen und die Regeln dieses Postfachs. Die Mail bei deinem Anbieter bleibt, wie sie ist.",
       "done": "Das Postfach ist entfernt."
     },
     "senderAddress": "Absenderadresse",
@@ -416,7 +416,7 @@
     },
     "delete": {
       "title": "Konto löschen",
-      "text": "mail-manager löscht dein Konto, deine Postfächer, deine Regeln, die gespeicherten Nachrichten, die Browser mit Benachrichtigungen und jede Sitzung. Die Mail bei deinem Anbieter bleibt, wie sie ist.",
+      "text": "Inbox-Agent löscht dein Konto, deine Postfächer, deine Regeln, die gespeicherten Nachrichten, die Browser mit Benachrichtigungen und jede Sitzung. Die Mail bei deinem Anbieter bleibt, wie sie ist.",
       "action": "Konto löschen",
       "confirmTitle": "Dein Konto endgültig löschen?"
     }
@@ -609,7 +609,7 @@
       "action": "Auf den Posteingang anwenden",
       "named": "Auf den Posteingang anwenden, Regel {number}",
       "title": "Diese Regel auf den Posteingang anwenden",
-      "text": "mail-manager zählt die Mails im Posteingang, über die diese Regel entscheidet. Nichts wird geändert, bevor du die Zahl bestätigst.",
+      "text": "Inbox-Agent zählt die Mails im Posteingang, über die diese Regel entscheidet. Nichts wird geändert, bevor du die Zahl bestätigst.",
       "count": "Mails zählen",
       "counting": "{done} von {total} Mails gelesen",
       "countingLabel": "Die Mails werden gezählt",

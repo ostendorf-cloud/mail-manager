@@ -13,7 +13,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/ostendorf-cloud/mail-manager/internal/api/gen"
+	"github.com/ostendorf-cloud/inbox-agent/internal/api/gen"
 )
 
 const headerRequestID = "X-Request-ID"

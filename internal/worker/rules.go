@@ -8,8 +8,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/ostendorf-cloud/mail-manager/internal/db/sqlcgen"
-	"github.com/ostendorf-cloud/mail-manager/internal/rules"
+	"github.com/ostendorf-cloud/inbox-agent/internal/db/sqlcgen"
+	"github.com/ostendorf-cloud/inbox-agent/internal/rules"
 )
 
 const (

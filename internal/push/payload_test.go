@@ -11,7 +11,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/uuid"
 
-	"github.com/ostendorf-cloud/mail-manager/internal/push"
+	"github.com/ostendorf-cloud/inbox-agent/internal/push"
 )
 
 func id(n byte) uuid.UUID { return uuid.UUID{15: n} }

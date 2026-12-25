@@ -18,9 +18,9 @@ const bare = process.env.E2E_LANDING_BARE === '1'
 
 // The longer placeholder first: it holds the shorter one.
 const settings: [string, string][] = [
-  ['https://__ss_origin__.invalid/__ss_base__', 'https://mail-manager.dev'],
+  ['https://__ss_origin__.invalid/__ss_base__', 'https://inbox-agent.de'],
   ['https://__ss_docs_url__.invalid', 'https://docs.example.com'],
-  ['https://__ss_repository_url__.invalid', 'https://git.example.com/mail-manager'],
+  ['https://__ss_repository_url__.invalid', 'https://git.example.com/inbox-agent'],
   ['https://__ss_app_url__.invalid', bare ? '' : 'https://app.example.com'],
   ['https://__ss_imprint_url__.invalid', bare ? '' : 'https://example.com/imprint'],
   ['https://__ss_privacy_url__.invalid', bare ? '' : 'https://example.com/privacy'],

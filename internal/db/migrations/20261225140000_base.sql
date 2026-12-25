@@ -8,8 +8,8 @@ BEGIN
     IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = current_user AND (rolsuper OR rolbypassrls)) THEN
         RAISE EXCEPTION 'the migration role % needs BYPASSRLS: see "Database roles" in the documentation', current_user;
     END IF;
-    IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'mail_manager_app') THEN
-        RAISE EXCEPTION 'the role mail_manager_app does not exist: create it first, see "Database roles" in the documentation';
+    IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'inbox_agent_app') THEN
+        RAISE EXCEPTION 'the role inbox_agent_app does not exist: create it first, see "Database roles" in the documentation';
     END IF;
 END
 $$;
@@ -161,7 +161,7 @@ $$;
 
 -- The background work looks across all people. These three functions are all it may do there, and
 -- they return ids only. Everything else runs as the person the ids belong to.
-CREATE FUNCTION mail_manager_claim_mailbox(p_now timestamptz, p_lease_until timestamptz)
+CREATE FUNCTION inbox_agent_claim_mailbox(p_now timestamptz, p_lease_until timestamptz)
 RETURNS TABLE (id uuid, user_id uuid)
 LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public
 AS $$
@@ -180,7 +180,7 @@ $$;
 -- With p_mailbox the next action of that mailbox, so one connection carries out several. A mailbox
 -- that failed comes after those that did not, however old its clicks are, and the failed ones take
 -- turns: the one that failed longest ago is next.
-CREATE FUNCTION mail_manager_claim_action(p_now timestamptz, p_lease_until timestamptz, p_mailbox uuid)
+CREATE FUNCTION inbox_agent_claim_action(p_now timestamptz, p_lease_until timestamptz, p_mailbox uuid)
 RETURNS TABLE (id uuid, user_id uuid, mailbox_id uuid)
 LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public
 AS $$
@@ -202,7 +202,7 @@ AS $$
     RETURNING a.id, a.user_id, next.mailbox_id
 $$;
 
-CREATE FUNCTION mail_manager_delete_old_messages(p_before timestamptz)
+CREATE FUNCTION inbox_agent_delete_old_messages(p_before timestamptz)
 RETURNS bigint
 LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public
 AS $$
@@ -210,27 +210,27 @@ AS $$
     SELECT count(*) FROM gone
 $$;
 
-REVOKE ALL ON FUNCTION mail_manager_claim_mailbox(timestamptz, timestamptz) FROM PUBLIC;
-REVOKE ALL ON FUNCTION mail_manager_claim_action(timestamptz, timestamptz, uuid) FROM PUBLIC;
-REVOKE ALL ON FUNCTION mail_manager_delete_old_messages(timestamptz) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION mail_manager_claim_mailbox(timestamptz, timestamptz) TO mail_manager_app;
-GRANT EXECUTE ON FUNCTION mail_manager_claim_action(timestamptz, timestamptz, uuid) TO mail_manager_app;
-GRANT EXECUTE ON FUNCTION mail_manager_delete_old_messages(timestamptz) TO mail_manager_app;
+REVOKE ALL ON FUNCTION inbox_agent_claim_mailbox(timestamptz, timestamptz) FROM PUBLIC;
+REVOKE ALL ON FUNCTION inbox_agent_claim_action(timestamptz, timestamptz, uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION inbox_agent_delete_old_messages(timestamptz) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION inbox_agent_claim_mailbox(timestamptz, timestamptz) TO inbox_agent_app;
+GRANT EXECUTE ON FUNCTION inbox_agent_claim_action(timestamptz, timestamptz, uuid) TO inbox_agent_app;
+GRANT EXECUTE ON FUNCTION inbox_agent_delete_old_messages(timestamptz) TO inbox_agent_app;
 
 -- The role of the server owns nothing and may not create objects. A later migration needs no grant:
 -- the default privileges cover the tables it adds.
-GRANT USAGE ON SCHEMA public TO mail_manager_app;
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO mail_manager_app;
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO mail_manager_app;
-REVOKE INSERT, UPDATE, DELETE ON goose_db_version FROM mail_manager_app;
+GRANT USAGE ON SCHEMA public TO inbox_agent_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO inbox_agent_app;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO inbox_agent_app;
+REVOKE INSERT, UPDATE, DELETE ON goose_db_version FROM inbox_agent_app;
 
 -- +goose Down
-ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE SELECT, INSERT, UPDATE, DELETE ON TABLES FROM mail_manager_app;
-REVOKE ALL ON ALL TABLES IN SCHEMA public FROM mail_manager_app;
-REVOKE USAGE ON SCHEMA public FROM mail_manager_app;
-DROP FUNCTION mail_manager_delete_old_messages(timestamptz);
-DROP FUNCTION mail_manager_claim_action(timestamptz, timestamptz, uuid);
-DROP FUNCTION mail_manager_claim_mailbox(timestamptz, timestamptz);
+ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE SELECT, INSERT, UPDATE, DELETE ON TABLES FROM inbox_agent_app;
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM inbox_agent_app;
+REVOKE USAGE ON SCHEMA public FROM inbox_agent_app;
+DROP FUNCTION inbox_agent_delete_old_messages(timestamptz);
+DROP FUNCTION inbox_agent_claim_action(timestamptz, timestamptz, uuid);
+DROP FUNCTION inbox_agent_claim_mailbox(timestamptz, timestamptz);
 DROP TABLE actions;
 DROP TABLE messages;
 DROP TABLE mailboxes;

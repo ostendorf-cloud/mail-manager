@@ -13,8 +13,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/ostendorf-cloud/mail-manager/internal/push"
-	"github.com/ostendorf-cloud/mail-manager/internal/secret"
+	"github.com/ostendorf-cloud/inbox-agent/internal/push"
+	"github.com/ostendorf-cloud/inbox-agent/internal/secret"
 )
 
 // key is the number 1, a valid key for tests only.

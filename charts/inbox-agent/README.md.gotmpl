@@ -1,0 +1,44 @@
+{{ template "chart.header" . }}
+
+{{ template "chart.description" . }}
+
+{{- /* The version is not part of this file: a release changes it, and the file would go stale. */}}
+
+{{ template "chart.homepageLine" . }}
+
+The chart installs the API server and the web app, each as a Deployment with a Service, and runs the database migration as a Job before an install and before an upgrade. Both probes are on, the containers are hardened by default, and the chart can create Ingresses or Gateway API HTTPRoutes, ServiceAccounts and NetworkPolicies. It installs no database, no sign-in provider and no model: you need a PostgreSQL 18 database with its [two roles](https://docs.inbox-agent.de/operations/database-roles) and an OpenID Connect client. The documentation site has an image of its own and is not part of the chart.
+
+Create the four Secrets first. The values name them, and the chart never holds their content:
+
+```sh
+kubectl --namespace my-namespace create secret generic inbox-agent-database \
+  --from-literal=url='postgres://inbox_agent_app:PASSWORD@db.example.com:5432/inbox_agent?sslmode=verify-full'
+kubectl --namespace my-namespace create secret generic inbox-agent-database-owner \
+  --from-literal=url='postgres://inbox_agent_owner:PASSWORD@db.example.com:5432/inbox_agent?sslmode=verify-full'
+kubectl --namespace my-namespace create secret generic inbox-agent-oidc --from-literal=clientSecret=CLIENT_SECRET
+kubectl --namespace my-namespace create secret generic inbox-agent-key --from-literal=key="$(openssl rand -base64 32)"
+```
+
+Install it from the OCI registry. `<version>` is the number of a [release](https://github.com/ostendorf-cloud/inbox-agent/releases) without the `v`:
+
+```sh
+helm install inbox-agent oci://ghcr.io/ostendorf-cloud/charts/inbox-agent --version <version> \
+  --namespace my-namespace --values my-values.yaml
+helm test inbox-agent --namespace my-namespace
+```
+
+Notifications by web push are off until a Secret holds a VAPID key. Create it, then set `api.vapidPrivateKeySecretName` and `api.vapidSubject`:
+
+```sh
+kubectl --namespace my-namespace create secret generic inbox-agent-vapid --from-literal=privateKey="$(openssl rand -base64 32)"
+```
+
+The file `ci/minimal-values.yaml` in the source of the chart shows the values an install needs. The API answers on port 8080 and serves its metrics on port 9090, which the Service does not expose. Set `networkPolicyMetricsFrom` to let a scraper reach them through the NetworkPolicy.
+
+The value `api.extraEnv` takes the `OTEL_*` variables of OpenTelemetry, for example `OTEL_EXPORTER_OTLP_ENDPOINT` to send the metrics over OTLP. With the NetworkPolicy on, the collector also needs a rule in `networkPolicyExtraEgress`.
+
+{{ template "chart.sourcesSection" . }}
+
+{{ template "chart.requirementsSection" . }}
+
+{{ template "chart.valuesSection" . }}

@@ -14,8 +14,8 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/uuid"
 
-	"github.com/ostendorf-cloud/mail-manager/internal/api/gen"
-	"github.com/ostendorf-cloud/mail-manager/internal/mailstub"
+	"github.com/ostendorf-cloud/inbox-agent/internal/api/gen"
+	"github.com/ostendorf-cloud/inbox-agent/internal/mailstub"
 )
 
 // github puts a mail of GitHub into the inbox, about part of the repository, for example pull/1.

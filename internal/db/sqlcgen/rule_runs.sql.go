@@ -102,7 +102,7 @@ func (q *Queries) AdvanceRunUndo(ctx context.Context, arg AdvanceRunUndoParams) 
 
 const claimRun = `-- name: ClaimRun :many
 SELECT id::uuid AS id, user_id::uuid AS user_id, mailbox_id::uuid AS mailbox_id
-FROM mail_manager_claim_rule_run($1::timestamptz, $2::timestamptz)
+FROM inbox_agent_claim_rule_run($1::timestamptz, $2::timestamptz)
 `
 
 type ClaimRunParams struct {
@@ -179,7 +179,7 @@ func (q *Queries) DeferRun(ctx context.Context, arg DeferRunParams) error {
 }
 
 const deleteOldRuleRuns = `-- name: DeleteOldRuleRuns :one
-SELECT mail_manager_delete_old_rule_runs($1::timestamptz, $2::timestamptz)::bigint AS deleted
+SELECT inbox_agent_delete_old_rule_runs($1::timestamptz, $2::timestamptz)::bigint AS deleted
 `
 
 type DeleteOldRuleRunsParams struct {

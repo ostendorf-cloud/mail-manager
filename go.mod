@@ -1,4 +1,4 @@
-module github.com/ostendorf-cloud/mail-manager
+module github.com/ostendorf-cloud/inbox-agent
 
 go 1.27.5
 

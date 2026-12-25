@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
-import type { Mailbox, RuleInput } from '@mail-manager/api-client'
+import type { Mailbox, RuleInput } from '@inbox-agent/api-client'
 
 // A rule in words. Its values come from mails or from the person, so they are text.
 const props = defineProps<{ rule: RuleInput; mailboxes: Mailbox[] }>()

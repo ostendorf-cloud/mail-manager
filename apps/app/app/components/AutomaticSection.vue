@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
-import type { DayAutomatic } from '@mail-manager/api-client'
+import type { DayAutomatic } from '@inbox-agent/api-client'
 
 // What the rules did by themselves with the mail of a day, one entry per rule.
 const props = defineProps<{ date: string; entries: DayAutomatic[] }>()

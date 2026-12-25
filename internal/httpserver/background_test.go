@@ -13,7 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/ostendorf-cloud/mail-manager/internal/mailstub"
+	"github.com/ostendorf-cloud/inbox-agent/internal/mailstub"
 )
 
 // act runs the action loop until it has nothing left to do.

@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
 import { CircleAlert } from '@lucide/vue'
-import type { Mailbox } from '@mail-manager/api-client'
+import type { Mailbox } from '@inbox-agent/api-client'
 
 const props = defineProps<{ mailbox: Mailbox | null }>()
 const open = defineModel<boolean>('open', { required: true })

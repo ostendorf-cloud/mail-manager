@@ -12,7 +12,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/ostendorf-cloud/mail-manager/internal/ai"
+	"github.com/ostendorf-cloud/inbox-agent/internal/ai"
 )
 
 // The size limits of a request for a reply, for the same 4k tokens of context as a summary.

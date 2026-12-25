@@ -1,0 +1,73 @@
+{{- /* SPDX-License-Identifier: Elastic-2.0 */ -}}
+{{- /* The migration runs once per install and upgrade, before the new server pods start. */}}
+{{- $ctx := dict "root" . "component" "migrate" }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "inbox-agent.componentName" $ctx }}
+  labels:
+    {{- include "inbox-agent.labels" $ctx | nindent 4 }}
+  annotations:
+    {{- include "inbox-agent.annotations" (dict "root" . "extra" (dict "helm.sh/hook" "pre-install,pre-upgrade" "helm.sh/hook-delete-policy" "before-hook-creation,hook-succeeded")) | nindent 4 }}
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: {{ .Values.migrate.deadlineSeconds }}
+  template:
+    metadata:
+      {{- with include "inbox-agent.annotations" (dict "root" . "extra" .Values.api.podAnnotations) }}
+      annotations:
+        {{- . | nindent 8 }}
+      {{- end }}
+      labels:
+        {{- include "inbox-agent.labels" (dict "root" . "component" "migrate" "extra" .Values.api.podLabels) | nindent 8 }}
+    spec:
+      restartPolicy: Never
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      # The Job runs before the install creates the ServiceAccounts of the chart.
+      automountServiceAccountToken: false
+      {{- with include "inbox-agent.podSecurityContext" .Values.api }}
+      securityContext:
+        {{- . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: migrate
+          image: {{ include "inbox-agent.image" (dict "root" . "values" .Values.api) | quote }}
+          imagePullPolicy: {{ .Values.api.imagePullPolicy }}
+          args: ["migrate"]
+          {{- with include "inbox-agent.securityContext" .Values.api }}
+          securityContext:
+            {{- . | nindent 12 }}
+          {{- end }}
+          env:
+            - name: INBOX_AGENT_LOG_LEVEL
+              value: {{ .Values.api.logLevel | quote }}
+            - name: INBOX_AGENT_MIGRATE_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "set migrate.databaseUrlSecretName" .Values.migrate.databaseUrlSecretName | quote }}
+                  key: {{ .Values.migrate.databaseUrlSecretKey | quote }}
+            {{- with .Values.migrate.databaseWait }}
+            - name: INBOX_AGENT_DB_WAIT
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.migrate.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- with .Values.migrate.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.api.extraVolumeMounts }}
+          volumeMounts:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      {{- with .Values.api.extraVolumes }}
+      volumes:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with include "inbox-agent.scheduling" .Values.api | trim }}
+      {{- . | nindent 6 }}
+      {{- end }}

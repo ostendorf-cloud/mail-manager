@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
 import { ChevronLeft, ChevronRight, CircleAlert, Info, Mail } from '@lucide/vue'
-import { groups, type Group } from '@mail-manager/api-client'
+import { groups, type Group } from '@inbox-agent/api-client'
 
 definePageMeta({ validate: (route) => isDay(String(route.params.date)) })
 

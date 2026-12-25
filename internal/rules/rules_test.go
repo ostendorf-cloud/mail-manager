@@ -11,8 +11,8 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/uuid"
 
-	"github.com/ostendorf-cloud/mail-manager/internal/rules"
-	"github.com/ostendorf-cloud/mail-manager/internal/triage"
+	"github.com/ostendorf-cloud/inbox-agent/internal/rules"
+	"github.com/ostendorf-cloud/inbox-agent/internal/triage"
 )
 
 var box = uuid.MustParse("01900000-0000-7000-8000-000000000001")

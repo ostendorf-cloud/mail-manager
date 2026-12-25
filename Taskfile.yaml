@@ -169,7 +169,7 @@ tasks:
     cmds:
       - defer: rm -rf "{{.TMP}}"
       - helm-docs --chart-search-root charts --log-level error --dry-run > "{{.TMP}}/README.md"
-      - git diff --no-index --exit-code -- charts/mail-manager/README.md "{{.TMP}}/README.md"
+      - git diff --no-index --exit-code -- charts/inbox-agent/README.md "{{.TMP}}/README.md"
 
   check:chart-install:
     desc: Installs the chart into a throwaway k3s cluster that enforces NetworkPolicy, with the images built from this tree, proves the policies and a real use with the stubs, upgrades it twice and runs helm test after each step. Needs a container engine that may run a privileged container
@@ -185,12 +185,12 @@ tasks:
       SCHEMAS: "https://raw.githubusercontent.com/datreeio/CRDs-catalog/3b743852b824013b4c6f16fbe7668882adb3e9af/{{`{{.Group}}`}}/{{`{{.ResourceKind}}`}}_{{`{{.ResourceAPIVersion}}`}}.json"
     cmds:
       - for: [minimal-values.yaml, all-values.yaml, hardening-off-values.yaml]
-        cmd: helm template mail-manager charts/mail-manager --values charts/mail-manager/ci/{{.ITEM}} | kubeconform -strict -summary -kubernetes-version 1.33.0 -schema-location default -schema-location "{{.SCHEMAS}}" -
+        cmd: helm template inbox-agent charts/inbox-agent --values charts/inbox-agent/ci/{{.ITEM}} | kubeconform -strict -summary -kubernetes-version 1.33.0 -schema-location default -schema-location "{{.SCHEMAS}}" -
 
   check:chart-lint:
     desc: Lint of the chart with every values file in ci/
     cmds:
-      - ct lint --charts charts/mail-manager --check-version-increment=false --validate-maintainers=false --validate-chart-schema=false --validate-yaml=false
+      - ct lint --charts charts/inbox-agent --check-version-increment=false --validate-maintainers=false --validate-chart-schema=false --validate-yaml=false
 
   check:chart-unittest:
     desc: Unit tests of the chart templates
@@ -198,7 +198,7 @@ tasks:
     env:
       HELM_PLUGINS: "{{.ROOT_DIR}}/.tmp/helm-plugins"
     cmds:
-      - helm unittest charts/mail-manager
+      - helm unittest charts/inbox-agent
 
   check:generate:
     desc: Fails when the generated code of the API or of the queries is stale
@@ -218,7 +218,7 @@ tasks:
       - golangci-lint fmt --diff ./...
 
   check:go-test:
-    desc: Go tests with the race detector, against a private PostgreSQL from mise or the one of MAIL_MANAGER_TEST_DATABASE_URL
+    desc: Go tests with the race detector, against a private PostgreSQL from mise or the one of INBOX_AGENT_TEST_DATABASE_URL
     cmds:
       - go test -race -count=1 ./...
 
@@ -251,45 +251,45 @@ tasks:
     desc: Playwright tests with axe of the built web app against a mock API, in Chromium
     deps: [build:web]
     cmds:
-      - pnpm --filter @mail-manager/app exec playwright install chromium
-      - pnpm --filter @mail-manager/app exec playwright test
+      - pnpm --filter @inbox-agent/app exec playwright install chromium
+      - pnpm --filter @inbox-agent/app exec playwright test
 
   check:web-format:
     desc: Prettier check of the web workspace
     deps: [install:web]
     cmds:
-      - pnpm --filter @mail-manager/app exec prettier --check ../../apps ../../packages --ignore-path ../../.prettierignore
+      - pnpm --filter @inbox-agent/app exec prettier --check ../../apps ../../packages --ignore-path ../../.prettierignore
 
   check:web-generate:
     desc: Fails when packages/api-client/src/schema.d.ts is not the one that api/openapi.yaml produces
     deps: [install:web]
     cmds:
-      - pnpm --filter @mail-manager/api-client exec node scripts/generate.ts --check
+      - pnpm --filter @inbox-agent/api-client exec node scripts/generate.ts --check
 
   check:web-i18n:
     desc: Both languages of the web app have the same keys and placeholders, no key is unused and no template holds fixed text
     deps: [install:web]
     cmds:
-      - pnpm --filter @mail-manager/app exec node scripts/check-i18n.ts
+      - pnpm --filter @inbox-agent/app exec node scripts/check-i18n.ts
 
   check:web-lint:
     desc: ESLint of the web app
     deps: [build:web]
     cmds:
-      - pnpm --filter @mail-manager/app exec eslint .
+      - pnpm --filter @inbox-agent/app exec eslint .
 
   check:web-test:
     desc: Vitest tests of the web app
     deps: [build:web]
     cmds:
-      - pnpm --filter @mail-manager/app exec vitest run
+      - pnpm --filter @inbox-agent/app exec vitest run
 
   check:web-typecheck:
     desc: Type check of the web app and the API client
     deps: [build:web]
     cmds:
-      - pnpm --filter @mail-manager/api-client exec tsc -p .
-      - pnpm --filter @mail-manager/app exec vue-tsc --noEmit
+      - pnpm --filter @inbox-agent/api-client exec tsc -p .
+      - pnpm --filter @inbox-agent/app exec vue-tsc --noEmit
 
   fmt:go:
     desc: Format the Go code with gofumpt and goimports
@@ -318,7 +318,7 @@ tasks:
     desc: Write the TypeScript client in packages/api-client from api/openapi.yaml
     deps: [install:web]
     cmds:
-      - pnpm --filter @mail-manager/api-client exec node scripts/generate.ts
+      - pnpm --filter @inbox-agent/api-client exec node scripts/generate.ts
 
   generate:chart:
     desc: Write the README of the chart with helm-docs
@@ -392,7 +392,7 @@ tasks:
       REVISION:
         sh: git rev-parse --short=12 HEAD 2>/dev/null || echo unknown
     cmds:
-      - go build -trimpath -ldflags "-X main.version={{.VERSION}} -X main.revision={{.REVISION}}" -o .tmp/bin/mail-manager ./cmd/mail-manager
+      - go build -trimpath -ldflags "-X main.version={{.VERSION}} -X main.revision={{.REVISION}}" -o .tmp/bin/inbox-agent ./cmd/inbox-agent
 
   build:web:
     desc: Build the web app as static files in apps/app/.output/public, with the placeholders of its image
@@ -400,7 +400,7 @@ tasks:
     deps: [prepare:web]
     dotenv: [build/app/build.env]
     cmds:
-      - pnpm --filter @mail-manager/app exec nuxt generate
+      - pnpm --filter @inbox-agent/app exec nuxt generate
 
   image:
     desc: Build the images that ship
@@ -424,12 +424,12 @@ tasks:
       - "{{.COMPOSE}} --profile app build api"
 
   image:web:
-    desc: Build the web app image as localhost/mail-manager-web:dev on the static-server base image
+    desc: Build the web app image as localhost/inbox-agent-web:dev on the static-server base image
     vars:
       ENGINE: '{{.ENGINE | default "podman"}}'
       VERSION: '{{.VERSION | default "dev"}}'
     cmds:
-      - "{{.ENGINE}} build --file build/app/Containerfile --build-arg VERSION={{.VERSION}} --tag localhost/mail-manager-web:dev ."
+      - "{{.ENGINE}} build --file build/app/Containerfile --build-arg VERSION={{.VERSION}} --tag localhost/inbox-agent-web:dev ."
 
   install:web:
     desc: Install the packages of the web workspace from the lockfile
@@ -442,47 +442,47 @@ tasks:
     run: once
     deps: [install:web]
     cmds:
-      - pnpm --filter @mail-manager/app exec nuxt prepare
+      - pnpm --filter @inbox-agent/app exec nuxt prepare
 
   fmt:web:
     desc: Format the web workspace with Prettier
     deps: [install:web]
     cmds:
-      - pnpm --filter @mail-manager/app exec prettier --write ../../apps ../../packages --ignore-path ../../.prettierignore
+      - pnpm --filter @inbox-agent/app exec prettier --write ../../apps ../../packages --ignore-path ../../.prettierignore
 
   dev:
     desc: Run the API on the host with reload on 127.0.0.1:8080, with PostgreSQL and the stubs from Compose. The mail stub needs port 993 on this machine. The web app has its own task, dev:web
     vars:
       COMPOSE: '{{.COMPOSE | default "podman compose"}}'
     env:
-      MAIL_MANAGER_LISTEN_ADDR: 127.0.0.1:8080
-      MAIL_MANAGER_METRICS_ADDR: 127.0.0.1:9090
-      MAIL_MANAGER_LOG_LEVEL: debug
-      MAIL_MANAGER_DATABASE_URL: postgres://mail_manager_app:mail_manager_app@127.0.0.1:5432/mail_manager?sslmode=disable
-      MAIL_MANAGER_MIGRATE_DATABASE_URL: postgres://mail_manager_owner:mail_manager_owner@127.0.0.1:5432/mail_manager?sslmode=disable
-      MAIL_MANAGER_PUBLIC_URL: http://localhost:8080
-      MAIL_MANAGER_APP_URL: http://localhost:3000
-      MAIL_MANAGER_ALLOWED_HOSTS: 127.0.0.1
-      MAIL_MANAGER_OIDC_ISSUER: http://localhost:8090
-      MAIL_MANAGER_OIDC_CLIENT_ID: mail-manager-local
-      MAIL_MANAGER_OIDC_CLIENT_SECRET: mail-manager-local-secret
-      MAIL_MANAGER_ALLOWED_EMAILS: user@example.com
+      INBOX_AGENT_LISTEN_ADDR: 127.0.0.1:8080
+      INBOX_AGENT_METRICS_ADDR: 127.0.0.1:9090
+      INBOX_AGENT_LOG_LEVEL: debug
+      INBOX_AGENT_DATABASE_URL: postgres://inbox_agent_app:inbox_agent_app@127.0.0.1:5432/inbox_agent?sslmode=disable
+      INBOX_AGENT_MIGRATE_DATABASE_URL: postgres://inbox_agent_owner:inbox_agent_owner@127.0.0.1:5432/inbox_agent?sslmode=disable
+      INBOX_AGENT_PUBLIC_URL: http://localhost:8080
+      INBOX_AGENT_APP_URL: http://localhost:3000
+      INBOX_AGENT_ALLOWED_HOSTS: 127.0.0.1
+      INBOX_AGENT_OIDC_ISSUER: http://localhost:8090
+      INBOX_AGENT_OIDC_CLIENT_ID: inbox-agent-local
+      INBOX_AGENT_OIDC_CLIENT_SECRET: inbox-agent-local-secret
+      INBOX_AGENT_ALLOWED_EMAILS: user@example.com
       # 32 zero bytes, for this machine only.
-      MAIL_MANAGER_SECRETS_ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
-      MAIL_MANAGER_PRIVATE_MAIL_HOSTS: localhost
+      INBOX_AGENT_SECRETS_ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      INBOX_AGENT_PRIVATE_MAIL_HOSTS: localhost
       # The number 1 as a key, for this machine only.
-      MAIL_MANAGER_VAPID_PRIVATE_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAE=
-      MAIL_MANAGER_VAPID_SUBJECT: mailto:user@example.com
-      MAIL_MANAGER_MAIL_CA_FILE: .tmp/mail-ca.pem
-      MAIL_MANAGER_AI_BASE_URL: '{{.MAIL_MANAGER_AI_BASE_URL | default "http://127.0.0.1:8091/v1"}}'
-      MAIL_MANAGER_AI_MODEL: '{{.MAIL_MANAGER_AI_MODEL | default "mail-stub"}}'
+      INBOX_AGENT_VAPID_PRIVATE_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAE=
+      INBOX_AGENT_VAPID_SUBJECT: mailto:user@example.com
+      INBOX_AGENT_MAIL_CA_FILE: .tmp/mail-ca.pem
+      INBOX_AGENT_AI_BASE_URL: '{{.INBOX_AGENT_AI_BASE_URL | default "http://127.0.0.1:8091/v1"}}'
+      INBOX_AGENT_AI_MODEL: '{{.INBOX_AGENT_AI_MODEL | default "mail-stub"}}'
       # The stub names itself as the server on the host reaches it.
       STUB_ISSUER: http://localhost:8090
     cmds:
       - "{{.COMPOSE}} up --detach --wait postgres oidc-stub mail-stub-host"
       - mkdir -p .tmp
       - "{{.COMPOSE}} exec -T mail-stub-host /mail-stub ca > .tmp/mail-ca.pem"
-      - go run ./cmd/mail-manager migrate
+      - go run ./cmd/inbox-agent migrate
       - air
 
   dev:web:
@@ -491,7 +491,7 @@ tasks:
     vars:
       WEB_PORT: '{{.WEB_PORT | default "3000"}}'
     cmds:
-      - pnpm --filter @mail-manager/app exec nuxt dev --host 127.0.0.1 --port {{.WEB_PORT}}
+      - pnpm --filter @inbox-agent/app exec nuxt dev --host 127.0.0.1 --port {{.WEB_PORT}}
 
   up:
     desc: Build the images and run the whole application through Compose, the web app on http://localhost:3000
@@ -517,7 +517,7 @@ tasks:
       - "{{.COMPOSE}} --profile app --profile dev down --volumes"
 
   model-check:
-    desc: Ask the model of MAIL_MANAGER_AI_BASE_URL and MAIL_MANAGER_AI_MODEL about 20 invented mails and report categories, unusable answers and time, then ask for replies to 8 more. Not part of check
+    desc: Ask the model of INBOX_AGENT_AI_BASE_URL and INBOX_AGENT_AI_MODEL about 20 invented mails and report categories, unusable answers and time, then ask for replies to 8 more. Not part of check
     cmds:
       - go run ./cmd/model-check
 
@@ -526,7 +526,7 @@ tasks:
     run: once
     deps: [install:web]
     cmds:
-      - pnpm --filter @mail-manager/docs exec nuxt prepare
+      - pnpm --filter @inbox-agent/docs exec nuxt prepare
 
   dev:docs:
     desc: Start the documentation site with reload on 127.0.0.1
@@ -534,7 +534,7 @@ tasks:
     vars:
       DOCS_PORT: '{{.DOCS_PORT | default "3100"}}'
     cmds:
-      - pnpm --filter @mail-manager/docs exec nuxt dev --host 127.0.0.1 --port {{.DOCS_PORT}}
+      - pnpm --filter @inbox-agent/docs exec nuxt dev --host 127.0.0.1 --port {{.DOCS_PORT}}
 
   build:docs:
     desc: Build the documentation site as static files in apps/docs/.output/public, with the placeholders of its image
@@ -542,15 +542,15 @@ tasks:
     deps: [install:web]
     dotenv: [build/docs/build.env]
     cmds:
-      - pnpm --filter @mail-manager/docs exec nuxt generate
+      - pnpm --filter @inbox-agent/docs exec nuxt generate
 
   image:docs:
-    desc: Build the documentation image as localhost/mail-manager-docs:dev on the static-server base image
+    desc: Build the documentation image as localhost/inbox-agent-docs:dev on the static-server base image
     vars:
       ENGINE: '{{.ENGINE | default "podman"}}'
       VERSION: '{{.VERSION | default "dev"}}'
     cmds:
-      - "{{.ENGINE}} build --file build/docs/Containerfile --build-arg VERSION={{.VERSION}} --tag localhost/mail-manager-docs:dev ."
+      - "{{.ENGINE}} build --file build/docs/Containerfile --build-arg VERSION={{.VERSION}} --tag localhost/inbox-agent-docs:dev ."
 
   check:docs-build:
     desc: The documentation site builds as static files with the placeholders of its image
@@ -561,38 +561,38 @@ tasks:
     desc: Both languages of the documentation have the same pages, the front matter is complete and a translation keeps the structure
     deps: [install:web]
     cmds:
-      - pnpm --filter @mail-manager/docs exec node scripts/check-i18n.ts
+      - pnpm --filter @inbox-agent/docs exec node scripts/check-i18n.ts
 
   check:docs-lint:
     desc: ESLint of the documentation app
     deps: [build:docs]
     cmds:
-      - pnpm --filter @mail-manager/docs exec eslint .
+      - pnpm --filter @inbox-agent/docs exec eslint .
 
   check:docs-links:
     desc: No broken internal link or anchor, no page without a title or description. Builds the site first, because the report reads the pages of the build
     deps: [build:docs]
     cmds:
-      - pnpm --filter @mail-manager/docs exec node scripts/check-links.ts
+      - pnpm --filter @inbox-agent/docs exec node scripts/check-links.ts
 
   check:docs-test:
     desc: Tests of the checks of the documentation app
     deps: [build:docs]
     cmds:
-      - pnpm --filter @mail-manager/docs exec node --test tests/*.test.ts
+      - pnpm --filter @inbox-agent/docs exec node --test tests/*.test.ts
 
   check:docs-typecheck:
     desc: Type check of the scripts of the documentation app
     deps: [build:docs]
     cmds:
-      - pnpm --filter @mail-manager/docs exec tsc -p .
+      - pnpm --filter @inbox-agent/docs exec tsc -p .
 
   prepare:landing:
     desc: Generate the types and the ESLint config of the landing page
     run: once
     deps: [install:web]
     cmds:
-      - pnpm --filter @mail-manager/landing exec nuxt prepare
+      - pnpm --filter @inbox-agent/landing exec nuxt prepare
 
   dev:landing:
     desc: Start the landing page with reload on 127.0.0.1
@@ -600,7 +600,7 @@ tasks:
     vars:
       LANDING_PORT: '{{.LANDING_PORT | default "3200"}}'
     cmds:
-      - pnpm --filter @mail-manager/landing exec nuxt dev --host 127.0.0.1 --port {{.LANDING_PORT}}
+      - pnpm --filter @inbox-agent/landing exec nuxt dev --host 127.0.0.1 --port {{.LANDING_PORT}}
 
   build:landing:
     desc: Build the landing page as static files in apps/landing/.output/public, with the placeholders of its image
@@ -608,15 +608,15 @@ tasks:
     deps: [prepare:landing]
     dotenv: [build/landing/build.env]
     cmds:
-      - pnpm --filter @mail-manager/landing exec nuxt generate
+      - pnpm --filter @inbox-agent/landing exec nuxt generate
 
   image:landing:
-    desc: Build the landing page image as localhost/mail-manager-landing:dev on the static-server base image
+    desc: Build the landing page image as localhost/inbox-agent-landing:dev on the static-server base image
     vars:
       ENGINE: '{{.ENGINE | default "podman"}}'
       VERSION: '{{.VERSION | default "dev"}}'
     cmds:
-      - "{{.ENGINE}} build --file build/landing/Containerfile --build-arg VERSION={{.VERSION}} --tag localhost/mail-manager-landing:dev ."
+      - "{{.ENGINE}} build --file build/landing/Containerfile --build-arg VERSION={{.VERSION}} --tag localhost/inbox-agent-landing:dev ."
 
   check:landing-build:
     desc: The landing page builds as static files with the placeholders of its image
@@ -627,32 +627,32 @@ tasks:
     desc: Playwright tests with axe of the built landing page, in Chromium
     deps: [build:landing]
     cmds:
-      - pnpm --filter @mail-manager/landing exec playwright install chromium
-      - pnpm --filter @mail-manager/landing exec playwright test
+      - pnpm --filter @inbox-agent/landing exec playwright install chromium
+      - pnpm --filter @inbox-agent/landing exec playwright test
 
   check:landing-i18n:
     desc: Both languages of the landing page have the same keys and placeholders, no key is unused and no template holds fixed text
     deps: [install:web]
     cmds:
-      - pnpm --filter @mail-manager/landing exec node scripts/check-i18n.ts
+      - pnpm --filter @inbox-agent/landing exec node scripts/check-i18n.ts
 
   check:landing-lint:
     desc: ESLint of the landing page
     deps: [build:landing]
     cmds:
-      - pnpm --filter @mail-manager/landing exec eslint .
+      - pnpm --filter @inbox-agent/landing exec eslint .
 
   check:landing-test:
     desc: Vitest tests of the landing page
     deps: [build:landing]
     cmds:
-      - pnpm --filter @mail-manager/landing exec vitest run
+      - pnpm --filter @inbox-agent/landing exec vitest run
 
   check:landing-typecheck:
     desc: Type check of the landing page
     deps: [build:landing]
     cmds:
-      - pnpm --filter @mail-manager/landing exec vue-tsc --noEmit
+      - pnpm --filter @inbox-agent/landing exec vue-tsc --noEmit
 
   clean:
     desc: Remove build output

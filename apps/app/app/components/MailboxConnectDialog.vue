@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
-import { securities } from '@mail-manager/api-client'
+import { securities } from '@inbox-agent/api-client'
 
 const open = defineModel<boolean>('open', { required: true })
 const { t } = useI18n()

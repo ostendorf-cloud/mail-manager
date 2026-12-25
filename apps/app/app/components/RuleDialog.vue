@@ -10,7 +10,7 @@ import {
   type RuleCreate,
   type RulePlace,
   type RulePreviewRequest,
-} from '@mail-manager/api-client'
+} from '@inbox-agent/api-client'
 
 // A new rule, or a change of one. Below the fields it says how much mail the rule would match.
 const props = defineProps<{ rule?: Rule; initial?: RuleCreate }>()

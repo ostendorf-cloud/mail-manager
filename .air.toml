@@ -3,8 +3,8 @@ root = "."
 tmp_dir = ".tmp"
 
 [build]
-  cmd = "go build -o .tmp/mail-manager ./cmd/mail-manager"
-  entrypoint = [".tmp/mail-manager", "serve"]
+  cmd = "go build -o .tmp/inbox-agent ./cmd/inbox-agent"
+  entrypoint = [".tmp/inbox-agent", "serve"]
   include_ext = ["go"]
   exclude_dir = [".tmp", "api", "build", "scripts", "tests", "apps", "packages", "node_modules"]
   exclude_regex = ["_test\\.go$"]

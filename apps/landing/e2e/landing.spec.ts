@@ -56,11 +56,11 @@ for (const { locale, heading } of pages) {
       await page.goto(`/${locale}`)
       await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
         'href',
-        `https://mail-manager.dev/${locale}/`,
+        `https://inbox-agent.de/${locale}/`,
       )
       await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
         'content',
-        `https://mail-manager.dev/og-${locale}.png`,
+        `https://inbox-agent.de/og-${locale}.png`,
       )
     })
 
@@ -79,7 +79,7 @@ for (const { locale, heading } of pages) {
       await page.setViewportSize({ width: 360, height: 800 })
       await page.goto(`/${locale}`)
       await page.getByRole('tab', { name: 'Helm' }).click()
-      await expect(page.getByRole('tabpanel')).toContainText('helm install mail-manager')
+      await expect(page.getByRole('tabpanel')).toContainText('helm install inbox-agent')
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
       await expectAccessible(page)
     })
@@ -103,11 +103,11 @@ test('takes its links from the settings', async ({ page }) => {
   )
   await expect(page.getByRole('link', { name: 'Dokumentation lesen' }).first()).toHaveAttribute(
     'href',
-    'https://docs.example.com/de-DE/getting-started/run-mail-manager',
+    'https://docs.example.com/de-DE/getting-started/run-inbox-agent',
   )
   await expect(page.getByRole('banner').getByRole('link', { name: 'Quellcode auf GitHub' })).toHaveAttribute(
     'href',
-    'https://git.example.com/mail-manager',
+    'https://git.example.com/inbox-agent',
   )
 })
 
@@ -126,5 +126,5 @@ test('shows no app and no legal link without the addresses, and no error', async
   await expect(footer.getByRole('link')).toHaveText(['Dokumentation', 'GitHub', 'Lizenz'])
   // The page is interactive, so a mismatch of the hydration would be on the console by now.
   await page.getByRole('tab', { name: 'Helm' }).click()
-  await expect(page.getByRole('tabpanel')).toContainText('helm install mail-manager')
+  await expect(page.getByRole('tabpanel')).toContainText('helm install inbox-agent')
 })

@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
 import { ListFilter } from '@lucide/vue'
-import type { Message } from '@mail-manager/api-client'
+import type { Message } from '@inbox-agent/api-client'
 
 // Says that a rule decided about a mail. A rule that is gone has no link.
 const props = defineProps<{ message: Message }>()

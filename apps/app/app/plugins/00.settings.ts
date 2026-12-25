@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Elastic-2.0
 
-import { createApiClient } from '@mail-manager/api-client'
+import { createApiClient } from '@inbox-agent/api-client'
 
 // Loads /config.json before the app starts and builds the API client from it.
 export default defineNuxtPlugin({
-  name: 'mail-manager-settings',
+  name: 'inbox-agent-settings',
   async setup(nuxtApp) {
     let settings: RuntimeSettings
     try {

@@ -10,7 +10,7 @@ task setup
 
 ## Run it
 
-`task up` builds the images and runs everything through Compose, `task dev` runs the API with reload. [Run mail-manager](docs/01.getting-started/1.run-mail-manager.md) has the steps. `task dev:docs` shows the documentation site on http://127.0.0.1:3100, and `task dev:landing` the landing page on http://127.0.0.1:3200.
+`task up` builds the images and runs everything through Compose, `task dev` runs the API with reload. [Run Inbox-Agent](docs/01.getting-started/1.run-inbox-agent.md) has the steps. `task dev:docs` shows the documentation site on http://127.0.0.1:3100, and `task dev:landing` the landing page on http://127.0.0.1:3200.
 
 ## Checks
 

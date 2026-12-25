@@ -2,4 +2,4 @@
 --
 -- Runs after roles.sql when Compose creates the volume of PostgreSQL: the owner of the schema owns
 -- the database, so `migrate` may create objects in it.
-ALTER DATABASE mail_manager OWNER TO mail_manager_owner;
+ALTER DATABASE inbox_agent OWNER TO inbox_agent_owner;

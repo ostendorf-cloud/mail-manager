@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
 import { CheckCheck } from '@lucide/vue'
-import type { DayList, Group } from '@mail-manager/api-client'
+import type { DayList, Group } from '@inbox-agent/api-client'
 
 // One group of a day. The automatic messages show each mailing list as one entry of its own, and
 // the rest below. A group reads its messages only when it has some. "Confirm all" also walks the

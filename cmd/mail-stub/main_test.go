@@ -7,7 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/ostendorf-cloud/mail-manager/internal/mailstub"
+	"github.com/ostendorf-cloud/inbox-agent/internal/mailstub"
 )
 
 func TestDeliverAddsANewMailEachTime(t *testing.T) {

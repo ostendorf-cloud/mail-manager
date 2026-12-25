@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
 import { CircleAlert, CircleCheck, Folder, KeyRound, RefreshCw, Reply, Trash2 } from '@lucide/vue'
-import type { Mailbox } from '@mail-manager/api-client'
+import type { Mailbox } from '@inbox-agent/api-client'
 
 const props = defineProps<{ mailbox: Mailbox; busy?: boolean }>()
 const emit = defineEmits<{ password: []; folders: []; replies: []; sync: []; remove: [] }>()

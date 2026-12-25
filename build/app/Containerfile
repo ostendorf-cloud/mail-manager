@@ -14,7 +14,7 @@ WORKDIR /src
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
 COPY apps/app/package.json apps/app/package.json
 COPY packages/api-client/package.json packages/api-client/package.json
-RUN --mount=type=cache,target=/root/.local/share/pnpm/store pnpm install --frozen-lockfile --filter @mail-manager/app...
+RUN --mount=type=cache,target=/root/.local/share/pnpm/store pnpm install --frozen-lockfile --filter @inbox-agent/app...
 
 COPY apps/app ./apps/app
 COPY packages/api-client ./packages/api-client
@@ -24,16 +24,16 @@ COPY packages/api-client ./packages/api-client
 # The file build/app/build.env holds the placeholder, and the task build:web reads the same file.
 COPY build/app/build.env /tmp/build.env
 # The result is in apps/app/.output/public.
-RUN set -a && . /tmp/build.env && set +a && pnpm --filter @mail-manager/app exec nuxt generate
+RUN set -a && . /tmp/build.env && set +a && pnpm --filter @inbox-agent/app exec nuxt generate
 
 FROM ${BASE}
 
 ARG VERSION=dev
 ARG REVISION=unknown
 
-LABEL org.opencontainers.image.title="mail-manager web app" \
-      org.opencontainers.image.description="The mail-manager web app, served by static-server" \
-      org.opencontainers.image.source="https://github.com/ostendorf-cloud/mail-manager" \
+LABEL org.opencontainers.image.title="Inbox-Agent web app" \
+      org.opencontainers.image.description="The Inbox-Agent web app, served by static-server" \
+      org.opencontainers.image.source="https://github.com/ostendorf-cloud/inbox-agent" \
       org.opencontainers.image.licenses="Elastic-2.0" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.revision="${REVISION}"

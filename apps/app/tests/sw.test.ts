@@ -78,7 +78,7 @@ describe('sw.js', () => {
   it.each(['not JSON', 'null', '{}'])('shows the name of the app for the payload %s', async (text) => {
     const { push, shown } = worker()
     await push(text)
-    expect(shown.map((note) => note.title)).toEqual(['mail-manager'])
+    expect(shown.map((note) => note.title)).toEqual(['Inbox-Agent'])
   })
 
   it('shows a notification for a push without a payload', async () => {
@@ -86,7 +86,7 @@ describe('sw.js', () => {
     let pending: Promise<unknown> = Promise.resolve()
     test.listeners.get('push')!({ data: null, waitUntil: (p: Promise<unknown>) => (pending = p) })
     await pending
-    expect(test.shown.map((note) => note.title)).toEqual(['mail-manager'])
+    expect(test.shown.map((note) => note.title)).toEqual(['Inbox-Agent'])
   })
 
   it('focuses a window that is at the target', async () => {

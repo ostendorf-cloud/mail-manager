@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Elastic-2.0
 
-// The service worker of mail-manager. It shows the notification of a web push and opens its page on a
+// The service worker of Inbox-Agent. It shows the notification of a web push and opens its page on a
 // click. It has no fetch handler and keeps no cache.
 
-const appName = 'mail-manager'
+const appName = 'Inbox-Agent'
 
 /** The text of a push, or null when it cannot be read. */
 function read(data) {

@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
-import type { Message } from '@mail-manager/api-client'
+import type { Message } from '@inbox-agent/api-client'
 
 // One message of a list. Sender, subject and summary come from a mail or a model, so they are
 // text: no markup is read and no address becomes a link.

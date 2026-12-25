@@ -16,14 +16,14 @@ import (
 	"go.opentelemetry.io/otel/metric/noop"
 	"go.opentelemetry.io/otel/propagation"
 
-	"github.com/ostendorf-cloud/mail-manager/internal/api/gen"
-	"github.com/ostendorf-cloud/mail-manager/internal/auth"
-	"github.com/ostendorf-cloud/mail-manager/internal/events"
-	"github.com/ostendorf-cloud/mail-manager/internal/mailbox"
-	"github.com/ostendorf-cloud/mail-manager/internal/metrics"
-	"github.com/ostendorf-cloud/mail-manager/internal/push"
-	"github.com/ostendorf-cloud/mail-manager/internal/seal"
-	"github.com/ostendorf-cloud/mail-manager/internal/triage"
+	"github.com/ostendorf-cloud/inbox-agent/internal/api/gen"
+	"github.com/ostendorf-cloud/inbox-agent/internal/auth"
+	"github.com/ostendorf-cloud/inbox-agent/internal/events"
+	"github.com/ostendorf-cloud/inbox-agent/internal/mailbox"
+	"github.com/ostendorf-cloud/inbox-agent/internal/metrics"
+	"github.com/ostendorf-cloud/inbox-agent/internal/push"
+	"github.com/ostendorf-cloud/inbox-agent/internal/seal"
+	"github.com/ostendorf-cloud/inbox-agent/internal/triage"
 )
 
 const (

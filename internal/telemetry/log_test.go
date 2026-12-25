@@ -11,7 +11,7 @@ import (
 
 	"go.opentelemetry.io/otel/trace"
 
-	"github.com/ostendorf-cloud/mail-manager/internal/telemetry"
+	"github.com/ostendorf-cloud/inbox-agent/internal/telemetry"
 )
 
 func TestLogHandler(t *testing.T) {

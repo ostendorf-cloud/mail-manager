@@ -34,7 +34,7 @@ WHERE user_id = @user_id AND id = @id AND state = 'confirmed';
 
 -- name: ClaimAction :many
 SELECT id::uuid AS id, user_id::uuid AS user_id, mailbox_id::uuid AS mailbox_id
-FROM mail_manager_claim_action(@now::timestamptz, @lease_until::timestamptz, sqlc.narg('mailbox')::uuid);
+FROM inbox_agent_claim_action(@now::timestamptz, @lease_until::timestamptz, sqlc.narg('mailbox')::uuid);
 
 -- name: StartChange :exec
 -- Written before the first command to the server. A later attempt keeps what the first one stored.
@@ -98,7 +98,7 @@ WHERE a.user_id = @user_id AND a.id = @id AND m.id = a.message_id AND m.user_id 
 
 -- name: ClaimUndo :many
 SELECT id::uuid AS id, user_id::uuid AS user_id, mailbox_id::uuid AS mailbox_id
-FROM mail_manager_claim_undo(@now::timestamptz, @lease_until::timestamptz);
+FROM inbox_agent_claim_undo(@now::timestamptz, @lease_until::timestamptz);
 
 -- name: ListUndo :many
 SELECT a.id, a.message_id, a.kind, a.also_mark_read, a.moved_to, a.was_unread, a.undo_attempts, m.message_id_hash

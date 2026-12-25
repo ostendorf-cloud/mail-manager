@@ -23,21 +23,21 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 
-	"github.com/ostendorf-cloud/mail-manager/internal/ai"
-	"github.com/ostendorf-cloud/mail-manager/internal/api/gen"
-	"github.com/ostendorf-cloud/mail-manager/internal/auth"
-	"github.com/ostendorf-cloud/mail-manager/internal/db"
-	"github.com/ostendorf-cloud/mail-manager/internal/db/dbtest"
-	"github.com/ostendorf-cloud/mail-manager/internal/events"
-	"github.com/ostendorf-cloud/mail-manager/internal/httpserver"
-	"github.com/ostendorf-cloud/mail-manager/internal/mailbox"
-	"github.com/ostendorf-cloud/mail-manager/internal/mailstub"
-	"github.com/ostendorf-cloud/mail-manager/internal/metrics"
-	"github.com/ostendorf-cloud/mail-manager/internal/oidcstub"
-	"github.com/ostendorf-cloud/mail-manager/internal/push"
-	"github.com/ostendorf-cloud/mail-manager/internal/seal"
-	"github.com/ostendorf-cloud/mail-manager/internal/triage"
-	"github.com/ostendorf-cloud/mail-manager/internal/worker"
+	"github.com/ostendorf-cloud/inbox-agent/internal/ai"
+	"github.com/ostendorf-cloud/inbox-agent/internal/api/gen"
+	"github.com/ostendorf-cloud/inbox-agent/internal/auth"
+	"github.com/ostendorf-cloud/inbox-agent/internal/db"
+	"github.com/ostendorf-cloud/inbox-agent/internal/db/dbtest"
+	"github.com/ostendorf-cloud/inbox-agent/internal/events"
+	"github.com/ostendorf-cloud/inbox-agent/internal/httpserver"
+	"github.com/ostendorf-cloud/inbox-agent/internal/mailbox"
+	"github.com/ostendorf-cloud/inbox-agent/internal/mailstub"
+	"github.com/ostendorf-cloud/inbox-agent/internal/metrics"
+	"github.com/ostendorf-cloud/inbox-agent/internal/oidcstub"
+	"github.com/ostendorf-cloud/inbox-agent/internal/push"
+	"github.com/ostendorf-cloud/inbox-agent/internal/seal"
+	"github.com/ostendorf-cloud/inbox-agent/internal/triage"
+	"github.com/ostendorf-cloud/inbox-agent/internal/worker"
 )
 
 func TestMain(m *testing.M) { os.Exit(dbtest.Run(m)) }
@@ -231,7 +231,7 @@ func newEnv(t *testing.T, o options) *env {
 	roots := x509.NewCertPool()
 	roots.AppendCertsFromPEM(mail.CA)
 
-	stub, err := oidcstub.New(oidcstub.Options{ClientID: "mail-manager", ClientSecret: "browser-secret", RedirectURLs: []string{apiURL + auth.CallbackPath}})
+	stub, err := oidcstub.New(oidcstub.Options{ClientID: "inbox-agent", ClientSecret: "browser-secret", RedirectURLs: []string{apiURL + auth.CallbackPath}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -266,7 +266,7 @@ func newEnv(t *testing.T, o options) *env {
 	}
 	e.bus = events.NewBus(e.app, logger)
 	signIn := auth.New(auth.Options{
-		Pool: e.app, Issuer: issuer.URL, ClientID: "mail-manager", ClientSecret: "browser-secret",
+		Pool: e.app, Issuer: issuer.URL, ClientID: "inbox-agent", ClientSecret: "browser-secret",
 		AllowedEmails: o.allowed, PublicURL: apiURL, SessionTTL: 10000 * time.Hour, Now: e.clock.Now,
 	})
 	var model *triage.Triage

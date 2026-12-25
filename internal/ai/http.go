@@ -27,7 +27,7 @@ func postJSON(ctx context.Context, client *http.Client, url string, headers map[
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "mail-manager")
+	req.Header.Set("User-Agent", "inbox-agent")
 	for k, v := range headers {
 		req.Header.Set(k, v)
 	}

@@ -1,10 +1,10 @@
 {
-  "name": "@mail-manager/app",
+  "name": "@inbox-agent/app",
   "version": "0.0.0",
   "private": true,
   "type": "module",
   "dependencies": {
-    "@mail-manager/api-client": "workspace:*",
+    "@inbox-agent/api-client": "workspace:*",
     "@lucide/vue": "1.93.0",
     "@nuxtjs/i18n": "10.8.0",
     "@ostendorf-cloud/ui": "0.2.0",

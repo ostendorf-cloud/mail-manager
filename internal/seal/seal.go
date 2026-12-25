@@ -13,7 +13,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/ostendorf-cloud/mail-manager/internal/secret"
+	"github.com/ostendorf-cloud/inbox-agent/internal/secret"
 )
 
 // KeySize is the size of the key in bytes.

@@ -21,7 +21,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/ostendorf-cloud/mail-manager/internal/mailstub"
+	"github.com/ostendorf-cloud/inbox-agent/internal/mailstub"
 )
 
 //go:embed mails

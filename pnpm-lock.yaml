@@ -18,7 +18,7 @@ importers:
       '@lucide/vue':
         specifier: 1.93.0
         version: 1.93.0(vue@3.5.46(typescript@5.9.3))
-      '@mail-manager/api-client':
+      '@inbox-agent/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
       '@nuxtjs/i18n':

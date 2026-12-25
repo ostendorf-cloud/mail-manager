@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Elastic-2.0
 
 import { useInfiniteQuery, useQuery } from '@pinia/colada'
-import type { MessagePage, RulePreviewRequest } from '@mail-manager/api-client'
+import type { MessagePage, RulePreviewRequest } from '@inbox-agent/api-client'
 import type { MaybeRefOrGetter } from 'vue'
 
 // Every server read of the app. The first part of each key is a root that the mutations and the

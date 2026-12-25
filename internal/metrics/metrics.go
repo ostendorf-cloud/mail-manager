@@ -29,20 +29,20 @@ type Metrics struct {
 
 // New makes the counters and sets every series to 0.
 func New(ctx context.Context, provider metric.MeterProvider) (*Metrics, error) {
-	meter := provider.Meter("github.com/ostendorf-cloud/mail-manager")
+	meter := provider.Meter("github.com/ostendorf-cloud/inbox-agent")
 	m := &Metrics{}
 	for _, c := range []struct {
 		to                      *metric.Int64Counter
 		name, description, unit string
 	}{
-		{&m.syncs, "mail_manager.syncs", "Looks for new mail.", "{sync}"},
-		{&m.messages, "mail_manager.messages", "Mails that were new.", "{message}"},
-		{&m.summaries, "mail_manager.summaries", "Requests to the model.", "{request}"},
-		{&m.actions, "mail_manager.actions", "Actions that ended.", "{action}"},
-		{&m.cleanups, "mail_manager.cleanups", "Cleanups that ended.", "{cleanup}"},
-		{&m.runs, "mail_manager.rule_runs", "Runs of a rule over an inbox that ended.", "{run}"},
-		{&m.replies, "mail_manager.replies", "Replies asked from the model.", "{request}"},
-		{&m.notifications, "mail_manager.notifications", "Web pushes sent to a browser.", "{push}"},
+		{&m.syncs, "inbox_agent.syncs", "Looks for new mail.", "{sync}"},
+		{&m.messages, "inbox_agent.messages", "Mails that were new.", "{message}"},
+		{&m.summaries, "inbox_agent.summaries", "Requests to the model.", "{request}"},
+		{&m.actions, "inbox_agent.actions", "Actions that ended.", "{action}"},
+		{&m.cleanups, "inbox_agent.cleanups", "Cleanups that ended.", "{cleanup}"},
+		{&m.runs, "inbox_agent.rule_runs", "Runs of a rule over an inbox that ended.", "{run}"},
+		{&m.replies, "inbox_agent.replies", "Replies asked from the model.", "{request}"},
+		{&m.notifications, "inbox_agent.notifications", "Web pushes sent to a browser.", "{push}"},
 	} {
 		counter, err := meter.Int64Counter(c.name, metric.WithDescription(c.description), metric.WithUnit(c.unit))
 		if err != nil {

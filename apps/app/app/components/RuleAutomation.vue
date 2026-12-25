@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
 import { CircleAlert, ListChecks, Undo2 } from '@lucide/vue'
-import type { Mailbox, Rule, RuleRun } from '@mail-manager/api-client'
+import type { Mailbox, Rule, RuleRun } from '@inbox-agent/api-client'
 
 // Whether a rule acts by itself, what it waits with and its last run over an inbox.
 const props = defineProps<{ rule: Rule; number: number; runs: RuleRun[]; mailboxes: Mailbox[] }>()

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Elastic-2.0
 
-import { ApiError, type ErrorCode, type ResultCode } from '@mail-manager/api-client'
+import { ApiError, type ErrorCode, type ResultCode } from '@inbox-agent/api-client'
 import type { Taken } from './bulk'
 import { messageKey } from './message-key'
 

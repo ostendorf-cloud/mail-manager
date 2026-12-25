@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
 import { Archive, CircleAlert, FolderInput, ListFilter, MailOpen } from '@lucide/vue'
-import type { ActionKind, Mailbox, Message } from '@mail-manager/api-client'
+import type { ActionKind, Mailbox, Message } from '@inbox-agent/api-client'
 
 // The actions of the person's own choice on one message.
 const props = defineProps<{ message: Message; mailbox?: Mailbox }>()

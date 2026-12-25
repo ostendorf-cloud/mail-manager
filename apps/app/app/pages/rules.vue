@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
 import { ArrowDown, ArrowUp, GitBranch, Pencil, Plus, Trash2 } from '@lucide/vue'
-import type { Rule, RuleSuggestion } from '@mail-manager/api-client'
+import type { Rule, RuleSuggestion } from '@inbox-agent/api-client'
 
 const { t } = useI18n()
 useHead({ title: () => t('nav.rules') })

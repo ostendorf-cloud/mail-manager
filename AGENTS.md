@@ -1,4 +1,4 @@
-# mail-manager
+# Inbox-Agent
 
 The skills apply and are not repeated here.
 
@@ -16,7 +16,7 @@ A self-hosted service that shows a mailbox day by day, with summaries and propos
 
 ## Components
 
-A change to a feature touches each that applies: `api/openapi.yaml`, `internal/`, `apps/app` in `en-US` and `de-DE`, `compose.yaml`, the stubs in `cmd/`, `charts/mail-manager`, `apps/docs`, `apps/landing`, `docs/` and `docs/de/`.
+A change to a feature touches each that applies: `api/openapi.yaml`, `internal/`, `apps/app` in `en-US` and `de-DE`, `compose.yaml`, the stubs in `cmd/`, `charts/inbox-agent`, `apps/docs`, `apps/landing`, `docs/` and `docs/de/`.
 
 ## Constraints
 

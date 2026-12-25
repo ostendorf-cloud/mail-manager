@@ -18,7 +18,7 @@ export function useSiteLinks() {
     const repository = settings.repositoryUrl || null
     return {
       docs: docsLink(settings, locale.value),
-      start: docsLink(settings, locale.value, '/getting-started/run-mail-manager'),
+      start: docsLink(settings, locale.value, '/getting-started/run-inbox-agent'),
       repository,
       license: repository ? `${repository}/blob/main/LICENSE` : null,
       // The web app and the legal pages have no default: no address, no link.

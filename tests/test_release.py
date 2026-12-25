@@ -25,7 +25,7 @@ DIGEST2 = "sha256:" + "c" * 64
 DIGEST3 = "sha256:" + "d" * 64
 REVISION = "b" * 40
 NOW = datetime(2026, 12, 18, 12, 0, 0, tzinfo=UTC)
-REPO = "Owner/mail-manager"
+REPO = "Owner/inbox-agent"
 
 
 class Recorder:
@@ -160,7 +160,7 @@ class Tags(unittest.TestCase):
     def test_the_signer_identity_names_the_workflow_on_main(self) -> None:
         self.assertEqual(
             release.signer_identity(REPO),
-            "https://github.com/Owner/mail-manager/.github/workflows/release.yaml@refs/heads/main",
+            "https://github.com/Owner/inbox-agent/.github/workflows/release.yaml@refs/heads/main",
         )
         with self.assertRaises(ValueError):
             release.signer_identity("not a repository")
@@ -196,7 +196,7 @@ class Build(unittest.TestCase):
             with self.subTest(name):
                 command = release.build_command(name, "1.2.3", REVISION, "Owner", "now")
                 tags = [command[i + 1] for i, part in enumerate(command) if part == "--tag"]
-                self.assertEqual(tags, [f"ghcr.io/owner/mail-manager-{name}:1.2.3"])
+                self.assertEqual(tags, [f"ghcr.io/owner/inbox-agent-{name}:1.2.3"])
                 containerfile = command[command.index("--file") + 1]
                 self.assertEqual(containerfile, f"build/{folder}/Containerfile")
                 self.assertTrue((ROOT / containerfile).is_file())
@@ -205,7 +205,7 @@ class Build(unittest.TestCase):
                 )
                 self.assertEqual(platform[platform.index("--file") + 1], containerfile)
                 output = platform[platform.index("--output") + 1]
-                self.assertIn(f"name=ghcr.io/owner/mail-manager-{name},", output)
+                self.assertIn(f"name=ghcr.io/owner/inbox-agent-{name},", output)
 
     def test_the_stubs_are_never_published(self) -> None:
         self.assertEqual(sorted(release.IMAGES), ["api", "docs", "landing", "web"])
@@ -234,7 +234,7 @@ class Build(unittest.TestCase):
         output = command[command.index("--output") + 1]
         self.assertEqual(
             output,
-            "type=image,name=ghcr.io/owner/mail-manager-web,"
+            "type=image,name=ghcr.io/owner/inbox-agent-web,"
             "push-by-digest=true,name-canonical=true,push=true",
         )
         self.assertNotIn("--tag", command)
@@ -298,13 +298,13 @@ class Publish(unittest.TestCase):
         self.write_digests()
         registry = Registry()
         self.manifest(registry)
-        image = "ghcr.io/owner/mail-manager-web"
+        image = "ghcr.io/owner/inbox-agent-web"
         expected = ["docker", "buildx", "imagetools", "create", "--tag", f"{image}:1.2.3"]
         expected += [f"{image}@{DIGEST}", f"{image}@{DIGEST2}"]
         self.assertEqual(registry.started("docker buildx imagetools create"), [expected])
         self.assertEqual(
             registry.started("cosign sign")[0],
-            ["cosign", "sign", "--yes", f"ghcr.io/owner/mail-manager-web@{DIGEST3}"],
+            ["cosign", "sign", "--yes", f"ghcr.io/owner/inbox-agent-web@{DIGEST3}"],
         )
 
     def test_a_published_version_is_only_signed_when_it_is_unsigned(self) -> None:
@@ -341,18 +341,18 @@ class Publish(unittest.TestCase):
     def test_a_denied_answer_for_an_existing_package_is_an_error(self) -> None:
         run = Recorder(fail={"docker buildx imagetools inspect": "denied"})
         with self.assertRaises(subprocess.CalledProcessError):
-            release.published_digest(run, "Owner", "mail-manager-api", "1.2.3")
+            release.published_digest(run, "Owner", "inbox-agent-api", "1.2.3")
 
     def test_a_denied_answer_for_a_package_that_does_not_exist_is_absent(self) -> None:
         run = Recorder(
             fail={"docker buildx imagetools inspect": "denied", "gh api": "HTTP 404: Not Found"}
         )
-        self.assertIsNone(release.published_digest(run, "Owner", "mail-manager-api", "1.2.3"))
+        self.assertIsNone(release.published_digest(run, "Owner", "inbox-agent-api", "1.2.3"))
 
     def test_another_signature_error_stops_the_run(self) -> None:
         run = Recorder(fail={"cosign verify": "the transparency log is down"})
         with self.assertRaises(subprocess.CalledProcessError):
-            release.sign_if_missing(run, "ghcr.io/owner/mail-manager-api", DIGEST, REPO)
+            release.sign_if_missing(run, "ghcr.io/owner/inbox-agent-api", DIGEST, REPO)
 
     def test_the_metadata_needs_a_digest(self) -> None:
         self.assertEqual(
@@ -372,7 +372,7 @@ class Publish(unittest.TestCase):
         self.assertEqual(len(registry.started("docker buildx build")), 2)
         self.assertEqual((self.dir / "web-amd64").read_text(), DIGEST)
         self.assertEqual((self.dir / "web-arm64").read_text(), DIGEST2)
-        image = "ghcr.io/owner/mail-manager-web"
+        image = "ghcr.io/owner/inbox-agent-web"
         expected = ["docker", "buildx", "imagetools", "create", "--tag", f"{image}:1.2.3"]
         expected += [f"{image}@{DIGEST}", f"{image}@{DIGEST2}"]
         self.assertEqual(registry.started("docker buildx imagetools create"), [expected])
@@ -390,12 +390,12 @@ class Publish(unittest.TestCase):
         self.assertEqual(len(resumed.started("docker buildx build")), 2)
         creates = resumed.started("docker buildx imagetools create")
         self.assertEqual(len(creates), 1)
-        image = "ghcr.io/owner/mail-manager-api"
+        image = "ghcr.io/owner/inbox-agent-api"
         self.assertEqual(creates[0][6:], [f"{image}@{DIGEST}", f"{image}@{DIGEST2}"])
         self.assertEqual(len(resumed.started("cosign sign")), 1)
 
     def test_a_second_resume_with_the_tag_builds_nothing_and_signs_only_when_unsigned(self) -> None:
-        tags = {"ghcr.io/owner/mail-manager-api:1.2.3"}
+        tags = {"ghcr.io/owner/inbox-agent-api:1.2.3"}
         for signed in (False, True):
             with self.subTest(signed=signed):
                 registry = Registry(tags, signed)
@@ -410,9 +410,9 @@ class Publish(unittest.TestCase):
         stderr = io.StringIO()
         with contextlib.redirect_stderr(stderr):
             self.assertIsNone(
-                release.published_digest(Registry(), "Owner", "mail-manager-api", "1.2.3")
+                release.published_digest(Registry(), "Owner", "inbox-agent-api", "1.2.3")
             )
-        self.assertIn("mail-manager-api:1.2.3 is not in the registry yet", stderr.getvalue())
+        self.assertIn("inbox-agent-api:1.2.3 is not in the registry yet", stderr.getvalue())
 
 
 WORKFLOW = (ROOT / ".github" / "workflows" / "release.yaml").read_text()
@@ -486,7 +486,7 @@ class Main(unittest.TestCase):
         env = {"RELEASE_TAG": "v1.2.3", "REPO_OWNER": "Owner"}
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        path = Path(tmp.name) / "charts" / "mail-manager" / "Chart.yaml"
+        path = Path(tmp.name) / "charts" / "inbox-agent" / "Chart.yaml"
         path.parent.mkdir(parents=True)
         path.write_text(CHART)
         with mock.patch.object(release, "chart_file", lambda: path):
@@ -532,7 +532,7 @@ class Verify(unittest.TestCase):
         release.verify_tag(run, "v1.2.3")
         self.assertEqual(
             run.started("git show"),
-            [["git", "show", "refs/tags/v1.2.3:charts/mail-manager/Chart.yaml"]],
+            [["git", "show", "refs/tags/v1.2.3:charts/inbox-agent/Chart.yaml"]],
         )
 
 
@@ -540,7 +540,7 @@ class Chart(unittest.TestCase):
     def chart_file(self, text: str) -> Path:
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        path = Path(tmp.name) / "charts" / "mail-manager" / "Chart.yaml"
+        path = Path(tmp.name) / "charts" / "inbox-agent" / "Chart.yaml"
         path.parent.mkdir(parents=True)
         path.write_text(text)
         return path
@@ -565,11 +565,11 @@ class Chart(unittest.TestCase):
         )
         release.release_chart(run, "v1.2.3", "Owner", REPO, True, chart_path=self.chart_file(CHART))
         self.assertEqual(len(run.started("helm push")), 1)
-        self.assertEqual(Path(run.started("helm push")[0][2]).name, "mail-manager-1.2.3.tgz")
+        self.assertEqual(Path(run.started("helm push")[0][2]).name, "inbox-agent-1.2.3.tgz")
         self.assertEqual(run.started("helm push")[0][3], "oci://ghcr.io/owner/charts")
         self.assertEqual(
             run.started("cosign sign")[0],
-            ["cosign", "sign", "--yes", f"ghcr.io/owner/charts/mail-manager@{DIGEST}"],
+            ["cosign", "sign", "--yes", f"ghcr.io/owner/charts/inbox-agent@{DIGEST}"],
         )
 
     def test_a_refused_first_push_is_tried_again_after_a_wait(self) -> None:

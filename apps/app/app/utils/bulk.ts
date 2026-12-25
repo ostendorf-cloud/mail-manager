@@ -8,7 +8,7 @@ import type {
   MessagePage,
   Result,
   ResultCode,
-} from '@mail-manager/api-client'
+} from '@inbox-agent/api-client'
 
 // Actions on many messages. A group can hold several hundred, the list of messages is paged and a
 // call that changes something takes at most 100 ids.

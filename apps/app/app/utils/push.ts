@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Elastic-2.0
 
-import type { PushSubscriptionCreate } from '@mail-manager/api-client'
+import type { PushSubscriptionCreate } from '@inbox-agent/api-client'
 
 /** The bytes of the key of the server, which comes in the Base64 URL form. */
 export function keyBytes(key: string): Uint8Array<ArrayBuffer> {

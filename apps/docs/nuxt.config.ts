@@ -7,7 +7,7 @@ import { legalUrls, siteUrl } from './site'
 // which the file server replaces when it starts.
 const basePath = (process.env.NUXT_APP_BASE_URL ?? '').replace(/\/+$/, '')
 
-// The documentation site of mail-manager. It extends the duxt layer and reads its pages from the
+// The documentation site of Inbox-Agent. It extends the duxt layer and reads its pages from the
 // docs folder at the root of the repository. The API reference comes from api/openapi.yaml.
 export default defineNuxtConfig({
   appConfig: {

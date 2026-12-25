@@ -35,6 +35,6 @@ formatters:
   settings:
     goimports:
       local-prefixes:
-        - github.com/ostendorf-cloud/mail-manager
+        - github.com/ostendorf-cloud/inbox-agent
   exclusions:
     generated: strict

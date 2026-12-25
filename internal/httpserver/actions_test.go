@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ostendorf-cloud/mail-manager/internal/mailstub"
+	"github.com/ostendorf-cloud/inbox-agent/internal/mailstub"
 )
 
 // serveDead sends the mailboxes on port 143 to a server that handles each connection with serve. It

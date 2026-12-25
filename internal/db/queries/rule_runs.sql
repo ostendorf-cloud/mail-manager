@@ -37,7 +37,7 @@ WHERE user_id = @user_id AND id = @id AND state = 'preview';
 
 -- name: ClaimRun :many
 SELECT id::uuid AS id, user_id::uuid AS user_id, mailbox_id::uuid AS mailbox_id
-FROM mail_manager_claim_rule_run(@now::timestamptz, @lease_until::timestamptz);
+FROM inbox_agent_claim_rule_run(@now::timestamptz, @lease_until::timestamptz);
 
 -- name: SetRunValidity :exec
 UPDATE rule_runs SET uid_validity = @uid_validity, updated_at = now()
@@ -152,4 +152,4 @@ ORDER BY m.message_id_hash LIMIT 1000;
 SELECT uid FROM rule_run_mails WHERE user_id = @user_id AND run_id = @run_id ORDER BY uid DESC LIMIT 10;
 
 -- name: DeleteOldRuleRuns :one
-SELECT mail_manager_delete_old_rule_runs(@before::timestamptz, @previews_before::timestamptz)::bigint AS deleted;
+SELECT inbox_agent_delete_old_rule_runs(@before::timestamptz, @previews_before::timestamptz)::bigint AS deleted;

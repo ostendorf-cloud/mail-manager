@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
 import { CircleAlert, CircleCheck, Save, Sparkles, TriangleAlert } from '@lucide/vue'
-import { ApiError, type Message, type ReplyProposal } from '@mail-manager/api-client'
+import { ApiError, type Message, type ReplyProposal } from '@inbox-agent/api-client'
 
 // The reply to a mail: the model proposes a text, the person edits it and saves it as a draft.
 // Note and text live only in this component, as the server stores neither.

@@ -79,7 +79,7 @@ func (q *Queries) AdvanceScan(ctx context.Context, arg AdvanceScanParams) (int64
 
 const claimCleanup = `-- name: ClaimCleanup :many
 SELECT id::uuid AS id, user_id::uuid AS user_id, mailbox_id::uuid AS mailbox_id
-FROM mail_manager_claim_cleanup($1::timestamptz, $2::timestamptz)
+FROM inbox_agent_claim_cleanup($1::timestamptz, $2::timestamptz)
 `
 
 type ClaimCleanupParams struct {
@@ -115,7 +115,7 @@ func (q *Queries) ClaimCleanup(ctx context.Context, arg ClaimCleanupParams) ([]C
 
 const claimScan = `-- name: ClaimScan :many
 SELECT id::uuid AS id, user_id::uuid AS user_id, mailbox_id::uuid AS mailbox_id
-FROM mail_manager_claim_scan($1::timestamptz, $2::timestamptz)
+FROM inbox_agent_claim_scan($1::timestamptz, $2::timestamptz)
 `
 
 type ClaimScanParams struct {
@@ -251,7 +251,7 @@ func (q *Queries) DeleteMovedScanMails(ctx context.Context, arg DeleteMovedScanM
 }
 
 const deleteOldCleanup = `-- name: DeleteOldCleanup :one
-SELECT mail_manager_delete_old_cleanup($1::timestamptz, $2::timestamptz)
+SELECT inbox_agent_delete_old_cleanup($1::timestamptz, $2::timestamptz)
 `
 
 type DeleteOldCleanupParams struct {
@@ -261,9 +261,9 @@ type DeleteOldCleanupParams struct {
 
 func (q *Queries) DeleteOldCleanup(ctx context.Context, arg DeleteOldCleanupParams) (int64, error) {
 	row := q.db.QueryRow(ctx, deleteOldCleanup, arg.Before, arg.PreviewsBefore)
-	var mail_manager_delete_old_cleanup int64
-	err := row.Scan(&mail_manager_delete_old_cleanup)
-	return mail_manager_delete_old_cleanup, err
+	var inbox_agent_delete_old_cleanup int64
+	err := row.Scan(&inbox_agent_delete_old_cleanup)
+	return inbox_agent_delete_old_cleanup, err
 }
 
 const deleteOtherScans = `-- name: DeleteOtherScans :exec

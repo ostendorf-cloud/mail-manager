@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
 import { Check, CircleAlert, Clock, MinusCircle, Undo2, X } from '@lucide/vue'
-import type { Action } from '@mail-manager/api-client'
+import type { Action } from '@inbox-agent/api-client'
 
 // The action of a message: a proposal with its two buttons, or what became of a decision or of what a
 // rule did by itself, which can be undone.

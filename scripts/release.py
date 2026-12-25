@@ -48,13 +48,13 @@ from urllib.parse import quote
 
 REGISTRY = "ghcr.io"
 # The one chart of the repository.
-CHART = "mail-manager"
+CHART = "inbox-agent"
 # The images: the Containerfile and the name in the registry.
 IMAGES = {
-    "api": ("build/api/Containerfile", "mail-manager-api"),
-    "web": ("build/app/Containerfile", "mail-manager-web"),
-    "docs": ("build/docs/Containerfile", "mail-manager-docs"),
-    "landing": ("build/landing/Containerfile", "mail-manager-landing"),
+    "api": ("build/api/Containerfile", "inbox-agent-api"),
+    "web": ("build/app/Containerfile", "inbox-agent-web"),
+    "docs": ("build/docs/Containerfile", "inbox-agent-docs"),
+    "landing": ("build/landing/Containerfile", "inbox-agent-landing"),
 }
 IMAGE_PLATFORMS = ("linux/amd64", "linux/arm64")
 DIGEST_DIR = Path(__file__).resolve().parent.parent / "dist" / "digests"

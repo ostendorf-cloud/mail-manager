@@ -112,7 +112,7 @@ $$;
 
 -- The oldest undo that is due, with up to 500 more of the same mailbox and folder, so one
 -- connection puts them back.
-CREATE FUNCTION mail_manager_claim_undo(p_now timestamptz, p_lease_until timestamptz)
+CREATE FUNCTION inbox_agent_claim_undo(p_now timestamptz, p_lease_until timestamptz)
 RETURNS TABLE (id uuid, user_id uuid, mailbox_id uuid)
 LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public
 AS $$
@@ -139,7 +139,7 @@ AS $$
     RETURNING a.id, a.user_id, batch.mailbox_id
 $$;
 
-CREATE FUNCTION mail_manager_claim_rule_run(p_now timestamptz, p_lease_until timestamptz)
+CREATE FUNCTION inbox_agent_claim_rule_run(p_now timestamptz, p_lease_until timestamptz)
 RETURNS TABLE (id uuid, user_id uuid, mailbox_id uuid)
 LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public
 AS $$
@@ -155,7 +155,7 @@ AS $$
     RETURNING s.id, s.user_id, s.mailbox_id
 $$;
 
-CREATE FUNCTION mail_manager_delete_old_rule_runs(p_before timestamptz, p_previews_before timestamptz)
+CREATE FUNCTION inbox_agent_delete_old_rule_runs(p_before timestamptz, p_previews_before timestamptz)
 RETURNS bigint
 LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public
 AS $$
@@ -167,19 +167,19 @@ AS $$
     SELECT count(*) FROM gone
 $$;
 
-REVOKE ALL ON FUNCTION mail_manager_claim_undo(timestamptz, timestamptz) FROM PUBLIC;
-REVOKE ALL ON FUNCTION mail_manager_claim_rule_run(timestamptz, timestamptz) FROM PUBLIC;
-REVOKE ALL ON FUNCTION mail_manager_delete_old_rule_runs(timestamptz, timestamptz) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION mail_manager_claim_undo(timestamptz, timestamptz) TO mail_manager_app;
-GRANT EXECUTE ON FUNCTION mail_manager_claim_rule_run(timestamptz, timestamptz) TO mail_manager_app;
-GRANT EXECUTE ON FUNCTION mail_manager_delete_old_rule_runs(timestamptz, timestamptz) TO mail_manager_app;
+REVOKE ALL ON FUNCTION inbox_agent_claim_undo(timestamptz, timestamptz) FROM PUBLIC;
+REVOKE ALL ON FUNCTION inbox_agent_claim_rule_run(timestamptz, timestamptz) FROM PUBLIC;
+REVOKE ALL ON FUNCTION inbox_agent_delete_old_rule_runs(timestamptz, timestamptz) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION inbox_agent_claim_undo(timestamptz, timestamptz) TO inbox_agent_app;
+GRANT EXECUTE ON FUNCTION inbox_agent_claim_rule_run(timestamptz, timestamptz) TO inbox_agent_app;
+GRANT EXECUTE ON FUNCTION inbox_agent_delete_old_rule_runs(timestamptz, timestamptz) TO inbox_agent_app;
 
 -- +goose Down
 -- An older program would carry out what waits, so it goes back to a proposal.
 UPDATE actions SET state = 'proposed', lease_expires_at = NULL WHERE automatic AND state = 'confirmed';
-DROP FUNCTION mail_manager_delete_old_rule_runs(timestamptz, timestamptz);
-DROP FUNCTION mail_manager_claim_rule_run(timestamptz, timestamptz);
-DROP FUNCTION mail_manager_claim_undo(timestamptz, timestamptz);
+DROP FUNCTION inbox_agent_delete_old_rule_runs(timestamptz, timestamptz);
+DROP FUNCTION inbox_agent_claim_rule_run(timestamptz, timestamptz);
+DROP FUNCTION inbox_agent_claim_undo(timestamptz, timestamptz);
 DROP TABLE rule_run_mails;
 DROP TABLE rule_runs;
 ALTER TABLE actions

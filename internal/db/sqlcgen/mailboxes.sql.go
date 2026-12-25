@@ -13,7 +13,7 @@ import (
 )
 
 const claimMailbox = `-- name: ClaimMailbox :many
-SELECT id::uuid AS id, user_id::uuid AS user_id FROM mail_manager_claim_mailbox($1::timestamptz, $2::timestamptz)
+SELECT id::uuid AS id, user_id::uuid AS user_id FROM inbox_agent_claim_mailbox($1::timestamptz, $2::timestamptz)
 `
 
 type ClaimMailboxParams struct {

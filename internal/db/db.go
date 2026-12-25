@@ -17,7 +17,7 @@ import (
 	"github.com/pressly/goose/v3"
 	"github.com/pressly/goose/v3/lock"
 
-	"github.com/ostendorf-cloud/mail-manager/internal/dbwait"
+	"github.com/ostendorf-cloud/inbox-agent/internal/dbwait"
 )
 
 // The directory holds the SQL files. A new one is named YYYYMMDDHHMMSS_name.sql,

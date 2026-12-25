@@ -29,7 +29,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PROGRAM = "mail-manager"
+PROGRAM = "inbox-agent"
 IMAGE = f"localhost/{PROGRAM}-api:check"
 HTTP_PORT = 8080
 METRICS_PORT = 9090
@@ -52,21 +52,21 @@ DATABASE_IMAGE = (
 INIT_FILES = {"roles.sql": "10-roles.sql", "owner.sql": "20-owner.sql"}
 # The settings the server needs to start. The values are made up: the check signs nobody in.
 SETTINGS = {
-    "MAIL_MANAGER_DATABASE_URL": (
-        f"postgres://mail_manager_app:mail_manager_app@{DATABASE}:5432/mail_manager?sslmode=disable"
+    "INBOX_AGENT_DATABASE_URL": (
+        f"postgres://inbox_agent_app:inbox_agent_app@{DATABASE}:5432/inbox_agent?sslmode=disable"
     ),
-    "MAIL_MANAGER_MIGRATE_DATABASE_URL": (
-        f"postgres://mail_manager_owner:mail_manager_owner@{DATABASE}:5432/mail_manager"
+    "INBOX_AGENT_MIGRATE_DATABASE_URL": (
+        f"postgres://inbox_agent_owner:inbox_agent_owner@{DATABASE}:5432/inbox_agent"
         "?sslmode=disable"
     ),
-    "MAIL_MANAGER_PUBLIC_URL": "http://localhost:8080",
-    "MAIL_MANAGER_APP_URL": "http://localhost:3000",
-    "MAIL_MANAGER_ALLOWED_HOSTS": "127.0.0.1",
-    "MAIL_MANAGER_OIDC_ISSUER": "http://localhost:1",
-    "MAIL_MANAGER_OIDC_CLIENT_ID": "check",
-    "MAIL_MANAGER_OIDC_CLIENT_SECRET": "check",
-    "MAIL_MANAGER_ALLOWED_EMAILS": "user@example.com",
-    "MAIL_MANAGER_SECRETS_ENCRYPTION_KEY": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+    "INBOX_AGENT_PUBLIC_URL": "http://localhost:8080",
+    "INBOX_AGENT_APP_URL": "http://localhost:3000",
+    "INBOX_AGENT_ALLOWED_HOSTS": "127.0.0.1",
+    "INBOX_AGENT_OIDC_ISSUER": "http://localhost:1",
+    "INBOX_AGENT_OIDC_CLIENT_ID": "check",
+    "INBOX_AGENT_OIDC_CLIENT_SECRET": "check",
+    "INBOX_AGENT_ALLOWED_EMAILS": "user@example.com",
+    "INBOX_AGENT_SECRETS_ENCRYPTION_KEY": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
 }
 
 
@@ -106,7 +106,7 @@ def database_command(engine: str) -> list[str]:
     command = [
         engine, "run", "--detach", "--name", DATABASE, "--network", NETWORK,
         "--env", "POSTGRES_USER=postgres", "--env", "POSTGRES_PASSWORD=postgres",
-        "--env", "POSTGRES_DB=mail_manager",
+        "--env", "POSTGRES_DB=inbox_agent",
     ]  # fmt: skip
     for source, target in INIT_FILES.items():
         path = ROOT / "build" / "postgres" / source

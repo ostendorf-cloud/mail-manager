@@ -18,9 +18,9 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 
-	"github.com/ostendorf-cloud/mail-manager/internal/api/gen"
-	"github.com/ostendorf-cloud/mail-manager/internal/httpserver"
-	"github.com/ostendorf-cloud/mail-manager/internal/mailstub"
+	"github.com/ostendorf-cloud/inbox-agent/internal/api/gen"
+	"github.com/ostendorf-cloud/inbox-agent/internal/httpserver"
+	"github.com/ostendorf-cloud/inbox-agent/internal/mailstub"
 )
 
 const (
@@ -117,7 +117,7 @@ func TestProposeAndSaveADraft(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(collected), "mail_manager.replies") {
+	if !strings.Contains(string(collected), "inbox_agent.replies") {
 		t.Error("replies are not counted")
 	}
 	for _, private := range []string{note, proposed, "Edited-Text", "sender@example.net", "Secret-Subject", mailUser, mailstub.Drafts} {
