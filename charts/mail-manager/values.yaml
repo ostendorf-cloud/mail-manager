@@ -1,0 +1,280 @@
+# SPDX-License-Identifier: Elastic-2.0
+# A secret is never a value: the chart takes the names of existing Secrets.
+
+# -- Replaces the chart name in resource names.
+nameOverride: ""
+# -- Replaces the whole resource name prefix.
+fullnameOverride: ""
+# -- Names of existing image pull Secrets, for example `[{name: registry-pull}]`.
+imagePullSecrets: []
+# -- Labels added to the metadata of every resource and of the pods. A label of the pod or of the chart wins on the same key.
+additionalLabels: {}
+# -- Annotations added to the metadata of every resource and of the pods. An annotation of the pod or resource wins on the same key.
+additionalAnnotations: {}
+
+# The two addresses. They must be on the same site, because the session cookie is `SameSite=Lax`.
+
+# -- Address of the API as browsers reach it (`MAIL_MANAGER_PUBLIC_URL`), with `https`. Empty means `https://` plus `api.ingressHost`.
+publicUrl: ""
+# -- Address of the web app (`MAIL_MANAGER_APP_URL`), with `https`. Empty means `https://` plus `app.ingressHost`.
+appUrl: ""
+
+# -- Create the NetworkPolicies. They limit what reaches the pods and what the pods reach. A NetworkPolicy knows addresses, not host names, and it sees the port of the pod: a Service whose port differs from its pod port needs `networkPolicyExtraEgress`.
+networkPolicyEnabled: false
+# -- Peers that may reach the HTTP ports, in the form of `NetworkPolicy` `from` entries. Empty allows every source.
+networkPolicyIngressFrom: []
+# -- Peers that may reach the metrics port of the API, in the form of `NetworkPolicy` `from` entries. Empty creates no rule for the port, so no source may reach it.
+networkPolicyMetricsFrom: []
+# -- Peers of PostgreSQL for the API and the migration, in the form of `NetworkPolicy` `to` entries. The default is every pod of the cluster. A database outside the cluster needs an `ipBlock`. Empty allows every destination.
+networkPolicyDatabaseTo:
+  - namespaceSelector: {}
+# -- Port of the PostgreSQL pods.
+networkPolicyDatabasePort: 5432
+# -- Peers of the mail servers on the ports 993 and 143. The default is every public address. A mail server in `api.privateMailHosts` also needs an entry here. Empty allows every destination.
+networkPolicyMailTo:
+  - ipBlock:
+      cidr: 0.0.0.0/0
+      except:
+        - 10.0.0.0/8
+        - 172.16.0.0/12
+        - 192.168.0.0/16
+        - 100.64.0.0/10
+        - 127.0.0.0/8
+        - 169.254.0.0/16
+        - 224.0.0.0/4
+  - ipBlock:
+      cidr: 2000::/3
+# -- Peers of the sign-in provider on the port of `api.oidcIssuer`. Empty allows every destination.
+networkPolicyOidcTo: []
+# -- Peers of the model on the port of `api.aiBaseUrl`. Used only with that address. Empty allows every destination.
+networkPolicyAiTo: []
+# -- More egress rules of the API, as complete `NetworkPolicy` `egress` entries, for example for an OTLP collector.
+networkPolicyExtraEgress: []
+
+# The API server.
+api:
+  # -- Repository of the API image.
+  imageRepository: "ghcr.io/ostendorf-cloud/mail-manager-api"
+  # -- Tag of the API image. Empty means the `appVersion` of the chart.
+  imageTag: ""
+  # -- Digest of the API image, for example `sha256:...`. It replaces the tag.
+  imageDigest: ""
+  # -- Pull policy of the API image.
+  imagePullPolicy: "IfNotPresent"
+  # -- Number of API pods. Each pod asks the model on its own and counts the sign-in limits on its own.
+  replicaCount: 1
+  # -- More environment variables of the container, in the form of a container `env` list. An entry may use `valueFrom`.
+  extraEnv: []
+
+  # -- Type of the Service.
+  serviceType: "ClusterIP"
+  # -- Port of the Service.
+  servicePort: 8080
+  # -- Annotations of the Service.
+  serviceAnnotations: {}
+
+  # -- Hardening of the pod and the container: non-root user 65532, read-only root file system, no capabilities, no privilege escalation and the seccomp profile `RuntimeDefault`. With `false` the chart uses `podSecurityContext` and `securityContext` as they are.
+  hardeningEnabled: true
+  # -- Pod security context. Used only with `hardeningEnabled: false`.
+  podSecurityContext: {}
+  # -- Container security context. Used only with `hardeningEnabled: false`.
+  securityContext: {}
+
+  # -- Resource requests and limits of the container. Empty by default, for example `{requests: {cpu: 50m, memory: 32Mi}, limits: {memory: 128Mi}}`.
+  resources: {}
+  # -- Annotations of the pod.
+  podAnnotations: {}
+  # -- Labels of the pod, added to the labels of the chart.
+  podLabels: {}
+  # -- Node selector of the pod.
+  nodeSelector: {}
+  # -- Affinity of the pod.
+  affinity: {}
+  # -- Tolerations of the pod.
+  tolerations: []
+  # -- Topology spread constraints of the pod.
+  topologySpreadConstraints: []
+  # -- Name of the PriorityClass of the pod. Empty sets none.
+  priorityClassName: ""
+  # -- More volumes of the pod, in the form of a pod `volumes` list.
+  extraVolumes: []
+  # -- More volume mounts of the container, in the form of a container `volumeMounts` list.
+  extraVolumeMounts: []
+
+  # -- Create a ServiceAccount. The pod mounts no token.
+  serviceAccountCreate: true
+  # -- Name of the ServiceAccount. Empty means the name of the component.
+  serviceAccountName: ""
+  # -- Annotations of the ServiceAccount.
+  serviceAccountAnnotations: {}
+
+  # -- Create an Ingress. It needs `api.ingressHost`.
+  ingressEnabled: false
+  # -- Class of the Ingress. Empty uses the default class of the cluster.
+  ingressClassName: ""
+  # -- Host name of the Ingress and the HTTPRoute.
+  ingressHost: ""
+  # -- Path of the Ingress and the HTTPRoute.
+  ingressPath: "/"
+  # -- Annotations of the Ingress, for example the ones of the certificate issuer.
+  ingressAnnotations: {}
+  # -- Name of the Secret with the TLS certificate. Empty creates no TLS section.
+  ingressTlsSecret: ""
+
+  # -- Create a Gateway API HTTPRoute. The chart does not create the Gateway. It needs `api.ingressHost`.
+  httpRouteEnabled: false
+  # -- Parent references of the HTTPRoute, for example `[{name: gateway, namespace: infra}]`.
+  httpRouteParentRefs: []
+  # -- Annotations of the HTTPRoute.
+  httpRouteAnnotations: {}
+
+  # -- Log level of the server and the migration: `debug`, `info`, `warn` or `error` (`MAIL_MANAGER_LOG_LEVEL`).
+  logLevel: "info"
+  # -- Seconds the server waits between failing `/readyz` and closing the listener (`MAIL_MANAGER_SHUTDOWN_DRAIN_DELAY`), 0 to 60. The pod gets this plus 30 seconds to stop.
+  shutdownDrainSeconds: 5
+  # -- Host names the API answers to besides the one of `publicUrl` (`MAIL_MANAGER_ALLOWED_HOSTS`).
+  allowedHosts: []
+  # -- Issuer of the OpenID Connect provider, with `https` (`MAIL_MANAGER_OIDC_ISSUER`). Required.
+  oidcIssuer: ""
+  # -- Client ID at the provider (`MAIL_MANAGER_OIDC_CLIENT_ID`). Required. Its redirect URI is `publicUrl` plus `/v1/auth/callback`.
+  oidcClientId: ""
+  # -- E-mail addresses that may sign in (`MAIL_MANAGER_ALLOWED_EMAILS`). Required.
+  allowedEmails: []
+  # -- Name of the existing Secret with the PostgreSQL connection string of the role `mail_manager_app` (`MAIL_MANAGER_DATABASE_URL`). Required.
+  databaseUrlSecretName: ""
+  # -- Key in that Secret.
+  databaseUrlSecretKey: "url"
+  # -- How long the start waits for the database (`MAIL_MANAGER_DB_WAIT`), for example `30s`. Empty uses the default of the server.
+  databaseWait: ""
+  # -- Name of the existing Secret with the client secret of the provider (`MAIL_MANAGER_OIDC_CLIENT_SECRET`). Required.
+  oidcClientSecretName: ""
+  # -- Key in that Secret.
+  oidcClientSecretKey: "clientSecret"
+  # -- Name of the existing Secret with the key that encrypts the mailbox passwords (`MAIL_MANAGER_SECRETS_ENCRYPTION_KEY`), 32 random bytes in base64. Required. Keep the key: a restore needs it.
+  encryptionKeySecretName: ""
+  # -- Key in that Secret.
+  encryptionKeySecretKey: "key"
+  # -- Lifetime of a session, for example `24h` (`MAIL_MANAGER_SESSION_TTL`). Empty uses the default of the server, 7 days.
+  sessionTtl: ""
+  # -- Header a trusted proxy sets to the client address, for example `CF-Connecting-IP` (`MAIL_MANAGER_TRUSTED_PROXY_HEADER`). Empty uses the address of the connection.
+  trustedProxyHeader: ""
+  # -- Time between two looks for new mail, for example `30m` (`MAIL_MANAGER_SYNC_INTERVAL`). Empty uses the default of the server.
+  syncInterval: ""
+  # -- Mail servers that may have an internal address (`MAIL_MANAGER_PRIVATE_MAIL_HOSTS`). With the NetworkPolicy on, each also needs an entry in `networkPolicyMailTo`.
+  privateMailHosts: []
+  # -- Name of an existing ConfigMap with one more certificate authority for mail servers, in PEM form (`MAIL_MANAGER_MAIL_CA_FILE`). Empty uses the system ones only.
+  mailCaConfigMapName: ""
+  # -- Key in that ConfigMap.
+  mailCaConfigMapKey: "ca.crt"
+  # -- Address of an OpenAI compatible API (`MAIL_MANAGER_AI_BASE_URL`), for example `https://llm.example.com/v1`. Empty means that no mail leaves the server.
+  aiBaseUrl: ""
+  # -- Name of the model (`MAIL_MANAGER_AI_MODEL`). Required with `api.aiBaseUrl`.
+  aiModel: ""
+  # -- Most mails of one person and day that the model summarizes (`MAIL_MANAGER_AI_DAILY_MESSAGES`), 0 to 100000. Replies a person asks for do not count. Used with `api.aiBaseUrl`.
+  aiDailyMessages: 300
+  # -- Name of the existing Secret with the key of the model API (`MAIL_MANAGER_AI_API_KEY`). Empty sends no key.
+  aiApiKeySecretName: ""
+  # -- Key in that Secret.
+  aiApiKeySecretKey: "apiKey"
+
+# The web app, a static site that calls the API from the browser.
+app:
+  # -- Install the web app.
+  enabled: true
+  # -- Repository of the web app image.
+  imageRepository: "ghcr.io/ostendorf-cloud/mail-manager-web"
+  # -- Tag of the web app image. Empty means the `appVersion` of the chart.
+  imageTag: ""
+  # -- Digest of the web app image, for example `sha256:...`. It replaces the tag.
+  imageDigest: ""
+  # -- Pull policy of the web app image.
+  imagePullPolicy: "IfNotPresent"
+  # -- Number of web app pods.
+  replicaCount: 1
+  # -- More environment variables of the container, in the form of a container `env` list. An entry may use `valueFrom`.
+  extraEnv: []
+
+  # -- Type of the Service.
+  serviceType: "ClusterIP"
+  # -- Port of the Service.
+  servicePort: 8080
+  # -- Annotations of the Service.
+  serviceAnnotations: {}
+
+  # -- Hardening of the pod and the container: non-root user 65532, read-only root file system, no capabilities, no privilege escalation and the seccomp profile `RuntimeDefault`. With `false` the chart uses `podSecurityContext` and `securityContext` as they are.
+  hardeningEnabled: true
+  # -- Pod security context. Used only with `hardeningEnabled: false`.
+  podSecurityContext: {}
+  # -- Container security context. Used only with `hardeningEnabled: false`.
+  securityContext: {}
+
+  # -- Resource requests and limits of the container. Empty by default, for example `{requests: {cpu: 50m, memory: 32Mi}, limits: {memory: 128Mi}}`.
+  resources: {}
+  # -- Annotations of the pod.
+  podAnnotations: {}
+  # -- Labels of the pod, added to the labels of the chart.
+  podLabels: {}
+  # -- Node selector of the pod.
+  nodeSelector: {}
+  # -- Affinity of the pod.
+  affinity: {}
+  # -- Tolerations of the pod.
+  tolerations: []
+  # -- Topology spread constraints of the pod.
+  topologySpreadConstraints: []
+  # -- Name of the PriorityClass of the pod. Empty sets none.
+  priorityClassName: ""
+  # -- More volumes of the pod, in the form of a pod `volumes` list.
+  extraVolumes: []
+  # -- More volume mounts of the container, in the form of a container `volumeMounts` list.
+  extraVolumeMounts: []
+
+  # -- Create a ServiceAccount. The pod mounts no token.
+  serviceAccountCreate: true
+  # -- Name of the ServiceAccount. Empty means the name of the component.
+  serviceAccountName: ""
+  # -- Annotations of the ServiceAccount.
+  serviceAccountAnnotations: {}
+
+  # -- Create an Ingress. It needs `app.ingressHost`.
+  ingressEnabled: false
+  # -- Class of the Ingress. Empty uses the default class of the cluster.
+  ingressClassName: ""
+  # -- Host name of the Ingress and the HTTPRoute.
+  ingressHost: ""
+  # -- Path of the Ingress and the HTTPRoute.
+  ingressPath: "/"
+  # -- Annotations of the Ingress, for example the ones of the certificate issuer.
+  ingressAnnotations: {}
+  # -- Name of the Secret with the TLS certificate. Empty creates no TLS section.
+  ingressTlsSecret: ""
+
+  # -- Create a Gateway API HTTPRoute. The chart does not create the Gateway. It needs `app.ingressHost`.
+  httpRouteEnabled: false
+  # -- Parent references of the HTTPRoute, for example `[{name: gateway, namespace: infra}]`.
+  httpRouteParentRefs: []
+  # -- Annotations of the HTTPRoute.
+  httpRouteAnnotations: {}
+
+  # -- A proxy in front of the web app ends TLS (`STATIC_SERVER_BEHIND_TLS_PROXY`).
+  behindTlsProxy: true
+  # -- Address of the imprint, which the web app links. Empty means no link.
+  imprintUrl: ""
+  # -- Address of the privacy policy, which the web app links. Empty means no link.
+  privacyUrl: ""
+
+# The migration of the database, a Job before an install and an upgrade. It takes the image, the
+# hardening, the labels, the volumes and the scheduling of `api`.
+migrate:
+  # -- Name of the existing Secret with the PostgreSQL connection string of the role `mail_manager_owner` (`MAIL_MANAGER_MIGRATE_DATABASE_URL`). Required.
+  databaseUrlSecretName: ""
+  # -- Key in that Secret.
+  databaseUrlSecretKey: "url"
+  # -- How long the migration waits for the database (`MAIL_MANAGER_DB_WAIT`). Empty uses the default of the server.
+  databaseWait: ""
+  # -- Seconds the Job may run. Keep it below the timeout of `helm install --wait`, which is 5 minutes by default.
+  deadlineSeconds: 240
+  # -- Resources of the migration container.
+  resources: {}
+  # -- More environment variables of the migration container, in the form of a container `env` list.
+  extraEnv: []

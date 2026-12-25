@@ -40,7 +40,12 @@
     "ruff.toml"
   ],
   "scripts-test": [
-    "**/*.py"
+    "**/*.py",
+    ".github/workflows/release.yaml",
+    "charts/**",
+    "cmd/mail-stub/**",
+    "compose.yaml",
+    "build/postgres/**"
   ],
   "spelling": [
     "**/*.md",
@@ -54,6 +59,84 @@
   ],
   "api-lint": [
     "api/**"
+  ],
+  "chart-docs": [
+    "charts/**"
+  ],
+  "chart-install": [
+    "charts/**",
+    "build/api/**",
+    "cmd/**",
+    "internal/**",
+    "go.mod",
+    "go.sum",
+    "compose.yaml",
+    ".dockerignore",
+    "scripts/chart_install.py",
+    "build/oidc-stub/**",
+    "build/mail-stub/**",
+    "build/postgres/**",
+    "apps/app/**",
+    "packages/**",
+    "build/app/**",
+    "package.json",
+    "pnpm-lock.yaml",
+    "pnpm-workspace.yaml"
+  ],
+  "chart-kubeconform": [
+    "charts/**"
+  ],
+  "chart-lint": [
+    "charts/**"
+  ],
+  "chart-unittest": [
+    "charts/**",
+    "scripts/install_helm_plugin.py"
+  ],
+  "docs-build": [
+    "apps/docs/**",
+    "docs/**",
+    "api/openapi.yaml",
+    "build/docs/**",
+    "package.json",
+    "pnpm-lock.yaml",
+    "pnpm-workspace.yaml",
+    ".npmrc"
+  ],
+  "docs-i18n": [
+    "apps/docs/**",
+    "docs/**"
+  ],
+  "docs-lint": [
+    "apps/docs/**",
+    "package.json",
+    "pnpm-lock.yaml",
+    "pnpm-workspace.yaml",
+    ".npmrc"
+  ],
+  "docs-links": [
+    "apps/docs/**",
+    "docs/**",
+    "api/openapi.yaml",
+    "build/docs/**",
+    "package.json",
+    "pnpm-lock.yaml",
+    "pnpm-workspace.yaml",
+    ".npmrc"
+  ],
+  "docs-test": [
+    "apps/docs/**",
+    "package.json",
+    "pnpm-lock.yaml",
+    "pnpm-workspace.yaml",
+    ".npmrc"
+  ],
+  "docs-typecheck": [
+    "apps/docs/**",
+    "package.json",
+    "pnpm-lock.yaml",
+    "pnpm-workspace.yaml",
+    ".npmrc"
   ],
   "generate": [
     "api/**",
@@ -97,6 +180,8 @@
     "package.json",
     "pnpm-lock.yaml",
     "pnpm-workspace.yaml",
+    "docs/**",
+    "api/openapi.yaml",
     ".npmrc"
   ],
   "image-run": [

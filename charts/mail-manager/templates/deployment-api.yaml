@@ -1,0 +1,178 @@
+{{- /* SPDX-License-Identifier: Elastic-2.0 */ -}}
+{{- $ctx := dict "root" . "component" "api" "values" .Values.api }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "mail-manager.componentName" $ctx }}
+  labels:
+    {{- include "mail-manager.labels" $ctx | nindent 4 }}
+  {{- with include "mail-manager.annotations" (dict "root" .) }}
+  annotations:
+    {{- . | nindent 4 }}
+  {{- end }}
+spec:
+  replicas: {{ .Values.api.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "mail-manager.selectorLabels" $ctx | nindent 6 }}
+  template:
+    metadata:
+      {{- with include "mail-manager.annotations" (dict "root" . "extra" .Values.api.podAnnotations) }}
+      annotations:
+        {{- . | nindent 8 }}
+      {{- end }}
+      labels:
+        {{- include "mail-manager.labels" (dict "root" . "component" "api" "extra" .Values.api.podLabels) | nindent 8 }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "mail-manager.serviceAccountName" $ctx }}
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: {{ add (int .Values.api.shutdownDrainSeconds) 30 }}
+      {{- with include "mail-manager.podSecurityContext" .Values.api }}
+      securityContext:
+        {{- . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: api
+          image: {{ include "mail-manager.image" $ctx | quote }}
+          imagePullPolicy: {{ .Values.api.imagePullPolicy }}
+          args: ["serve"]
+          {{- with include "mail-manager.securityContext" .Values.api }}
+          securityContext:
+            {{- . | nindent 12 }}
+          {{- end }}
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+            - name: metrics
+              containerPort: 9090
+              protocol: TCP
+          env:
+            - name: MAIL_MANAGER_LISTEN_ADDR
+              value: ":8080"
+            - name: MAIL_MANAGER_METRICS_ADDR
+              value: ":9090"
+            - name: MAIL_MANAGER_LOG_LEVEL
+              value: {{ .Values.api.logLevel | quote }}
+            - name: MAIL_MANAGER_SHUTDOWN_DRAIN_DELAY
+              value: {{ printf "%ds" (int .Values.api.shutdownDrainSeconds) | quote }}
+            - name: MAIL_MANAGER_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "set api.databaseUrlSecretName" .Values.api.databaseUrlSecretName | quote }}
+                  key: {{ .Values.api.databaseUrlSecretKey | quote }}
+            {{- with .Values.api.databaseWait }}
+            - name: MAIL_MANAGER_DB_WAIT
+              value: {{ . | quote }}
+            {{- end }}
+            - name: MAIL_MANAGER_PUBLIC_URL
+              value: {{ include "mail-manager.publicUrl" . | quote }}
+            - name: MAIL_MANAGER_APP_URL
+              value: {{ include "mail-manager.appUrl" . | quote }}
+            {{- with .Values.api.allowedHosts }}
+            - name: MAIL_MANAGER_ALLOWED_HOSTS
+              value: {{ join "," . | quote }}
+            {{- end }}
+            - name: MAIL_MANAGER_OIDC_ISSUER
+              value: {{ required "set api.oidcIssuer" .Values.api.oidcIssuer | quote }}
+            - name: MAIL_MANAGER_OIDC_CLIENT_ID
+              value: {{ required "set api.oidcClientId" .Values.api.oidcClientId | quote }}
+            - name: MAIL_MANAGER_OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "set api.oidcClientSecretName" .Values.api.oidcClientSecretName | quote }}
+                  key: {{ .Values.api.oidcClientSecretKey | quote }}
+            - name: MAIL_MANAGER_ALLOWED_EMAILS
+              {{- /* `required` accepts an empty list, so the list is checked by hand. */}}
+              {{- if not .Values.api.allowedEmails }}{{ fail "set api.allowedEmails" }}{{ end }}
+              value: {{ join "," .Values.api.allowedEmails | quote }}
+            - name: MAIL_MANAGER_SECRETS_ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "set api.encryptionKeySecretName" .Values.api.encryptionKeySecretName | quote }}
+                  key: {{ .Values.api.encryptionKeySecretKey | quote }}
+            {{- with .Values.api.sessionTtl }}
+            - name: MAIL_MANAGER_SESSION_TTL
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.api.trustedProxyHeader }}
+            - name: MAIL_MANAGER_TRUSTED_PROXY_HEADER
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.api.syncInterval }}
+            - name: MAIL_MANAGER_SYNC_INTERVAL
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.api.privateMailHosts }}
+            - name: MAIL_MANAGER_PRIVATE_MAIL_HOSTS
+              value: {{ join "," . | quote }}
+            {{- end }}
+            {{- if .Values.api.mailCaConfigMapName }}
+            - name: MAIL_MANAGER_MAIL_CA_FILE
+              value: {{ printf "/etc/mail-manager/mail-ca/%s" .Values.api.mailCaConfigMapKey | quote }}
+            {{- end }}
+            {{- if .Values.api.aiBaseUrl }}
+            - name: MAIL_MANAGER_AI_BASE_URL
+              value: {{ .Values.api.aiBaseUrl | quote }}
+            - name: MAIL_MANAGER_AI_MODEL
+              value: {{ required "set api.aiModel" .Values.api.aiModel | quote }}
+            - name: MAIL_MANAGER_AI_DAILY_MESSAGES
+              value: {{ int .Values.api.aiDailyMessages | quote }}
+            {{- with .Values.api.aiApiKeySecretName }}
+            - name: MAIL_MANAGER_AI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ . | quote }}
+                  key: {{ $.Values.api.aiApiKeySecretKey | quote }}
+            {{- end }}
+            {{- end }}
+            {{- with .Values.api.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          {{- with .Values.api.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- if or .Values.api.mailCaConfigMapName .Values.api.extraVolumeMounts }}
+          volumeMounts:
+            {{- if .Values.api.mailCaConfigMapName }}
+            - name: mail-ca
+              mountPath: /etc/mail-manager/mail-ca
+              readOnly: true
+            {{- end }}
+            {{- with .Values.api.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- end }}
+      {{- if or .Values.api.mailCaConfigMapName .Values.api.extraVolumes }}
+      volumes:
+        {{- with .Values.api.mailCaConfigMapName }}
+        - name: mail-ca
+          configMap:
+            name: {{ . | quote }}
+        {{- end }}
+        {{- with .Values.api.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- end }}
+      {{- with include "mail-manager.scheduling" .Values.api | trim }}
+      {{- . | nindent 6 }}
+      {{- end }}

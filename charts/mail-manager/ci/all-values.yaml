@@ -1,0 +1,212 @@
+# SPDX-License-Identifier: Elastic-2.0
+# Every option on.
+imagePullSecrets:
+  - name: registry-pull
+additionalLabels:
+  example.com/cost-center: "platform"
+additionalAnnotations:
+  example.com/owner: "platform"
+publicUrl: "https://api.example.com"
+appUrl: "https://app.example.com"
+networkPolicyEnabled: true
+networkPolicyIngressFrom:
+  - namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: ingress
+networkPolicyMetricsFrom:
+  - namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: monitoring
+networkPolicyDatabaseTo:
+  - namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: database
+networkPolicyDatabasePort: 5433
+networkPolicyMailTo:
+  - ipBlock:
+      cidr: 192.0.2.0/24
+networkPolicyOidcTo:
+  - ipBlock:
+      cidr: 198.51.100.0/24
+networkPolicyAiTo:
+  - namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: model
+networkPolicyExtraEgress:
+  - to:
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: monitoring
+    ports:
+      - port: 4318
+        protocol: TCP
+api:
+  imageTag: "1.2.3"
+  imageDigest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+  imagePullPolicy: "Always"
+  replicaCount: 2
+  extraEnv:
+    - name: EXAMPLE
+      value: "yes"
+  serviceType: "ClusterIP"
+  servicePort: 8081
+  serviceAnnotations:
+    example.com/scrape: "yes"
+  resources:
+    requests:
+      cpu: 50m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
+  podAnnotations:
+    example.com/note: "yes"
+  podLabels:
+    example.com/team: "platform"
+  nodeSelector:
+    kubernetes.io/os: linux
+  affinity:
+    nodeAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+        - weight: 1
+          preference:
+            matchExpressions:
+              - key: kubernetes.io/arch
+                operator: In
+                values: [amd64]
+  tolerations:
+    - key: dedicated
+      operator: Equal
+      value: api
+      effect: NoSchedule
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: kubernetes.io/hostname
+      whenUnsatisfiable: ScheduleAnyway
+      labelSelector:
+        matchLabels:
+          app.kubernetes.io/component: api
+  priorityClassName: "system-cluster-critical"
+  extraVolumes:
+    - name: scratch
+      emptyDir: {}
+  extraVolumeMounts:
+    - name: scratch
+      mountPath: /scratch
+  serviceAccountName: "mail-manager-api"
+  serviceAccountAnnotations:
+    example.com/role: "api"
+  ingressEnabled: true
+  ingressClassName: "nginx"
+  ingressHost: "api.example.com"
+  ingressPath: "/"
+  ingressTlsSecret: "api-tls"
+  ingressAnnotations:
+    example.com/issuer: "letsencrypt"
+  httpRouteEnabled: true
+  httpRouteParentRefs:
+    - name: gateway
+      namespace: infra
+  httpRouteAnnotations:
+    example.com/note: "route"
+  logLevel: "debug"
+  shutdownDrainSeconds: 10
+  allowedHosts: [mail-manager-api.example.com]
+  oidcIssuer: "https://id.example.com:8443/realms/main"
+  oidcClientId: "mail-manager"
+  allowedEmails:
+    - user@example.com
+  databaseUrlSecretName: "mail-manager-database"
+  databaseWait: "30s"
+  oidcClientSecretName: "mail-manager-oidc"
+  encryptionKeySecretName: "mail-manager-key"
+  sessionTtl: "24h"
+  trustedProxyHeader: "CF-Connecting-IP"
+  syncInterval: "30m"
+  privateMailHosts: [imap.internal.example.com]
+  mailCaConfigMapName: "mail-ca"
+  aiBaseUrl: "http://llm.example.com:11434/v1"
+  aiModel: "llama3.2:3b"
+  aiDailyMessages: 1000
+  aiApiKeySecretName: "mail-manager-ai"
+app:
+  enabled: true
+  imageTag: "1.2.3"
+  imageDigest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+  imagePullPolicy: "Always"
+  replicaCount: 2
+  extraEnv:
+    - name: EXAMPLE
+      value: "yes"
+  serviceType: "ClusterIP"
+  servicePort: 8081
+  serviceAnnotations:
+    example.com/scrape: "yes"
+  resources:
+    requests:
+      cpu: 50m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
+  podAnnotations:
+    example.com/note: "yes"
+  podLabels:
+    example.com/team: "platform"
+  nodeSelector:
+    kubernetes.io/os: linux
+  affinity:
+    nodeAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+        - weight: 1
+          preference:
+            matchExpressions:
+              - key: kubernetes.io/arch
+                operator: In
+                values: [amd64]
+  tolerations:
+    - key: dedicated
+      operator: Equal
+      value: app
+      effect: NoSchedule
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: kubernetes.io/hostname
+      whenUnsatisfiable: ScheduleAnyway
+      labelSelector:
+        matchLabels:
+          app.kubernetes.io/component: app
+  priorityClassName: "system-cluster-critical"
+  extraVolumes:
+    - name: scratch
+      emptyDir: {}
+  extraVolumeMounts:
+    - name: scratch
+      mountPath: /scratch
+  serviceAccountName: "mail-manager-app"
+  serviceAccountAnnotations:
+    example.com/role: "app"
+  ingressEnabled: true
+  ingressClassName: "nginx"
+  ingressHost: "app.example.com"
+  ingressPath: "/"
+  ingressTlsSecret: "app-tls"
+  ingressAnnotations:
+    example.com/issuer: "letsencrypt"
+  httpRouteEnabled: true
+  httpRouteParentRefs:
+    - name: gateway
+      namespace: infra
+  httpRouteAnnotations:
+    example.com/note: "route"
+  behindTlsProxy: true
+  imprintUrl: "https://example.com/imprint"
+  privacyUrl: "https://example.com/privacy"
+migrate:
+  databaseUrlSecretName: "mail-manager-database-owner"
+  databaseWait: "30s"
+  deadlineSeconds: 200
+  resources:
+    limits:
+      memory: 128Mi
+  extraEnv:
+    - name: EXAMPLE
+      value: "yes"

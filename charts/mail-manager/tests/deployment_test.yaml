@@ -1,0 +1,117 @@
+# SPDX-License-Identifier: Elastic-2.0
+suite: deployment of the API
+templates:
+  - templates/deployment-api.yaml
+values:
+  - ../ci/minimal-values.yaml
+release:
+  name: mail-manager
+chart:
+  version: 9.9.9
+  appVersion: 9.9.9
+tests:
+  - it: names and labels the deployment
+    asserts:
+      - equal: { path: metadata.name, value: mail-manager-api }
+      - equal: { path: 'metadata.labels["helm.sh/chart"]', value: mail-manager-9.9.9 }
+      - equal:
+          path: spec.selector.matchLabels
+          value:
+            app.kubernetes.io/name: mail-manager
+            app.kubernetes.io/instance: mail-manager
+            app.kubernetes.io/component: api
+
+  - it: takes the image tag from appVersion, then a tag, then a digest
+    asserts:
+      - equal: { path: 'spec.template.spec.containers[0].image', value: "ghcr.io/ostendorf-cloud/mail-manager-api:9.9.9" }
+
+  - it: lets a digest replace the tag
+    set:
+      api.imageTag: "1.2.3"
+      api.imageDigest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: "ghcr.io/ostendorf-cloud/mail-manager-api@sha256:0000000000000000000000000000000000000000000000000000000000000000"
+
+  - it: has one replica, both probes and no service account token
+    asserts:
+      - equal: { path: spec.replicas, value: 1 }
+      - equal: { path: 'spec.template.spec.containers[0].livenessProbe.httpGet.path', value: /healthz }
+      - equal: { path: 'spec.template.spec.containers[0].readinessProbe.httpGet.path', value: /readyz }
+      - equal: { path: spec.template.spec.automountServiceAccountToken, value: false }
+
+  - it: gives the pod the drain delay plus 30 seconds to stop
+    set: { api.shutdownDrainSeconds: 10 }
+    asserts:
+      - equal: { path: spec.template.spec.terminationGracePeriodSeconds, value: 40 }
+
+  - it: takes the secrets of the server from existing Secrets and never the one of the owner
+    asserts:
+      - contains: { path: 'spec.template.spec.containers[0].env', content: { name: MAIL_MANAGER_DATABASE_URL, valueFrom: { secretKeyRef: { name: mail-manager-database, key: url } } } }
+      - contains: { path: 'spec.template.spec.containers[0].env', content: { name: MAIL_MANAGER_OIDC_CLIENT_SECRET, valueFrom: { secretKeyRef: { name: mail-manager-oidc, key: clientSecret } } } }
+      - contains: { path: 'spec.template.spec.containers[0].env', content: { name: MAIL_MANAGER_SECRETS_ENCRYPTION_KEY, valueFrom: { secretKeyRef: { name: mail-manager-key, key: key } } } }
+      - notContains: { path: 'spec.template.spec.containers[0].env', content: { name: MAIL_MANAGER_MIGRATE_DATABASE_URL }, any: true }
+      - notMatchRegexRaw: { pattern: "mail-manager-database-owner" }
+
+  - it: sets nothing that is empty by default
+    asserts:
+      - notContains: { path: 'spec.template.spec.containers[0].env', content: { name: MAIL_MANAGER_DB_WAIT }, any: true }
+      - notContains: { path: 'spec.template.spec.containers[0].env', content: { name: MAIL_MANAGER_ALLOWED_HOSTS }, any: true }
+      - notContains: { path: 'spec.template.spec.containers[0].env', content: { name: MAIL_MANAGER_SESSION_TTL }, any: true }
+      - notContains: { path: 'spec.template.spec.containers[0].env', content: { name: MAIL_MANAGER_TRUSTED_PROXY_HEADER }, any: true }
+      - notContains: { path: 'spec.template.spec.containers[0].env', content: { name: MAIL_MANAGER_SYNC_INTERVAL }, any: true }
+      - notContains: { path: 'spec.template.spec.containers[0].env', content: { name: MAIL_MANAGER_PRIVATE_MAIL_HOSTS }, any: true }
+      - notContains: { path: 'spec.template.spec.containers[0].env', content: { name: MAIL_MANAGER_MAIL_CA_FILE }, any: true }
+      - notContains: { path: 'spec.template.spec.containers[0].env', content: { name: MAIL_MANAGER_SHUTDOWN_TIMEOUT }, any: true }
+      - notContains: { path: 'spec.template.spec.containers[0].env', content: { name: MAIL_MANAGER_AI_BASE_URL }, any: true }
+      - notContains: { path: 'spec.template.spec.containers[0].env', content: { name: MAIL_MANAGER_AI_MODEL }, any: true }
+      - notContains: { path: 'spec.template.spec.containers[0].env', content: { name: MAIL_MANAGER_AI_API_KEY }, any: true }
+      - notContains: { path: 'spec.template.spec.containers[0].env', content: { name: MAIL_MANAGER_AI_DAILY_MESSAGES }, any: true }
+      - notExists: { path: spec.template.spec.volumes }
+
+  - it: has no AI variable without an address, whatever else is set
+    set: { api.aiModel: local, api.aiApiKeySecretName: ai, api.aiDailyMessages: 5 }
+    asserts:
+      - notContains: { path: 'spec.template.spec.containers[0].env', content: { name: MAIL_MANAGER_AI_BASE_URL }, any: true }
+      - notContains: { path: 'spec.template.spec.containers[0].env', content: { name: MAIL_MANAGER_AI_MODEL }, any: true }
+      - notContains: { path: 'spec.template.spec.containers[0].env', content: { name: MAIL_MANAGER_AI_API_KEY }, any: true }
+      - notContains: { path: 'spec.template.spec.containers[0].env', content: { name: MAIL_MANAGER_AI_DAILY_MESSAGES }, any: true }
+
+  - it: renders a daily number of 0
+    set: { api.aiBaseUrl: "http://llm.example.com/v1", api.aiModel: local, api.aiDailyMessages: 0 }
+    asserts:
+      - contains: { path: 'spec.template.spec.containers[0].env', content: { name: MAIL_MANAGER_AI_DAILY_MESSAGES, value: "0" } }
+      - contains: { path: 'spec.template.spec.containers[0].env', content: { name: MAIL_MANAGER_AI_MODEL, value: "local" } }
+      - notContains: { path: 'spec.template.spec.containers[0].env', content: { name: MAIL_MANAGER_AI_API_KEY }, any: true }
+
+  - it: takes the key of the model from its Secret
+    set: { api.aiBaseUrl: "http://llm.example.com/v1", api.aiModel: local, api.aiApiKeySecretName: ai }
+    asserts:
+      - contains: { path: 'spec.template.spec.containers[0].env', content: { name: MAIL_MANAGER_AI_API_KEY, valueFrom: { secretKeyRef: { name: ai, key: apiKey } } } }
+      - contains: { path: 'spec.template.spec.containers[0].env', content: { name: MAIL_MANAGER_AI_DAILY_MESSAGES, value: "300" } }
+
+  - it: sets the other settings
+    set:
+      api.databaseWait: 30s
+      api.syncInterval: 30m
+      api.privateMailHosts: [a.example.com, b.example.com]
+    asserts:
+      - contains: { path: 'spec.template.spec.containers[0].env', content: { name: MAIL_MANAGER_DB_WAIT, value: "30s" } }
+      - contains: { path: 'spec.template.spec.containers[0].env', content: { name: MAIL_MANAGER_SYNC_INTERVAL, value: "30m" } }
+      - contains: { path: 'spec.template.spec.containers[0].env', content: { name: MAIL_MANAGER_PRIVATE_MAIL_HOSTS, value: "a.example.com,b.example.com" } }
+
+  - it: mounts the certificate authority only with a ConfigMap name
+    set: { api.mailCaConfigMapName: mail-ca, api.mailCaConfigMapKey: root.pem }
+    asserts:
+      - contains: { path: 'spec.template.spec.containers[0].env', content: { name: MAIL_MANAGER_MAIL_CA_FILE, value: "/etc/mail-manager/mail-ca/root.pem" } }
+      - equal: { path: spec.template.spec.volumes, value: [{ name: mail-ca, configMap: { name: mail-ca } }] }
+      - equal:
+          path: spec.template.spec.containers[0].volumeMounts
+          value: [{ name: mail-ca, mountPath: /etc/mail-manager/mail-ca, readOnly: true }]
+
+  - it: takes the addresses from the hosts
+    set: { publicUrl: "", appUrl: "", api.ingressHost: api.example.com, app.ingressHost: app.example.com }
+    asserts:
+      - contains: { path: 'spec.template.spec.containers[0].env', content: { name: MAIL_MANAGER_PUBLIC_URL, value: "https://api.example.com" } }
+      - contains: { path: 'spec.template.spec.containers[0].env', content: { name: MAIL_MANAGER_APP_URL, value: "https://app.example.com" } }

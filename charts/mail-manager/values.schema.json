@@ -1,0 +1,532 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "title": "mail-manager chart values",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "nameOverride": {
+      "type": "string"
+    },
+    "fullnameOverride": {
+      "type": "string"
+    },
+    "imagePullSecrets": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "additionalLabels": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "additionalAnnotations": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "publicUrl": {
+      "type": "string",
+      "pattern": "^(https?://.+)?$"
+    },
+    "appUrl": {
+      "type": "string",
+      "pattern": "^(https?://.+)?$"
+    },
+    "networkPolicyEnabled": {
+      "type": "boolean"
+    },
+    "networkPolicyIngressFrom": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "networkPolicyMetricsFrom": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "networkPolicyDatabaseTo": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "networkPolicyDatabasePort": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535
+    },
+    "networkPolicyMailTo": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "networkPolicyOidcTo": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "networkPolicyAiTo": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "networkPolicyExtraEgress": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "global": {
+      "type": "object"
+    },
+    "api": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "imageRepository": {
+          "type": "string",
+          "minLength": 1
+        },
+        "imageTag": {
+          "type": "string"
+        },
+        "imageDigest": {
+          "type": "string",
+          "pattern": "^(sha256:[a-f0-9]{64})?$"
+        },
+        "imagePullPolicy": {
+          "type": "string",
+          "enum": [
+            "Always",
+            "IfNotPresent",
+            "Never"
+          ]
+        },
+        "replicaCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "extraEnv": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "serviceType": {
+          "type": "string",
+          "enum": [
+            "ClusterIP",
+            "NodePort",
+            "LoadBalancer"
+          ]
+        },
+        "servicePort": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "serviceAnnotations": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "hardeningEnabled": {
+          "type": "boolean"
+        },
+        "podSecurityContext": {
+          "type": "object"
+        },
+        "securityContext": {
+          "type": "object"
+        },
+        "resources": {
+          "type": "object"
+        },
+        "podAnnotations": {
+          "type": "object"
+        },
+        "podLabels": {
+          "type": "object"
+        },
+        "nodeSelector": {
+          "type": "object"
+        },
+        "affinity": {
+          "type": "object"
+        },
+        "tolerations": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "topologySpreadConstraints": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "priorityClassName": {
+          "type": "string"
+        },
+        "extraVolumes": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "extraVolumeMounts": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "serviceAccountCreate": {
+          "type": "boolean"
+        },
+        "serviceAccountName": {
+          "type": "string"
+        },
+        "serviceAccountAnnotations": {
+          "type": "object"
+        },
+        "ingressEnabled": {
+          "type": "boolean"
+        },
+        "ingressClassName": {
+          "type": "string"
+        },
+        "ingressHost": {
+          "type": "string",
+          "pattern": "^[a-z0-9.-]*$"
+        },
+        "ingressPath": {
+          "type": "string",
+          "pattern": "^/.*$"
+        },
+        "ingressAnnotations": {
+          "type": "object"
+        },
+        "ingressTlsSecret": {
+          "type": "string"
+        },
+        "httpRouteEnabled": {
+          "type": "boolean"
+        },
+        "httpRouteParentRefs": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "httpRouteAnnotations": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "logLevel": {
+          "type": "string",
+          "enum": [
+            "debug",
+            "info",
+            "warn",
+            "error"
+          ]
+        },
+        "shutdownDrainSeconds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 60
+        },
+        "allowedHosts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "oidcIssuer": {
+          "type": "string",
+          "pattern": "^(https?://.+)?$"
+        },
+        "oidcClientId": {
+          "type": "string"
+        },
+        "allowedEmails": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "databaseUrlSecretName": {
+          "type": "string"
+        },
+        "databaseUrlSecretKey": {
+          "type": "string",
+          "minLength": 1
+        },
+        "databaseWait": {
+          "type": "string"
+        },
+        "oidcClientSecretName": {
+          "type": "string"
+        },
+        "oidcClientSecretKey": {
+          "type": "string",
+          "minLength": 1
+        },
+        "encryptionKeySecretName": {
+          "type": "string"
+        },
+        "encryptionKeySecretKey": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sessionTtl": {
+          "type": "string"
+        },
+        "trustedProxyHeader": {
+          "type": "string"
+        },
+        "syncInterval": {
+          "type": "string"
+        },
+        "privateMailHosts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "mailCaConfigMapName": {
+          "type": "string"
+        },
+        "mailCaConfigMapKey": {
+          "type": "string",
+          "minLength": 1
+        },
+        "aiBaseUrl": {
+          "type": "string",
+          "pattern": "^(https?://.+)?$"
+        },
+        "aiModel": {
+          "type": "string"
+        },
+        "aiDailyMessages": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100000
+        },
+        "aiApiKeySecretName": {
+          "type": "string"
+        },
+        "aiApiKeySecretKey": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "app": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "imageRepository": {
+          "type": "string",
+          "minLength": 1
+        },
+        "imageTag": {
+          "type": "string"
+        },
+        "imageDigest": {
+          "type": "string",
+          "pattern": "^(sha256:[a-f0-9]{64})?$"
+        },
+        "imagePullPolicy": {
+          "type": "string",
+          "enum": [
+            "Always",
+            "IfNotPresent",
+            "Never"
+          ]
+        },
+        "replicaCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "extraEnv": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "serviceType": {
+          "type": "string",
+          "enum": [
+            "ClusterIP",
+            "NodePort",
+            "LoadBalancer"
+          ]
+        },
+        "servicePort": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "serviceAnnotations": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "hardeningEnabled": {
+          "type": "boolean"
+        },
+        "podSecurityContext": {
+          "type": "object"
+        },
+        "securityContext": {
+          "type": "object"
+        },
+        "resources": {
+          "type": "object"
+        },
+        "podAnnotations": {
+          "type": "object"
+        },
+        "podLabels": {
+          "type": "object"
+        },
+        "nodeSelector": {
+          "type": "object"
+        },
+        "affinity": {
+          "type": "object"
+        },
+        "tolerations": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "topologySpreadConstraints": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "priorityClassName": {
+          "type": "string"
+        },
+        "extraVolumes": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "extraVolumeMounts": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "serviceAccountCreate": {
+          "type": "boolean"
+        },
+        "serviceAccountName": {
+          "type": "string"
+        },
+        "serviceAccountAnnotations": {
+          "type": "object"
+        },
+        "ingressEnabled": {
+          "type": "boolean"
+        },
+        "ingressClassName": {
+          "type": "string"
+        },
+        "ingressHost": {
+          "type": "string",
+          "pattern": "^[a-z0-9.-]*$"
+        },
+        "ingressPath": {
+          "type": "string",
+          "pattern": "^/.*$"
+        },
+        "ingressAnnotations": {
+          "type": "object"
+        },
+        "ingressTlsSecret": {
+          "type": "string"
+        },
+        "httpRouteEnabled": {
+          "type": "boolean"
+        },
+        "httpRouteParentRefs": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "httpRouteAnnotations": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "behindTlsProxy": {
+          "type": "boolean"
+        },
+        "imprintUrl": {
+          "type": "string",
+          "pattern": "^(https?://.+)?$"
+        },
+        "privacyUrl": {
+          "type": "string",
+          "pattern": "^(https?://.+)?$"
+        }
+      }
+    },
+    "migrate": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "databaseUrlSecretName": {
+          "type": "string"
+        },
+        "databaseUrlSecretKey": {
+          "type": "string",
+          "minLength": 1
+        },
+        "databaseWait": {
+          "type": "string"
+        },
+        "deadlineSeconds": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "resources": {
+          "type": "object"
+        },
+        "extraEnv": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      }
+    }
+  }
+}

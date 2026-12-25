@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <style>
+    .mark { fill: oklch(0.46 0.09 200); }
+    @media (prefers-color-scheme: dark) { .mark { fill: oklch(0.79 0.1 200); } }
+  </style>
+  <path class="mark" fill-rule="evenodd" d="M2 5 H22 V19 H2 Z M5 7.4 L12 12.6 L19 7.4 Z M4.2 9 V17 H19.8 V9 L12 14.8 Z" />
+</svg>

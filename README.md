@@ -29,7 +29,7 @@ The source is available under the Elastic License 2.0.
 
 ## 🚀 Quick start
 
-No release exists yet. To try it from the source, with invented mail and no outside account, you need [mise](https://mise.jdx.dev) and Podman.
+To run it in a Kubernetes cluster, follow [Install mail-manager with Helm](docs/01.getting-started/2.install-with-helm.md). To try it from the source, with invented mail and no outside account, you need [mise](https://mise.jdx.dev) and Podman.
 
 ```sh
 git clone https://github.com/ostendorf-cloud/mail-manager.git
