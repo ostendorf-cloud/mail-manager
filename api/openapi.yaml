@@ -219,7 +219,7 @@ paths:
           in: query
           description: The List-Id of a list.
           schema: { type: string, maxLength: 255 }
-          example: windkraft.ostendorf-cloud.github.com
+          example: project.example.github.com
         - name: mailbox_id
           in: query
           description: Only this mailbox.
@@ -604,7 +604,7 @@ components:
       description: The messages of one mailing list on one day.
       required: [list_id, count, unread, in_inbox]
       properties:
-        list_id: { type: string, description: The List-Id., example: windkraft.ostendorf-cloud.github.com }
+        list_id: { type: string, description: The List-Id., example: project.example.github.com }
         count: { type: integer, description: All messages of the day., example: 412 }
         unread: { type: integer, description: Not read yet., example: 400 }
         in_inbox: { type: integer, description: Still in the inbox., example: 410 }
@@ -719,7 +719,7 @@ components:
         category: { $ref: "#/components/schemas/Category" }
         summary: { type: string, description: The summary of the model., example: An invoice of 42 euros is due on January 8. }
         model: { type: string, description: The model of the summary., example: "llama3.2:3b" }
-        list_id: { type: string, description: The List-Id., example: windkraft.ostendorf-cloud.github.com }
+        list_id: { type: string, description: The List-Id., example: project.example.github.com }
         github_reason: { type: string, description: Why GitHub sent it., example: ci_activity }
         action: { $ref: "#/components/schemas/Action" }
     MessagePage:

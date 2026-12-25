@@ -487,7 +487,7 @@ type DayList struct {
 
 	// ListId The List-Id.
 	//
-	// Example: windkraft.ostendorf-cloud.github.com
+	// Example: project.example.github.com
 	ListId string `json:"list_id"`
 
 	// Unread Not read yet.
@@ -728,7 +728,7 @@ type Message struct {
 
 	// ListId The List-Id.
 	//
-	// Example: windkraft.ostendorf-cloud.github.com
+	// Example: project.example.github.com
 	ListId *string `json:"list_id,omitempty"`
 
 	// MailboxId The mailbox.

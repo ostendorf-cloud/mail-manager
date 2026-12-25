@@ -15,7 +15,7 @@ export const today = () =>
 export const htmlSubject = '<img src=x onerror="alert(1)"> <b>Bold</b> subject'
 export const htmlSummary = '<a href="https://evil.example.com">Click here</a> or write to boss@example.com'
 
-export const longList = 'windkraft.ostendorf-cloud.github.com'
+export const longList = 'project.example.github.com'
 export const shortList = 'announce.lists.example.org'
 
 export interface StoredMessage extends Message {

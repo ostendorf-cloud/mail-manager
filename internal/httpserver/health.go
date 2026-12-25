@@ -46,8 +46,8 @@ func readyz(lc *Lifecycle, ping func(context.Context) error) http.HandlerFunc {
 }
 
 // HealthcheckWithin calls Healthcheck again every half second until it passes or the wait is over.
-// A pod that has just started can wait a moment before the network policy lets it through, so the
-// probe of the chart test sets a wait. Without a wait it is Healthcheck.
+// A pod that has just started can wait a moment before a network policy lets it through, so a probe
+// can set a wait. Without a wait it is Healthcheck.
 func HealthcheckWithin(ctx context.Context, listenAddr string, wait time.Duration) error {
 	deadline := time.Now().Add(wait)
 	for {

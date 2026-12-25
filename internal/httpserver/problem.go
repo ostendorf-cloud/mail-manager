@@ -40,7 +40,7 @@ func WriteProblem(w http.ResponseWriter, status int, code gen.ProblemCode, title
 // The error answers that many routes give.
 
 func writeUnauthenticated(w http.ResponseWriter) {
-	WriteProblem(w, http.StatusUnauthorized, gen.ProblemCodeUnauthenticated, "Sign in or send a valid token", "")
+	WriteProblem(w, http.StatusUnauthorized, gen.ProblemCodeUnauthenticated, "Sign in first", "")
 }
 
 func writeForbidden(w http.ResponseWriter, detail string) {

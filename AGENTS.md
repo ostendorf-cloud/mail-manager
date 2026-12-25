@@ -22,7 +22,7 @@ A change to a feature touches each that applies: `api/openapi.yaml`, `internal/`
 
 - No body of a mail is stored or logged. No log, metric or error holds an address, subject, summary, folder name or secret.
 - The output of the model is only ever a proposal.
-- Every table with `user_id` needs a row-level security policy.
+- Every table with `user_id` needs a row-level security policy. Only `web_sessions` is global: sign-in reads it before the person is known.
 - Call MOVE only when the server has the capability. Without it the library copies and expunges, which can remove other mail.
 - No code path deletes, expunges or sends a mail.
 

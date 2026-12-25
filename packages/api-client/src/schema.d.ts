@@ -665,7 +665,7 @@ export interface components {
         DayList: {
             /**
              * @description The List-Id.
-             * @example windkraft.ostendorf-cloud.github.com
+             * @example project.example.github.com
              */
             list_id: string;
             /**
@@ -857,7 +857,7 @@ export interface components {
             model?: string;
             /**
              * @description The List-Id.
-             * @example windkraft.ostendorf-cloud.github.com
+             * @example project.example.github.com
              */
             list_id?: string;
             /**
@@ -1205,7 +1205,7 @@ export interface operations {
                 category?: components["schemas"]["Group"];
                 /**
                  * @description The List-Id of a list.
-                 * @example windkraft.ostendorf-cloud.github.com
+                 * @example project.example.github.com
                  */
                 list_id?: string;
                 /**

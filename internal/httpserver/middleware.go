@@ -118,7 +118,7 @@ func requestIDMiddleware(logger *slog.Logger, newID func() string) Middleware {
 }
 
 // logMiddleware writes one log line per request. The route is the pattern the router matched, so
-// the field has few values. The path itself is never logged: the ping address holds a secret.
+// the field has few values. The path itself is never logged: it holds ids.
 func logMiddleware(route func(*http.Request) string) Middleware {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
