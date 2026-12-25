@@ -93,6 +93,51 @@
     "charts/**",
     "scripts/install_helm_plugin.py"
   ],
+  "docs-build": [
+    "apps/docs/**",
+    "docs/**",
+    "api/openapi.yaml",
+    "build/docs/**",
+    "package.json",
+    "pnpm-lock.yaml",
+    "pnpm-workspace.yaml",
+    ".npmrc"
+  ],
+  "docs-i18n": [
+    "apps/docs/**",
+    "docs/**"
+  ],
+  "docs-lint": [
+    "apps/docs/**",
+    "package.json",
+    "pnpm-lock.yaml",
+    "pnpm-workspace.yaml",
+    ".npmrc"
+  ],
+  "docs-links": [
+    "apps/docs/**",
+    "docs/**",
+    "api/openapi.yaml",
+    "build/docs/**",
+    "package.json",
+    "pnpm-lock.yaml",
+    "pnpm-workspace.yaml",
+    ".npmrc"
+  ],
+  "docs-test": [
+    "apps/docs/**",
+    "package.json",
+    "pnpm-lock.yaml",
+    "pnpm-workspace.yaml",
+    ".npmrc"
+  ],
+  "docs-typecheck": [
+    "apps/docs/**",
+    "package.json",
+    "pnpm-lock.yaml",
+    "pnpm-workspace.yaml",
+    ".npmrc"
+  ],
   "generate": [
     "api/**",
     "internal/api/**",
@@ -135,6 +180,8 @@
     "package.json",
     "pnpm-lock.yaml",
     "pnpm-workspace.yaml",
+    "docs/**",
+    "api/openapi.yaml",
     ".npmrc"
   ],
   "image-run": [
