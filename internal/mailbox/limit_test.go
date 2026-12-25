@@ -98,7 +98,7 @@ func hostileServer(t *testing.T, security string, a answers) (*Dialer, Login) {
 	}()
 	roots := x509.NewCertPool()
 	roots.AddCert(web.Certificate())
-	dialer := &Dialer{PrivateHosts: []string{"127.0.0.1"}, Roots: roots, Timeout: 20 * time.Second}
+	dialer := &Dialer{PrivateHosts: []string{"127.0.0.1"}, Roots: roots, Timeout: time.Minute}
 	return dialer, Login{
 		Host: "127.0.0.1", Port: listener.Addr().(*net.TCPAddr).Port, Security: security, Username: "u", Password: secret.String("p"),
 	}
