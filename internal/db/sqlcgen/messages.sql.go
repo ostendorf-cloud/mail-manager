@@ -487,6 +487,45 @@ func (q *Queries) ListPendingMessages(ctx context.Context, arg ListPendingMessag
 	return items, nil
 }
 
+const listStoredUIDs = `-- name: ListStoredUIDs :many
+SELECT uid FROM messages
+WHERE user_id = $1 AND mailbox_id = $2 AND uid_validity = $3 AND uid = ANY($4::bigint[])
+ORDER BY uid LIMIT 1000
+`
+
+type ListStoredUIDsParams struct {
+	UserID      uuid.UUID
+	MailboxID   uuid.UUID
+	UidValidity int64
+	Uids        []int64
+}
+
+// Which of the UIDs of one batch are stored already.
+func (q *Queries) ListStoredUIDs(ctx context.Context, arg ListStoredUIDsParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, listStoredUIDs,
+		arg.UserID,
+		arg.MailboxID,
+		arg.UidValidity,
+		arg.Uids,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var uid int64
+		if err := rows.Scan(&uid); err != nil {
+			return nil, err
+		}
+		items = append(items, uid)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const moveMessageToUID = `-- name: MoveMessageToUID :execrows
 UPDATE messages SET uid_validity = $1, uid = $2, in_inbox = true, updated_at = now()
 WHERE messages.id = (
@@ -518,24 +557,6 @@ func (q *Queries) MoveMessageToUID(ctx context.Context, arg MoveMessageToUIDPara
 		return 0, err
 	}
 	return result.RowsAffected(), nil
-}
-
-const nextRetry = `-- name: NextRetry :one
-SELECT retry_at FROM messages
-WHERE user_id = $1 AND mailbox_id = $2 AND state = 'pending' AND in_inbox AND retry_at IS NOT NULL
-ORDER BY retry_at LIMIT 1
-`
-
-type NextRetryParams struct {
-	UserID    uuid.UUID
-	MailboxID uuid.UUID
-}
-
-func (q *Queries) NextRetry(ctx context.Context, arg NextRetryParams) (*time.Time, error) {
-	row := q.db.QueryRow(ctx, nextRetry, arg.UserID, arg.MailboxID)
-	var retry_at *time.Time
-	err := row.Scan(&retry_at)
-	return retry_at, err
 }
 
 const obsoleteProposals = `-- name: ObsoleteProposals :exec

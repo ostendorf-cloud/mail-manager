@@ -5,6 +5,7 @@ package worker
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"time"
 
@@ -95,6 +96,10 @@ func (w *Worker) run(ctx context.Context, userID, mailboxID uuid.UUID) error {
 	}()
 
 	session, err := w.connect(ctx, box)
+	if errors.Is(err, errPasswordChanged) {
+		next = w.Now()
+		return nil
+	}
 	if errors.Is(err, mailbox.ErrSignIn) {
 		w.Metrics.Sync(ctx, "sign_in_failed")
 		code = mailbox.Code(err)
@@ -110,6 +115,10 @@ func (w *Worker) run(ctx context.Context, userID, mailboxID uuid.UUID) error {
 		}
 		w.Metrics.Sync(ctx, "failed")
 		code = mailbox.Code(err)
+		if code == mailbox.CodeInternal {
+			// Not the mail server: the database or the stored password.
+			return fmt.Errorf("read mailbox %s: %w", mailboxID, err)
+		}
 		w.Logger.WarnContext(ctx, "reading a mailbox failed", "mailbox_id", mailboxID, "code", code)
 		return nil
 	}
@@ -266,7 +275,19 @@ func (w *Worker) store(ctx context.Context, box sqlcgen.Mailbox, validity int64,
 	added := 0
 	err := db.InUserTx(ctx, w.Pool, box.UserID, func(q *sqlcgen.Queries) error {
 		added = 0
+		uids := make([]int64, 0, len(headers))
 		for _, h := range headers {
+			uids = append(uids, int64(h.UID))
+		}
+		// A run that failed before it saved the position reads the same mails again.
+		stored, err := q.ListStoredUIDs(ctx, sqlcgen.ListStoredUIDsParams{UserID: box.UserID, MailboxID: box.ID, UidValidity: validity, Uids: uids})
+		if err != nil {
+			return err
+		}
+		for _, h := range headers {
+			if slices.Contains(stored, int64(h.UID)) {
+				continue
+			}
 			if changed {
 				n, err := q.MoveMessageToUID(ctx, sqlcgen.MoveMessageToUIDParams{
 					UserID: box.UserID, MailboxID: box.ID, MessageIDHash: h.MessageIDHash, UidValidity: validity, Uid: int64(h.UID),

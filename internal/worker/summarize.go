@@ -83,6 +83,9 @@ func (w *Worker) summarize(ctx context.Context, session *mailbox.Session, box sq
 		case errors.Is(err, ai.ErrAnswer):
 			w.Metrics.Summary(ctx, "unusable")
 			total++
+			if m.Automated {
+				automated++
+			}
 			if err := w.unusable(ctx, box.UserID, m.ID); err != nil {
 				return false, nil, err
 			}

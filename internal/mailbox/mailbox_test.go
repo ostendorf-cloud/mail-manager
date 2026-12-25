@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/emersion/go-imap/v2"
 	"github.com/google/go-cmp/cmp"
 
 	"github.com/ostendorf-cloud/mail-manager/internal/mailstub"
@@ -162,5 +163,27 @@ func TestConnectFailures(t *testing.T) {
 		if _, err := hanging.Connect(t.Context(), silent); err == nil || time.Since(started) > 5*time.Second {
 			t.Errorf("%s hangs: %v", security, err)
 		}
+	}
+}
+
+// Too many connections and faults of the server say nothing about the password.
+func TestRefusedSignIns(t *testing.T) {
+	t.Parallel()
+	server, dialer, login := start(t, mailstub.Options{})
+	for code, want := range map[imap.ResponseCode]error{
+		imap.ResponseCodeLimit: ErrConnect, imap.ResponseCodeInUse: ErrConnect, imap.ResponseCodeServerBug: ErrConnect,
+		imap.ResponseCodeContactAdmin: ErrConnect, imap.ResponseCodeUnavailable: ErrConnect,
+		imap.ResponseCodeAuthenticationFailed: ErrSignIn,
+	} {
+		server.Refuse(code)
+		if _, err := dialer.Connect(t.Context(), login); !errors.Is(err, want) {
+			t.Errorf("%s: %v", code, err)
+		}
+	}
+	// A NO without a code.
+	server.Refuse("")
+	login.Password = "nope"
+	if _, err := dialer.Connect(t.Context(), login); !errors.Is(err, ErrSignIn) {
+		t.Errorf("without a code: %v", err)
 	}
 }

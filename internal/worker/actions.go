@@ -20,6 +20,9 @@ const actionsPerConnection = 500
 
 type claim = sqlcgen.ClaimActionRow
 
+// errUnreachable ends the work on one mailbox, after its actions were paused.
+var errUnreachable = errors.New("the mailbox cannot be reached")
+
 func (w *Worker) claimAction(ctx context.Context, mailboxID *uuid.UUID) (claim, bool, error) {
 	now := w.Now()
 	claimed, err := sqlcgen.New(w.Pool).ClaimAction(ctx, sqlcgen.ClaimActionParams{Now: now, LeaseUntil: now.Add(actionLease), Mailbox: mailboxID})
@@ -30,7 +33,8 @@ func (w *Worker) claimAction(ctx context.Context, mailboxID *uuid.UUID) (claim, 
 }
 
 // ActNext claims the next confirmed action and carries it out, together with the other confirmed
-// actions of the same mailbox. It reports false when there is none.
+// actions of the same mailbox. It reports false when there is none. A server that cannot be reached
+// pauses the actions of its mailbox, so they do not hold up those of other mailboxes.
 func (w *Worker) ActNext(ctx context.Context) (bool, error) {
 	c, ok, err := w.claimAction(ctx, nil)
 	if err != nil || !ok {
@@ -44,17 +48,21 @@ func (w *Worker) ActNext(ctx context.Context) (bool, error) {
 		return true, w.finish(ctx, c, "failed", "sign_in_failed", nil)
 	}
 	session, err := w.connect(ctx, box)
+	if errors.Is(err, errPasswordChanged) {
+		// The action stays confirmed and is tried again when its lease ends.
+		return true, nil
+	}
 	var inbox mailbox.Inbox
 	if err == nil {
 		defer session.Close()
 		inbox, err = session.SelectInbox(false)
 	}
 	if err != nil {
-		return true, w.give(ctx, c, err)
+		return true, reached(w.give(ctx, c, err))
 	}
 	for n := 1; ; n++ {
 		if err := w.act(ctx, session, inbox, box, c); err != nil {
-			return true, err
+			return true, reached(err)
 		}
 		if n == actionsPerConnection || ctx.Err() != nil {
 			return true, nil
@@ -65,20 +73,36 @@ func (w *Worker) ActNext(ctx context.Context) (bool, error) {
 	}
 }
 
-// give ends an action that could not be tried. A server that cannot be reached is tried again when
-// the lease ends, up to maxAttempts times.
+// reached drops errUnreachable, which is handled and no failure of the server.
+func reached(err error) error {
+	if errors.Is(err, errUnreachable) {
+		return nil
+	}
+	return err
+}
+
+// give ends an action that could not be tried. A server that cannot be reached pauses the whole
+// mailbox and gives errUnreachable. Only the action that was tried uses up one of its maxAttempts.
 func (w *Worker) give(ctx context.Context, c claim, cause error) error {
 	code := mailbox.Code(cause)
 	if errors.Is(cause, mailbox.ErrConnect) {
 		var attempts int32
+		until := w.Now().Add(actionLease)
 		err := db.InUserTx(ctx, w.Pool, c.UserID, func(q *sqlcgen.Queries) error {
+			if err := q.PauseMailboxActions(ctx, sqlcgen.PauseMailboxActionsParams{UserID: c.UserID, ID: c.MailboxID, Until: &until}); err != nil {
+				return err
+			}
 			a, err := q.GetAction(ctx, sqlcgen.GetActionParams{UserID: c.UserID, ID: c.ID})
 			attempts = a.Attempts
 			return err
 		})
-		if err != nil || attempts < maxAttempts {
+		if err == nil && attempts >= maxAttempts {
+			err = w.finish(ctx, c, "failed", code, nil)
+		}
+		if err != nil {
 			return err
 		}
+		return errUnreachable
 	}
 	return w.finish(ctx, c, "failed", code, nil)
 }

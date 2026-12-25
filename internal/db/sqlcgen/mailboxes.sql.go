@@ -76,33 +76,29 @@ func (q *Queries) DeleteMailbox(ctx context.Context, arg DeleteMailboxParams) (i
 	return result.RowsAffected(), nil
 }
 
-const deleteMailboxes = `-- name: DeleteMailboxes :exec
-DELETE FROM mailboxes WHERE user_id = $1
-`
-
-func (q *Queries) DeleteMailboxes(ctx context.Context, userID uuid.UUID) error {
-	_, err := q.db.Exec(ctx, deleteMailboxes, userID)
-	return err
-}
-
-const failMailboxSignIn = `-- name: FailMailboxSignIn :exec
+const failMailboxSignIn = `-- name: FailMailboxSignIn :execrows
 UPDATE mailboxes SET state = 'sign_in_failed', error_code = 'sign_in_failed', lease_expires_at = NULL, updated_at = now()
-WHERE user_id = $1 AND id = $2
+WHERE user_id = $1 AND id = $2 AND password = $3
 `
 
 type FailMailboxSignInParams struct {
-	UserID uuid.UUID
-	ID     uuid.UUID
+	UserID   uuid.UUID
+	ID       uuid.UUID
+	Password []byte
 }
 
-func (q *Queries) FailMailboxSignIn(ctx context.Context, arg FailMailboxSignInParams) error {
-	_, err := q.db.Exec(ctx, failMailboxSignIn, arg.UserID, arg.ID)
-	return err
+// Only while the stored password is the one that was refused: the person may have entered a new one.
+func (q *Queries) FailMailboxSignIn(ctx context.Context, arg FailMailboxSignInParams) (int64, error) {
+	result, err := q.db.Exec(ctx, failMailboxSignIn, arg.UserID, arg.ID, arg.Password)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const getMailbox = `-- name: GetMailbox :one
 SELECT id, user_id, name, host, port, security, username, password, key_id, state, archive_folder, proposal_folders, move_supported,
-       uid_validity, last_uid, next_sync_at, lease_expires_at, last_synced_at, error_code, created_at, updated_at
+       uid_validity, last_uid, next_sync_at, lease_expires_at, last_synced_at, actions_paused_until, error_code, created_at, updated_at
 FROM mailboxes WHERE user_id = $1 AND id = $2
 `
 
@@ -133,6 +129,7 @@ func (q *Queries) GetMailbox(ctx context.Context, arg GetMailboxParams) (Mailbox
 		&i.NextSyncAt,
 		&i.LeaseExpiresAt,
 		&i.LastSyncedAt,
+		&i.ActionsPausedUntil,
 		&i.ErrorCode,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -180,7 +177,7 @@ func (q *Queries) InsertMailbox(ctx context.Context, arg InsertMailboxParams) er
 
 const listMailboxes = `-- name: ListMailboxes :many
 SELECT id, user_id, name, host, port, security, username, password, key_id, state, archive_folder, proposal_folders, move_supported,
-       uid_validity, last_uid, next_sync_at, lease_expires_at, last_synced_at, error_code, created_at, updated_at
+       uid_validity, last_uid, next_sync_at, lease_expires_at, last_synced_at, actions_paused_until, error_code, created_at, updated_at
 FROM mailboxes WHERE user_id = $1 ORDER BY id LIMIT 100
 `
 
@@ -212,6 +209,7 @@ func (q *Queries) ListMailboxes(ctx context.Context, userID uuid.UUID) ([]Mailbo
 			&i.NextSyncAt,
 			&i.LeaseExpiresAt,
 			&i.LastSyncedAt,
+			&i.ActionsPausedUntil,
 			&i.ErrorCode,
 			&i.CreatedAt,
 			&i.UpdatedAt,
@@ -224,6 +222,21 @@ func (q *Queries) ListMailboxes(ctx context.Context, userID uuid.UUID) ([]Mailbo
 		return nil, err
 	}
 	return items, nil
+}
+
+const pauseMailboxActions = `-- name: PauseMailboxActions :exec
+UPDATE mailboxes SET actions_paused_until = $1, updated_at = now() WHERE user_id = $2 AND id = $3
+`
+
+type PauseMailboxActionsParams struct {
+	Until  *time.Time
+	UserID uuid.UUID
+	ID     uuid.UUID
+}
+
+func (q *Queries) PauseMailboxActions(ctx context.Context, arg PauseMailboxActionsParams) error {
+	_, err := q.db.Exec(ctx, pauseMailboxActions, arg.Until, arg.UserID, arg.ID)
+	return err
 }
 
 const releaseMailbox = `-- name: ReleaseMailbox :exec

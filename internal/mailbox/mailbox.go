@@ -39,10 +39,13 @@ var (
 	ErrFailed         = errors.New("the server refused the command")
 )
 
+// CodeInternal is the code of an error that is not one of this package.
+const CodeInternal = "internal"
+
 // Code is the stable code of an error of this package.
 func Code(err error) string {
 	for code, target := range map[string]error{
-		"host_not_allowed": ErrHostNotAllowed, "tls_failed": ErrTLS, "sign_in_failed": ErrSignIn,
+		"connect_failed": ErrConnect, "host_not_allowed": ErrHostNotAllowed, "tls_failed": ErrTLS, "sign_in_failed": ErrSignIn,
 		"inbox_unavailable": ErrInbox, "message_gone": ErrGone, "move_not_supported": ErrMoveMissing,
 		"mailbox_unavailable": ErrFailed,
 	} {
@@ -50,7 +53,7 @@ func Code(err error) string {
 			return code
 		}
 	}
-	return "connect_failed"
+	return CodeInternal
 }
 
 // The ways to encrypt a connection.
@@ -80,6 +83,13 @@ type Dialer struct {
 	Resolver Resolver
 	// DialPort replaces the port in tests.
 	DialPort func(port int) int
+}
+
+// notThePassword are the codes of a refused sign-in that have another cause than the password
+// (RFC 5530), for example too many connections.
+var notThePassword = []imap.ResponseCode{
+	imap.ResponseCodeUnavailable, imap.ResponseCodeLimit, imap.ResponseCodeInUse,
+	imap.ResponseCodeServerBug, imap.ResponseCodeContactAdmin,
 }
 
 // Session is one signed-in connection. It is not safe for concurrent use.
@@ -152,7 +162,7 @@ func (d *Dialer) Connect(ctx context.Context, l Login) (*Session, error) {
 	if err := client.Login(l.Username, l.Password.Reveal()).Wait(); err != nil {
 		_ = client.Close()
 		var refusal *imap.Error
-		if errors.As(err, &refusal) && refusal.Type == imap.StatusResponseTypeNo && refusal.Code != imap.ResponseCodeUnavailable {
+		if errors.As(err, &refusal) && refusal.Type == imap.StatusResponseTypeNo && !slices.Contains(notThePassword, refusal.Code) {
 			return nil, ErrSignIn
 		}
 		return nil, ErrConnect

@@ -58,6 +58,30 @@ type Server struct {
 
 	mu      sync.Mutex
 	folders []string
+	refusal imap.ResponseCode
+	onLogin func()
+	moves   int // Moves left before the connection drops, 0 for no drop.
+}
+
+// Refuse answers every sign-in with NO and the code, until the code is "".
+func (s *Server) Refuse(code imap.ResponseCode) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.refusal = code
+}
+
+// OnLogin runs f while the next sign-in waits for its answer.
+func (s *Server) OnLogin(f func()) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.onLogin = f
+}
+
+// DropAtMove cuts the connection instead of the n-th MOVE from now, once.
+func (s *Server) DropAtMove(n int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.moves = n
 }
 
 // The folders every account starts with.
@@ -117,8 +141,8 @@ func Start(o Options) (*Server, error) {
 	}
 	config := &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12}
 	options := &imapserver.Options{
-		NewSession: func(*imapserver.Conn) (imapserver.Session, *imapserver.GreetingData, error) {
-			return &session{stub: s}, nil, nil
+		NewSession: func(conn *imapserver.Conn) (imapserver.Session, *imapserver.GreetingData, error) {
+			return &session{stub: s, conn: conn}, nil, nil
 		},
 		Caps:   caps,
 		Logger: log.New(io.Discard, "", 0),
@@ -209,6 +233,21 @@ func (l literal) Size() int64 { return l.Reader.Size() }
 type session struct {
 	*imapmemserver.UserSession
 	stub *Server
+	conn *imapserver.Conn
+}
+
+// Move implements imapserver.SessionMove.
+func (s *session) Move(w *imapserver.MoveWriter, numSet imap.NumSet, dest string) error {
+	s.stub.mu.Lock()
+	drop := s.stub.moves == 1
+	if s.stub.moves > 0 {
+		s.stub.moves--
+	}
+	s.stub.mu.Unlock()
+	if drop {
+		return s.conn.NetConn().Close()
+	}
+	return s.UserSession.Move(w, numSet, dest)
 }
 
 // Close implements imapserver.Session, also for a connection that never signed in.
@@ -222,7 +261,18 @@ func (s *session) Close() error {
 // Login implements imapserver.Session.
 func (s *session) Login(username, password string) error {
 	s.stub.Logins.Add(1)
-	if !strings.EqualFold(username, s.stub.options.Username) || password != s.stub.password.Load() {
+	s.stub.mu.Lock()
+	refusal, hook := s.stub.refusal, s.stub.onLogin
+	s.stub.onLogin = nil
+	s.stub.mu.Unlock()
+	valid := password == s.stub.password.Load()
+	if hook != nil {
+		hook()
+	}
+	if refusal != "" {
+		return &imap.Error{Type: imap.StatusResponseTypeNo, Code: refusal, Text: "refused"}
+	}
+	if !strings.EqualFold(username, s.stub.options.Username) || !valid {
 		return imapserver.ErrAuthFailed
 	}
 	s.UserSession = imapmemserver.NewUserSession(s.stub.user)

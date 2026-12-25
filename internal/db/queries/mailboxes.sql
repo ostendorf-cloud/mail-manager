@@ -9,12 +9,12 @@ VALUES (@id, @user_id, @name, @host, @port, @security, @username, @password, @ke
 
 -- name: ListMailboxes :many
 SELECT id, user_id, name, host, port, security, username, password, key_id, state, archive_folder, proposal_folders, move_supported,
-       uid_validity, last_uid, next_sync_at, lease_expires_at, last_synced_at, error_code, created_at, updated_at
+       uid_validity, last_uid, next_sync_at, lease_expires_at, last_synced_at, actions_paused_until, error_code, created_at, updated_at
 FROM mailboxes WHERE user_id = @user_id ORDER BY id LIMIT 100;
 
 -- name: GetMailbox :one
 SELECT id, user_id, name, host, port, security, username, password, key_id, state, archive_folder, proposal_folders, move_supported,
-       uid_validity, last_uid, next_sync_at, lease_expires_at, last_synced_at, error_code, created_at, updated_at
+       uid_validity, last_uid, next_sync_at, lease_expires_at, last_synced_at, actions_paused_until, error_code, created_at, updated_at
 FROM mailboxes WHERE user_id = @user_id AND id = @id;
 
 -- name: UpdateMailboxSettings :execrows
@@ -28,9 +28,6 @@ WHERE user_id = @user_id AND id = @id;
 
 -- name: DeleteMailbox :execrows
 DELETE FROM mailboxes WHERE user_id = @user_id AND id = @id;
-
--- name: DeleteMailboxes :exec
-DELETE FROM mailboxes WHERE user_id = @user_id;
 
 -- name: SyncMailboxNow :execrows
 UPDATE mailboxes SET next_sync_at = @now, updated_at = now()
@@ -52,9 +49,13 @@ UPDATE mailboxes SET lease_expires_at = NULL,
        error_code = @error_code, updated_at = now()
 WHERE user_id = @user_id AND id = @id;
 
--- name: FailMailboxSignIn :exec
+-- name: FailMailboxSignIn :execrows
+-- Only while the stored password is the one that was refused: the person may have entered a new one.
 UPDATE mailboxes SET state = 'sign_in_failed', error_code = 'sign_in_failed', lease_expires_at = NULL, updated_at = now()
-WHERE user_id = @user_id AND id = @id;
+WHERE user_id = @user_id AND id = @id AND password = @password;
+
+-- name: PauseMailboxActions :exec
+UPDATE mailboxes SET actions_paused_until = @until, updated_at = now() WHERE user_id = @user_id AND id = @id;
 
 -- name: ClaimMailbox :many
 SELECT id::uuid AS id, user_id::uuid AS user_id FROM mail_manager_claim_mailbox(@now::timestamptz, @lease_until::timestamptz);

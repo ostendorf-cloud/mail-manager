@@ -39,27 +39,28 @@ type LoginAttempt struct {
 }
 
 type Mailbox struct {
-	ID              uuid.UUID
-	UserID          uuid.UUID
-	Name            string
-	Host            string
-	Port            int32
-	Security        string
-	Username        string
-	Password        []byte
-	KeyID           string
-	State           string
-	ArchiveFolder   *string
-	ProposalFolders []string
-	MoveSupported   bool
-	UidValidity     int64
-	LastUid         int64
-	NextSyncAt      time.Time
-	LeaseExpiresAt  *time.Time
-	LastSyncedAt    *time.Time
-	ErrorCode       *string
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
+	ID                 uuid.UUID
+	UserID             uuid.UUID
+	Name               string
+	Host               string
+	Port               int32
+	Security           string
+	Username           string
+	Password           []byte
+	KeyID              string
+	State              string
+	ArchiveFolder      *string
+	ProposalFolders    []string
+	MoveSupported      bool
+	UidValidity        int64
+	LastUid            int64
+	NextSyncAt         time.Time
+	LeaseExpiresAt     *time.Time
+	LastSyncedAt       *time.Time
+	ActionsPausedUntil *time.Time
+	ErrorCode          *string
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
 }
 
 type Message struct {

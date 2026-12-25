@@ -451,7 +451,8 @@ func (a *api) live(ctx context.Context, box sqlcgen.Mailbox) (*mailbox.Session, 
 	})
 	if errors.Is(err, mailbox.ErrSignIn) {
 		if err := a.tx(ctx, func(q *sqlcgen.Queries) error {
-			return q.FailMailboxSignIn(ctx, sqlcgen.FailMailboxSignInParams{UserID: box.UserID, ID: box.ID})
+			_, err := q.FailMailboxSignIn(ctx, sqlcgen.FailMailboxSignInParams{UserID: box.UserID, ID: box.ID, Password: box.Password})
+			return err
 		}); err != nil {
 			return nil, err
 		}

@@ -7,6 +7,12 @@ VALUES (@id, @user_id, @mailbox_id, @uid_validity, @uid, @message_id_hash, @send
     @subject, @received_at, @seen, @list_id, @github_reason, @automated, @state, @category, @created_at)
 ON CONFLICT (mailbox_id, uid_validity, uid) DO NOTHING;
 
+-- name: ListStoredUIDs :many
+-- Which of the UIDs of one batch are stored already.
+SELECT uid FROM messages
+WHERE user_id = @user_id AND mailbox_id = @mailbox_id AND uid_validity = @uid_validity AND uid = ANY(@uids::bigint[])
+ORDER BY uid LIMIT 1000;
+
 -- name: MoveMessageToUID :execrows
 -- After a change of UIDVALIDITY a known message gets its new UID. One message takes one new UID.
 UPDATE messages SET uid_validity = @uid_validity, uid = @uid, in_inbox = true, updated_at = now()
@@ -64,11 +70,6 @@ WHERE user_id = @user_id AND id = @id AND state = 'pending';
 -- name: SaveProviderError :exec
 UPDATE messages SET provider_errors = provider_errors + 1, retry_at = @retry_at, updated_at = now()
 WHERE user_id = @user_id AND id = @id;
-
--- name: NextRetry :one
-SELECT retry_at FROM messages
-WHERE user_id = @user_id AND mailbox_id = @mailbox_id AND state = 'pending' AND in_inbox AND retry_at IS NOT NULL
-ORDER BY retry_at LIMIT 1;
 
 -- name: CountDay :many
 SELECT (CASE WHEN m.state IN ('pending', 'failed') THEN 'not_summarized' ELSE m.category END)::text AS category,

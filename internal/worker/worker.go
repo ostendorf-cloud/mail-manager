@@ -74,6 +74,9 @@ func New(o Options) *Worker {
 	return &Worker{o}
 }
 
+// errPasswordChanged says that the person stored a new password while the old one was tried.
+var errPasswordChanged = errors.New("the password changed during the sign-in")
+
 // Password is the context that binds a sealed mailbox password to its row.
 func Password(mailboxID uuid.UUID) string { return "mailbox " + mailboxID.String() }
 
@@ -149,7 +152,7 @@ func (w *Worker) load(ctx context.Context, userID, mailboxID uuid.UUID) (sqlcgen
 
 // connect signs in with the stored password. A refused password is not tried again: the mailbox
 // waits until the person enters it anew, because repeated wrong sign-ins could lock out the address
-// of this server.
+// of this server. When the person did that meanwhile, it returns errPasswordChanged.
 func (w *Worker) connect(ctx context.Context, box sqlcgen.Mailbox) (*mailbox.Session, error) {
 	password, err := w.Cipher.Open(box.Password, box.KeyID, Password(box.ID))
 	if err != nil {
@@ -159,10 +162,14 @@ func (w *Worker) connect(ctx context.Context, box sqlcgen.Mailbox) (*mailbox.Ses
 		Host: box.Host, Port: int(box.Port), Security: box.Security, Username: box.Username, Password: password,
 	})
 	if errors.Is(err, mailbox.ErrSignIn) {
-		if failErr := db.InUserTx(ctx, w.Pool, box.UserID, func(q *sqlcgen.Queries) error {
-			return q.FailMailboxSignIn(ctx, sqlcgen.FailMailboxSignInParams{UserID: box.UserID, ID: box.ID})
-		}); failErr != nil {
+		failed, failErr := db.InUser(ctx, w.Pool, box.UserID, func(q *sqlcgen.Queries) (int64, error) {
+			return q.FailMailboxSignIn(ctx, sqlcgen.FailMailboxSignInParams{UserID: box.UserID, ID: box.ID, Password: box.Password})
+		})
+		if failErr != nil {
 			return nil, failErr
+		}
+		if failed == 0 {
+			return nil, errPasswordChanged
 		}
 		w.publish(ctx, box.UserID, events.Mailboxes)
 	}

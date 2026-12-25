@@ -69,6 +69,8 @@ CREATE TABLE mailboxes (
     next_sync_at     timestamptz NOT NULL DEFAULT now(),
     lease_expires_at timestamptz,
     last_synced_at   timestamptz,
+    -- Until then no action is carried out here, because the server could not be reached.
+    actions_paused_until timestamptz,
     error_code       text CHECK (char_length(error_code) <= 64),
     created_at       timestamptz NOT NULL DEFAULT now(),
     updated_at       timestamptz NOT NULL DEFAULT now(),
@@ -182,8 +184,10 @@ AS $$
     WITH next AS (
         SELECT a.id, m.mailbox_id FROM public.actions a
           JOIN public.messages m ON m.id = a.message_id AND m.user_id = a.user_id
+          JOIN public.mailboxes b ON b.id = m.mailbox_id AND b.user_id = a.user_id
          WHERE a.state = 'confirmed' AND (a.lease_expires_at IS NULL OR a.lease_expires_at < p_now)
            AND (p_mailbox IS NULL OR m.mailbox_id = p_mailbox)
+           AND (b.actions_paused_until IS NULL OR b.actions_paused_until <= p_now)
          ORDER BY a.decided_at, a.id
          LIMIT 1
            FOR UPDATE OF a SKIP LOCKED
