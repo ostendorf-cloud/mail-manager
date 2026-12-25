@@ -20,6 +20,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/emersion/go-imap/v2"
 	"github.com/emersion/go-imap/v2/imapclient"
@@ -97,6 +98,7 @@ var notThePassword = []imap.ResponseCode{
 type Session struct {
 	client  *imapclient.Client
 	conn    net.Conn
+	meter   *meter
 	timeout time.Duration
 	stop    func() bool
 }
@@ -137,27 +139,30 @@ func (d *Dialer) Connect(ctx context.Context, l Login) (*Session, error) {
 	defer abort()
 
 	config := &tls.Config{ServerName: l.Host, RootCAs: d.Roots, MinVersion: tls.VersionTLS12}
-	options := &imapclient.Options{TLSConfig: config, WordDecoder: &mime.WordDecoder{CharsetReader: charset.Reader}}
-	var client *imapclient.Client
+	var secure net.Conn
 	switch l.Security {
 	case SecurityTLS:
-		secure := tls.Client(conn, config)
-		if err := secure.HandshakeContext(setup); err != nil {
-			_ = conn.Close()
-			return nil, tlsError(err)
+		direct := tls.Client(conn, config)
+		if err = direct.HandshakeContext(setup); err != nil {
+			err = tlsError(err)
 		}
-		client = imapclient.New(secure, options)
-		err = client.WaitGreeting()
+		secure = direct
 	case SecurityStartTLS:
-		client, err = imapclient.NewStartTLS(conn, options)
+		var upgraded *tls.Conn
+		if upgraded, err = startTLS(setup, conn, config); err == nil {
+			secure = &greeted{Conn: upgraded, greeting: strings.NewReader("* OK ready\r\n")}
+		}
 	default:
 		err = ErrTLS
 	}
 	if err != nil {
 		_ = conn.Close()
-		if l.Security == SecurityStartTLS {
-			return nil, tlsError(err)
-		}
+		return nil, err
+	}
+	limit := &meter{Conn: secure, left: controlBytes}
+	client := imapclient.New(limit, &imapclient.Options{WordDecoder: &mime.WordDecoder{CharsetReader: charset.Reader}})
+	if err := client.WaitGreeting(); err != nil {
+		_ = conn.Close()
 		return nil, ErrConnect
 	}
 	if err := client.Login(l.Username, l.Password.Reveal()).Wait(); err != nil {
@@ -168,7 +173,7 @@ func (d *Dialer) Connect(ctx context.Context, l Login) (*Session, error) {
 		}
 		return nil, ErrConnect
 	}
-	s := &Session{client: client, conn: conn, timeout: timeout}
+	s := &Session{client: client, conn: conn, meter: limit, timeout: timeout}
 	s.stop = context.AfterFunc(ctx, func() { _ = conn.Close() })
 	return s, nil
 }
@@ -184,14 +189,19 @@ func tlsError(err error) error {
 	return ErrConnect
 }
 
-// deadline closes the connection when a command takes too long. Call the result when it is done.
-func (s *Session) deadline() func() {
+// begin bounds the next command: it may receive limit bytes, and the connection closes when it takes
+// too long. Call the result when it is done.
+func (s *Session) begin(limit int) func() {
+	s.meter.allow(limit)
 	timer := time.AfterFunc(s.timeout, func() { _ = s.conn.Close() })
 	return func() { timer.Stop() }
 }
 
 // wrap turns an error of the library into one of this package.
-func wrap(err error) error {
+func (s *Session) wrap(err error) error {
+	if s.meter.tooMuch() {
+		return ErrTooMuch
+	}
 	var refusal *imap.Error
 	if errors.As(err, &refusal) {
 		return ErrFailed
@@ -201,7 +211,7 @@ func wrap(err error) error {
 
 // Close signs out.
 func (s *Session) Close() {
-	done := s.deadline()
+	done := s.begin(controlBytes)
 	defer done()
 	_ = s.client.Logout().Wait()
 	_ = s.client.Close()
@@ -210,7 +220,7 @@ func (s *Session) Close() {
 
 // MoveSupported reports the extension MOVE.
 func (s *Session) MoveSupported() bool {
-	defer s.deadline()()
+	defer s.begin(controlBytes)()
 	return s.client.Caps().Has(imap.CapMove)
 }
 
@@ -223,22 +233,29 @@ type Folder struct {
 
 // Folders lists the folders a mail can be moved to.
 func (s *Session) Folders() ([]Folder, error) {
-	defer s.deadline()()
+	defer s.begin(folderBytes)()
 	var options *imap.ListOptions
 	if caps := s.client.Caps(); caps.Has(imap.CapSpecialUse) && caps.Has(imap.CapListExtended) {
 		options = &imap.ListOptions{ReturnSpecialUse: true}
 	}
-	list, err := s.client.List("", "*", options).Collect()
-	if err != nil {
-		return nil, wrap(err)
-	}
+	command := s.client.List("", "*", options)
 	folders := []Folder{}
-	for _, l := range list {
+	for l := command.Next(); l != nil; l = command.Next() {
 		if strings.EqualFold(l.Mailbox, "INBOX") || slices.Contains(l.Attrs, imap.MailboxAttrNoSelect) ||
-			slices.Contains(l.Attrs, imap.MailboxAttrNonExistent) {
+			slices.Contains(l.Attrs, imap.MailboxAttrNonExistent) || utf8.RuneCountInString(l.Mailbox) > maxFolderName {
 			continue
 		}
-		folders = append(folders, Folder{Name: l.Mailbox, Archive: slices.Contains(l.Attrs, imap.MailboxAttrArchive)})
+		archive := slices.Contains(l.Attrs, imap.MailboxAttrArchive)
+		// The archive folder is kept also when it comes late.
+		if len(folders) < maxFolders || archive {
+			folders = append(folders, Folder{Name: l.Mailbox, Archive: archive})
+		}
+		if len(folders) > 2*maxFolders {
+			break
+		}
+	}
+	if err := command.Close(); err != nil {
+		return nil, s.wrap(err)
 	}
 	slices.SortFunc(folders, func(a, b Folder) int { return strings.Compare(a.Name, b.Name) })
 	return folders, nil
@@ -253,14 +270,13 @@ type Inbox struct {
 
 // SelectInbox opens the inbox. Reading opens it read-only.
 func (s *Session) SelectInbox(readOnly bool) (Inbox, error) {
-	defer s.deadline()()
+	defer s.begin(controlBytes)()
 	data, err := s.client.Select("INBOX", &imap.SelectOptions{ReadOnly: readOnly}).Wait()
 	if err != nil {
-		var refusal *imap.Error
-		if errors.As(err, &refusal) {
+		if err = s.wrap(err); errors.Is(err, ErrFailed) {
 			return Inbox{}, ErrInbox
 		}
-		return Inbox{}, ErrConnect
+		return Inbox{}, err
 	}
 	return Inbox{UIDValidity: data.UIDValidity, UIDNext: uint32(data.UIDNext)}, nil
 }
@@ -283,15 +299,32 @@ func (s *Session) SearchAbove(last uint32) ([]uint32, error) {
 }
 
 func (s *Session) search(criteria *imap.SearchCriteria) ([]uint32, error) {
-	defer s.deadline()()
+	defer s.begin(inboxBytes)()
 	data, err := s.client.UIDSearch(criteria, nil).Wait()
 	if err != nil {
-		return nil, wrap(err)
+		return nil, s.wrap(err)
 	}
-	found := data.AllUIDs()
-	uids := make([]uint32, 0, len(found))
-	for _, u := range found {
-		uids = append(uids, uint32(u))
+	set, _ := data.All.(imap.UIDSet)
+	return expand(set)
+}
+
+// expand lists the UIDs of an answer. It counts them first, and refuses "*", which the library
+// cannot list.
+func expand(set imap.UIDSet) ([]uint32, error) {
+	count := uint64(0)
+	for _, r := range set {
+		if r.Start == 0 || r.Stop < r.Start {
+			return nil, ErrFailed
+		}
+		if count += uint64(r.Stop-r.Start) + 1; count > maxUIDs {
+			return nil, ErrTooMuch
+		}
+	}
+	uids := make([]uint32, 0, count)
+	for _, r := range set {
+		for u := uint64(r.Start); u <= uint64(r.Stop); u++ {
+			uids = append(uids, uint32(u)) //nolint:gosec // At most the UID r.Stop.
+		}
 	}
 	slices.Sort(uids)
 	return uids, nil
@@ -299,19 +332,24 @@ func (s *Session) search(criteria *imap.SearchCriteria) ([]uint32, error) {
 
 // Seen returns every mail of the inbox with whether it is read.
 func (s *Session) Seen() (map[uint32]bool, error) {
-	defer s.deadline()()
+	defer s.begin(inboxBytes)()
 	out := map[uint32]bool{}
 	if m := s.client.Mailbox(); m != nil && m.NumMessages == 0 {
 		return out, nil
 	}
 	var all imap.UIDSet
 	all.AddRange(1, 0)
-	messages, err := s.client.Fetch(all, &imap.FetchOptions{UID: true, Flags: true}).Collect()
-	if err != nil {
-		return nil, wrap(err)
-	}
-	for _, m := range messages {
+	// One mail at a time, so only the two values of each are kept.
+	command := s.client.Fetch(all, &imap.FetchOptions{UID: true, Flags: true})
+	for data := command.Next(); data != nil; data = command.Next() {
+		m, err := data.Collect()
+		if err != nil {
+			break
+		}
 		out[uint32(m.UID)] = slices.Contains(m.Flags, imap.FlagSeen)
+	}
+	if err := command.Close(); err != nil {
+		return nil, s.wrap(err)
 	}
 	return out, nil
 }
@@ -342,19 +380,26 @@ func (s *Session) Headers(uids []uint32) ([]Header, error) {
 	if len(uids) == 0 {
 		return nil, nil
 	}
-	defer s.deadline()()
-	messages, err := s.client.Fetch(uidSet(uids), &imap.FetchOptions{
+	defer s.begin(headerBytes)()
+	command := s.client.Fetch(uidSet(uids), &imap.FetchOptions{
 		UID: true, Flags: true, Envelope: true, InternalDate: true,
 		BodySection: []*imap.FetchItemBodySection{headerSection},
-	}).Collect()
-	if err != nil {
-		return nil, wrap(err)
+	})
+	asked := make(map[uint32]bool, len(uids))
+	for _, u := range uids {
+		asked[u] = true
 	}
-	out := make([]Header, 0, len(messages))
-	for _, m := range messages {
-		if m.Envelope == nil {
+	out := make([]Header, 0, len(uids))
+	for data := command.Next(); data != nil; data = command.Next() {
+		m, err := data.Collect()
+		if err != nil {
+			break
+		}
+		// Only what was asked for, and each once, so an answer cannot grow the result.
+		if m.Envelope == nil || !asked[uint32(m.UID)] {
 			continue
 		}
+		delete(asked, uint32(m.UID))
 		h := Header{
 			UID: uint32(m.UID), MessageIDHash: identity(m.Envelope), Subject: clean(m.Envelope.Subject, 500),
 			ReceivedAt: m.InternalDate.UTC(), Seen: slices.Contains(m.Flags, imap.FlagSeen),
@@ -366,6 +411,9 @@ func (s *Session) Headers(uids []uint32) ([]Header, error) {
 		}
 		readKind(&h, m.FindBodySection(headerSection))
 		out = append(out, h)
+	}
+	if err := command.Close(); err != nil {
+		return nil, s.wrap(err)
 	}
 	return out, nil
 }
@@ -408,12 +456,12 @@ func (s *Session) Verify(uid uint32, hash []byte) error {
 
 // MarkRead adds the flag \Seen. The inbox is open for writing.
 func (s *Session) MarkRead(uid uint32) error {
-	defer s.deadline()()
+	defer s.begin(controlBytes)()
 	err := s.client.Store(uidSet([]uint32{uid}), &imap.StoreFlags{
 		Op: imap.StoreFlagsAdd, Silent: true, Flags: []imap.Flag{imap.FlagSeen},
 	}, nil).Close()
 	if err != nil {
-		return wrap(err)
+		return s.wrap(err)
 	}
 	return nil
 }
@@ -425,9 +473,9 @@ func (s *Session) Move(uid uint32, folder string) error {
 	if !s.MoveSupported() {
 		return ErrMoveMissing
 	}
-	defer s.deadline()()
+	defer s.begin(controlBytes)()
 	if _, err := s.client.Move(uidSet([]uint32{uid}), folder).Wait(); err != nil {
-		return wrap(err)
+		return s.wrap(err)
 	}
 	return nil
 }

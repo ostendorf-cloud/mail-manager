@@ -68,6 +68,15 @@ func (w *Worker) summarize(ctx context.Context, session *mailbox.Session, box sq
 			// The next look marks it as gone.
 			continue
 		}
+		if errors.Is(err, mailbox.ErrTooMuch) {
+			// The answer for this mail is too large. It counts as tried, so it does not stop the
+			// others for good. The connection is closed, so the next run goes on.
+			w.Logger.WarnContext(ctx, "a mail is too large to read", "mailbox_id", box.ID)
+			if err := w.unusable(ctx, box.UserID, m.ID); err != nil {
+				return false, nil, err
+			}
+			return true, nil, nil
+		}
 		if err != nil {
 			break
 		}

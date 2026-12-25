@@ -3,9 +3,11 @@
 package httpserver_test
 
 import (
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/ostendorf-cloud/mail-manager/internal/mailstub"
 )
@@ -96,4 +98,34 @@ func TestSameMailAfterANewUIDValidity(t *testing.T) {
 		t.Errorf("%d rows, %d in the inbox", rows, inbox)
 	}
 	c.call(http.MethodGet, "/v1/messages/"+c.messages()["Contract"].Id.String()+"/content", nil, http.StatusOK, nil)
+}
+
+// A mail that nests its parts deeper than is read is given up, and the others are summarized.
+func TestMailThatNestsTooDeep(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, options{})
+	c := e.signIn(ada)
+	e.deliver("1", "One", "1")
+	var nested strings.Builder
+	nested.WriteString("From: x@example.net\nSubject: Deep\nMessage-ID: <deep@example.net>\n")
+	for i := range 150 {
+		_, _ = fmt.Fprintf(&nested, "Content-Type: multipart/mixed; boundary=b%d\n\n--b%d\n", i, i)
+	}
+	nested.WriteString("Content-Type: text/plain\n\nbottom\n")
+	for i := 149; i >= 0; i-- {
+		_, _ = fmt.Fprintf(&nested, "--b%d--\n", i)
+	}
+	// The newest personal mail is asked about first.
+	e.clock.Advance(time.Minute)
+	if _, err := e.mail.Append(mailstub.Inbox, []byte(nested.String()), e.clock.Now()); err != nil {
+		t.Fatal(err)
+	}
+	c.connectMailbox()
+	e.drain()
+	if n := e.count("SELECT count(*) FROM messages WHERE subject = 'Deep' AND state = 'failed'"); n != 1 {
+		t.Errorf("the deep mail is not given up: %s", e.logs)
+	}
+	if n := e.count("SELECT count(*) FROM messages WHERE subject = 'One' AND state = 'summarized'"); n != 1 {
+		t.Errorf("the other mail is not summarized: %s", e.logs)
+	}
 }

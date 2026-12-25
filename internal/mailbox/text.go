@@ -60,11 +60,11 @@ func findText(structure imap.BodyStructure) (textPart, bool) {
 // Text reads at most 64 KiB of the text of a mail as plain text, without marking it as read.
 // Attachments are never fetched. truncated says that there is more.
 func (s *Session) Text(uid uint32) (text string, truncated bool, err error) {
-	defer s.deadline()()
+	defer s.begin(textBytes)()
 	set := uidSet([]uint32{uid})
 	found, err := s.client.Fetch(set, &imap.FetchOptions{UID: true, BodyStructure: &imap.FetchItemBodyStructure{Extended: true}}).Collect()
 	if err != nil {
-		return "", false, wrap(err)
+		return "", false, s.wrap(err)
 	}
 	if len(found) != 1 || found[0].BodyStructure == nil {
 		return "", false, ErrGone
@@ -73,20 +73,26 @@ func (s *Session) Text(uid uint32) (text string, truncated bool, err error) {
 	if !ok {
 		return "", false, nil
 	}
+	s.meter.allow(textBytes)
 	section := &imap.FetchItemBodySection{Part: part.path, Peek: true, Partial: &imap.SectionPartial{Size: maxTextBytes}}
 	messages, err := s.client.Fetch(set, &imap.FetchOptions{UID: true, BodySection: []*imap.FetchItemBodySection{section}}).Collect()
 	if err != nil {
-		return "", false, wrap(err)
+		return "", false, s.wrap(err)
 	}
 	if len(messages) != 1 {
 		return "", false, ErrGone
 	}
 	raw := messages[0].FindBodySection(section)
+	// The limit of the request is only a request: the server may send more.
+	longer := len(raw) > maxTextBytes
+	if longer {
+		raw = raw[:maxTextBytes]
+	}
 	text = decode(raw, part.part.Encoding, part.part.Params["charset"])
 	if part.part.MediaType() == "text/html" {
 		text = fromHTML(text)
 	}
-	return tidy(text), part.part.Size > maxTextBytes, nil
+	return tidy(text), longer || part.part.Size > maxTextBytes, nil
 }
 
 // decode undoes the transfer encoding and the character set. A part that is cut or broken gives
