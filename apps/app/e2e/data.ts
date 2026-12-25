@@ -290,6 +290,31 @@ export function addMovingRule(state: State, values: Partial<Rule> = {}) {
   })
 }
 
+/** A run that was stopped in its first batch: nothing is counted as done, five mails were begun. */
+export function addBegunRun(state: State) {
+  addMovingRule(state)
+  state.runs = [
+    {
+      id: id(70_020),
+      rule_id: id(70_010),
+      mailbox_id: mailboxId,
+      kind: 'move',
+      target_folder: 'Travel',
+      also_mark_read: true,
+      state: 'stopped',
+      read_count: 5,
+      inbox_count: 5,
+      total_count: 5,
+      processed_count: 0,
+      skipped_count: 0,
+      undone_count: 0,
+      lost_count: 0,
+      undoable_count: 5,
+      created_at: '2026-12-25T08:00:00Z',
+    },
+  ]
+}
+
 /** Two mails that a switched-on rule has moved by itself. */
 export function addFiled(state: State) {
   addMovingRule(state, { automatic: true })

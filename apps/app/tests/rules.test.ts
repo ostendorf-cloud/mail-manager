@@ -154,6 +154,7 @@ describe('lastRuns', () => {
     skipped_count: 0,
     undone_count: 0,
     lost_count: 0,
+    undoable_count: 3,
     created_at: '2026-12-25T08:00:00Z',
     ...values,
   })

@@ -10,13 +10,15 @@
 // A cleanup stays running until it is stopped. `POST /__mock/github` adds two lists with proposals of
 // a rule, `POST /__mock/suggest` adds a suggested rule and `POST /__mock/two-mailboxes` adds a
 // mailbox and a rule for each of the two, and `POST /__mock/example?locale=de-DE` loads the invented
-// day of the screenshots. `POST /__mock/filed` adds mail that a rule moved by itself and
-// `POST /__mock/held` adds a held rule. `GET /__mock/calls` lists the changing requests.
+// day of the screenshots. `POST /__mock/filed` adds mail that a rule moved by itself,
+// `POST /__mock/held` adds a held rule and `POST /__mock/begun` a run that stopped in its first
+// batch. `GET /__mock/calls` lists the changing requests.
 import { createHash } from 'node:crypto'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import {
   addFiled,
   addGitHubLists,
+  addBegunRun,
   addMovingRule,
   addSecondMailbox,
   id,
@@ -162,6 +164,7 @@ createServer(async (request, response) => {
     }
     if (action === 'filed') addFiled(state)
     if (action === 'held') addMovingRule(state, { automatic: true, held_count: 1200 })
+    if (action === 'begun') addBegunRun(state)
     if (action === 'two-mailboxes') addSecondMailbox(state)
     if (action === 'suggest') state.suggestions = [suggestion(state)]
     if (action === 'arrive') {
@@ -277,6 +280,7 @@ createServer(async (request, response) => {
         skipped_count: 0,
         undone_count: 0,
         lost_count: 0,
+        undoable_count: 0,
         created_at: new Date().toISOString(),
       }
       state.runs = [run]
@@ -316,10 +320,11 @@ createServer(async (request, response) => {
       })
     }
     if (action === 'confirm') {
-      Object.assign(run, { state: 'done', processed_count: run.total_count })
+      Object.assign(run, { state: 'done', processed_count: run.total_count, undoable_count: run.total_count })
     }
     if (action === 'stop') state.runs = []
-    if (action === 'undo') Object.assign(run, { undo_state: 'done', undone_count: run.processed_count })
+    if (action === 'undo')
+      Object.assign(run, { undo_state: 'done', undone_count: run.undoable_count, undoable_count: 0 })
     publish('cleanup')
     return send(response, 200, run)
   }

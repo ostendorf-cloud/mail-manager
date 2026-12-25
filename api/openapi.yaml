@@ -1762,7 +1762,7 @@ components:
     RuleRun:
       type: object
       description: A rule applied once to an inbox.
-      required: [id, mailbox_id, kind, also_mark_read, state, read_count, inbox_count, total_count, processed_count, skipped_count, undone_count, lost_count, created_at]
+      required: [id, mailbox_id, kind, also_mark_read, state, read_count, inbox_count, total_count, processed_count, skipped_count, undone_count, lost_count, undoable_count, created_at]
       properties:
         id: { type: string, format: uuid, description: The id., example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e74 }
         mailbox_id: { type: string, format: uuid, description: The mailbox., example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f }
@@ -1779,6 +1779,7 @@ components:
         undo_state: { $ref: "#/components/schemas/RuleRunUndoState" }
         undone_count: { type: integer, description: Mails that are back., example: 0 }
         lost_count: { type: integer, description: Mails the undo did not find., example: 0 }
+        undoable_count: { type: integer, description: "Mails an undo puts back, also those whose change was begun and not confirmed by the server.", example: 100 }
         created_at: { type: string, format: date-time, description: When the count was started., example: "2026-12-25T08:00:00Z" }
         finished_at: { type: string, format: date-time, description: When it ended., example: "2026-12-25T08:01:00Z" }
         error_code: { type: string, description: Why it or its undo failed., example: run_outdated }

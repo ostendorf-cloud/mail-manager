@@ -306,7 +306,9 @@ const getRun = `-- name: GetRun :one
 SELECT r.id, r.mailbox_id, r.rule_id, r.kind, r.target_folder, r.also_mark_read, r.state, r.uid_validity, r.last_uid,
        r.read_count, r.inbox_count, r.total_count, r.processed_count, r.skipped_count, r.attempts, r.lease_expires_at,
        r.confirmed_at, r.finished_at, r.error_code, r.undo_state, r.undone_count, r.created_at,
-       (SELECT count(*) FROM rule_run_mails m WHERE m.user_id = r.user_id AND m.run_id = r.id AND m.state = 'lost') AS lost_count
+       (SELECT count(*) FROM rule_run_mails m WHERE m.user_id = r.user_id AND m.run_id = r.id AND m.state = 'lost') AS lost_count,
+       (SELECT count(*) FROM rule_run_mails m WHERE m.user_id = r.user_id AND m.run_id = r.id
+        AND m.state IN ('changing', 'changed', 'returning')) AS undoable_count
 FROM rule_runs r WHERE r.user_id = $1 AND r.id = $2
 `
 
@@ -339,6 +341,7 @@ type GetRunRow struct {
 	UndoneCount    int32
 	CreatedAt      time.Time
 	LostCount      int64
+	UndoableCount  int64
 }
 
 func (q *Queries) GetRun(ctx context.Context, arg GetRunParams) (GetRunRow, error) {
@@ -368,6 +371,7 @@ func (q *Queries) GetRun(ctx context.Context, arg GetRunParams) (GetRunRow, erro
 		&i.UndoneCount,
 		&i.CreatedAt,
 		&i.LostCount,
+		&i.UndoableCount,
 	)
 	return i, err
 }
@@ -544,7 +548,9 @@ const listRuns = `-- name: ListRuns :many
 SELECT r.id, r.mailbox_id, r.rule_id, r.kind, r.target_folder, r.also_mark_read, r.state, r.uid_validity, r.last_uid,
        r.read_count, r.inbox_count, r.total_count, r.processed_count, r.skipped_count, r.attempts, r.lease_expires_at,
        r.confirmed_at, r.finished_at, r.error_code, r.undo_state, r.undone_count, r.created_at,
-       (SELECT count(*) FROM rule_run_mails m WHERE m.user_id = r.user_id AND m.run_id = r.id AND m.state = 'lost') AS lost_count
+       (SELECT count(*) FROM rule_run_mails m WHERE m.user_id = r.user_id AND m.run_id = r.id AND m.state = 'lost') AS lost_count,
+       (SELECT count(*) FROM rule_run_mails m WHERE m.user_id = r.user_id AND m.run_id = r.id
+        AND m.state IN ('changing', 'changed', 'returning')) AS undoable_count
 FROM rule_runs r WHERE r.user_id = $1 ORDER BY r.created_at DESC, r.id DESC LIMIT 20
 `
 
@@ -572,6 +578,7 @@ type ListRunsRow struct {
 	UndoneCount    int32
 	CreatedAt      time.Time
 	LostCount      int64
+	UndoableCount  int64
 }
 
 func (q *Queries) ListRuns(ctx context.Context, userID uuid.UUID) ([]ListRunsRow, error) {
@@ -607,6 +614,7 @@ func (q *Queries) ListRuns(ctx context.Context, userID uuid.UUID) ([]ListRunsRow
 			&i.UndoneCount,
 			&i.CreatedAt,
 			&i.LostCount,
+			&i.UndoableCount,
 		); err != nil {
 			return nil, err
 		}

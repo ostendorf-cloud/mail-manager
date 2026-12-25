@@ -16,7 +16,7 @@ const shown = computed(() => lastRuns(props.runs, props.rule.id))
 const mailbox = (run: RuleRun) => props.mailboxes.find((box) => box.id === run.mailbox_id)?.name ?? ''
 const percent = (run: RuleRun) => Math.round((run.processed_count / run.total_count) * 100)
 const canUndo = (run: RuleRun) =>
-  run.state !== 'running' && run.processed_count > 0 && (!run.undo_state || run.undo_state === 'failed')
+  run.state !== 'running' && run.undoable_count > 0 && (!run.undo_state || run.undo_state === 'failed')
 
 // The keys are declared with messageKey, so that the i18n check can see them.
 const states: Record<RuleRun['state'], string> = {

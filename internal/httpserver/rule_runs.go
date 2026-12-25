@@ -25,7 +25,7 @@ func toRun(r sqlcgen.GetRunRow) gen.RuleRun {
 		Id: r.ID, MailboxId: r.MailboxID, RuleId: r.RuleID, Kind: gen.ActionKind(r.Kind), TargetFolder: r.TargetFolder,
 		AlsoMarkRead: r.AlsoMarkRead, State: gen.RuleRunState(r.State), ReadCount: int(r.ReadCount), InboxCount: int(r.InboxCount),
 		TotalCount: int(r.TotalCount), ProcessedCount: int(r.ProcessedCount), SkippedCount: int(r.SkippedCount),
-		UndoneCount: int(r.UndoneCount), LostCount: int(r.LostCount), CreatedAt: r.CreatedAt, FinishedAt: r.FinishedAt,
+		UndoneCount: int(r.UndoneCount), LostCount: int(r.LostCount), UndoableCount: int(r.UndoableCount), CreatedAt: r.CreatedAt, FinishedAt: r.FinishedAt,
 		ErrorCode: r.ErrorCode,
 	}
 	if r.UndoState != nil {

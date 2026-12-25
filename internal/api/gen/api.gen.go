@@ -1999,6 +1999,11 @@ type RuleRun struct {
 	// Example: done
 	UndoState *RuleRunUndoState `json:"undo_state,omitempty"`
 
+	// UndoableCount Mails an undo puts back, also those whose change was begun and not confirmed by the server.
+	//
+	// Example: 100
+	UndoableCount int `json:"undoable_count"`
+
 	// UndoneCount Mails that are back.
 	//
 	// Example: 0

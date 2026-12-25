@@ -2341,6 +2341,11 @@ export interface components {
              */
             lost_count: number;
             /**
+             * @description Mails an undo puts back, also those whose change was begun and not confirmed by the server.
+             * @example 100
+             */
+            undoable_count: number;
+            /**
              * Format: date-time
              * @description When the count was started.
              * @example 2026-12-25T08:00:00Z

@@ -336,6 +336,15 @@ test('a count that answers after its dialog closed is stopped and belongs to no 
   await expect(dialog.getByText('Change 3 mails?')).toBeHidden()
 })
 
+test('a run that stopped in its first batch can be undone', async ({ page, request }) => {
+  await request.post(`${apiOrigin}/__mock/begun`)
+  await page.goto('/en-US/rules')
+  const run = page.getByRole('region', { name: /^Last run in/ })
+  await expect(run).toContainText('0 of 5 mails done')
+  await run.getByRole('button', { name: /^Undo the run/ }).click()
+  await expect(run).toContainText('Undone: 5 mails are back.')
+})
+
 test('what a rule did is undone for one mail and for all', async ({ page, request }) => {
   await request.post(`${apiOrigin}/__mock/filed`)
   await page.goto('/en-US')

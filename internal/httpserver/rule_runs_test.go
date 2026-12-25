@@ -241,6 +241,34 @@ func TestUndoOfARunThatFailsAndLoses(t *testing.T) {
 	e.mails(map[string]int{mailstub.Inbox: 2, folderGitHub: 0, mailstub.Invoices: 1})
 }
 
+// A run that ends in its first batch has counted nothing as done, and can still have changed mail.
+func TestARunThatEndsInItsFirstBatch(t *testing.T) {
+	t.Parallel()
+	a := newAutomated(t, options{})
+	e, c := a.e, a.c
+	rule := a.moveRule("acme", map[string]any{"also_mark_read": true})
+	e.ancient(5)
+	run := c.startRun(rule.Id, a.box.Id)
+	e.drain()
+	if got := c.runs()[0]; got.UndoableCount != 0 {
+		t.Fatalf("counted: %+v", got)
+	}
+	e.mail.DropAtMove(1)
+	c.runCall(run.Id, "confirm", http.StatusOK)
+	e.run(e.worker.RunNext)
+	c.runCall(run.Id, "stop", http.StatusOK)
+	run = c.runs()[0]
+	if run.ProcessedCount != 0 || run.UndoableCount != 5 || e.mail.Unseen(mailstub.Inbox) != 0 {
+		t.Fatalf("stopped: %+v, %d unread", run, e.mail.Unseen(mailstub.Inbox))
+	}
+	c.runCall(run.Id, "undo", http.StatusOK)
+	e.drain()
+	run = c.runs()[0]
+	if run.UndoableCount != 0 || run.UndoneCount != 5 || e.mail.Unseen(mailstub.Inbox) != 5 {
+		t.Errorf("undone: %+v, %d unread", run, e.mail.Unseen(mailstub.Inbox))
+	}
+}
+
 func TestARunIntoTrashOrJunk(t *testing.T) {
 	t.Parallel()
 	a := newAutomated(t, options{})
