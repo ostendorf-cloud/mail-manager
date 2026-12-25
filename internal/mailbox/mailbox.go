@@ -1,0 +1,439 @@
+// SPDX-License-Identifier: Elastic-2.0
+
+// Package mailbox reads a mailbox by IMAP and carries out the three actions on a mail: mark it
+// read, archive it and move it. It never deletes, expunges or sends.
+//
+// No type of the IMAP library leaves the package. No error holds text of the server, because it
+// could repeat an address or a subject.
+package mailbox
+
+import (
+	"context"
+	"crypto/sha256"
+	"crypto/tls"
+	"crypto/x509"
+	"errors"
+	"mime"
+	"net"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/emersion/go-imap/v2"
+	"github.com/emersion/go-imap/v2/imapclient"
+	"github.com/emersion/go-message/charset"
+
+	"github.com/ostendorf-cloud/mail-manager/internal/secret"
+)
+
+// The reasons an operation fails. Each has a stable code, see Code.
+var (
+	ErrHostNotAllowed = errors.New("the address of the server is not allowed")
+	ErrConnect        = errors.New("the server cannot be reached")
+	ErrTLS            = errors.New("the encrypted connection failed")
+	ErrSignIn         = errors.New("the server refused the sign-in")
+	ErrInbox          = errors.New("the inbox cannot be opened")
+	ErrGone           = errors.New("the mail is no longer there")
+	ErrMoveMissing    = errors.New("the server cannot move mail")
+	ErrFailed         = errors.New("the server refused the command")
+)
+
+// Code is the stable code of an error of this package.
+func Code(err error) string {
+	for code, target := range map[string]error{
+		"host_not_allowed": ErrHostNotAllowed, "tls_failed": ErrTLS, "sign_in_failed": ErrSignIn,
+		"inbox_unavailable": ErrInbox, "message_gone": ErrGone, "move_not_supported": ErrMoveMissing,
+		"mailbox_unavailable": ErrFailed,
+	} {
+		if errors.Is(err, target) {
+			return code
+		}
+	}
+	return "connect_failed"
+}
+
+// The ways to encrypt a connection.
+const (
+	SecurityTLS      = "tls"
+	SecurityStartTLS = "starttls"
+)
+
+// Login is how to reach one mailbox.
+type Login struct {
+	Host     string
+	Port     int
+	Security string
+	Username string
+	Password secret.String
+}
+
+// Dialer connects to IMAP servers.
+type Dialer struct {
+	// PrivateHosts may have an address of an internal network.
+	PrivateHosts []string
+	// Roots are the certificate authorities, those of the system when nil.
+	Roots *x509.CertPool
+	// Timeout bounds the connection with its sign-in, and every command after it. Default 30s.
+	Timeout time.Duration
+	// Resolver is net.DefaultResolver when nil.
+	Resolver Resolver
+	// DialPort replaces the port in tests.
+	DialPort func(port int) int
+}
+
+// Session is one signed-in connection. It is not safe for concurrent use.
+type Session struct {
+	client  *imapclient.Client
+	conn    net.Conn
+	timeout time.Duration
+	stop    func() bool
+}
+
+// Connect resolves the host once, dials a checked address and signs in. The connection closes when
+// ctx ends.
+func (d *Dialer) Connect(ctx context.Context, l Login) (*Session, error) {
+	timeout := d.Timeout
+	if timeout <= 0 {
+		timeout = 30 * time.Second
+	}
+	resolver := d.Resolver
+	if resolver == nil {
+		resolver = net.DefaultResolver
+	}
+	setup, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	addrs, err := resolve(setup, resolver, l.Host, d.PrivateHosts)
+	if err != nil {
+		return nil, err
+	}
+	port := l.Port
+	if d.DialPort != nil {
+		port = d.DialPort(port)
+	}
+	var conn net.Conn
+	var dialer net.Dialer
+	for _, a := range addrs {
+		if conn, err = dialer.DialContext(setup, "tcp", net.JoinHostPort(a.Unmap().String(), strconv.Itoa(port))); err == nil {
+			break
+		}
+	}
+	if conn == nil {
+		return nil, ErrConnect
+	}
+	// Ends the sign-in of a server that stops answering.
+	abort := context.AfterFunc(setup, func() { _ = conn.Close() })
+	defer abort()
+
+	config := &tls.Config{ServerName: l.Host, RootCAs: d.Roots, MinVersion: tls.VersionTLS12}
+	options := &imapclient.Options{TLSConfig: config, WordDecoder: &mime.WordDecoder{CharsetReader: charset.Reader}}
+	var client *imapclient.Client
+	switch l.Security {
+	case SecurityTLS:
+		secure := tls.Client(conn, config)
+		if err := secure.HandshakeContext(setup); err != nil {
+			_ = conn.Close()
+			return nil, tlsError(err)
+		}
+		client = imapclient.New(secure, options)
+		err = client.WaitGreeting()
+	case SecurityStartTLS:
+		client, err = imapclient.NewStartTLS(conn, options)
+	default:
+		err = ErrTLS
+	}
+	if err != nil {
+		_ = conn.Close()
+		if l.Security == SecurityStartTLS {
+			return nil, tlsError(err)
+		}
+		return nil, ErrConnect
+	}
+	if err := client.Login(l.Username, l.Password.Reveal()).Wait(); err != nil {
+		_ = client.Close()
+		var refusal *imap.Error
+		if errors.As(err, &refusal) && refusal.Type == imap.StatusResponseTypeNo && refusal.Code != imap.ResponseCodeUnavailable {
+			return nil, ErrSignIn
+		}
+		return nil, ErrConnect
+	}
+	s := &Session{client: client, conn: conn, timeout: timeout}
+	s.stop = context.AfterFunc(ctx, func() { _ = conn.Close() })
+	return s, nil
+}
+
+func tlsError(err error) error {
+	var certificate *tls.CertificateVerificationError
+	var record tls.RecordHeaderError
+	var refusal *imap.Error
+	if errors.As(err, &certificate) || errors.As(err, &record) || errors.As(err, &refusal) ||
+		strings.Contains(err.Error(), "tls:") || strings.Contains(err.Error(), "x509:") {
+		return ErrTLS
+	}
+	return ErrConnect
+}
+
+// deadline closes the connection when a command takes too long. Call the result when it is done.
+func (s *Session) deadline() func() {
+	timer := time.AfterFunc(s.timeout, func() { _ = s.conn.Close() })
+	return func() { timer.Stop() }
+}
+
+// wrap turns an error of the library into one of this package.
+func wrap(err error) error {
+	var refusal *imap.Error
+	if errors.As(err, &refusal) {
+		return ErrFailed
+	}
+	return ErrConnect
+}
+
+// Close signs out.
+func (s *Session) Close() {
+	done := s.deadline()
+	defer done()
+	_ = s.client.Logout().Wait()
+	_ = s.client.Close()
+	s.stop()
+}
+
+// MoveSupported reports the extension MOVE.
+func (s *Session) MoveSupported() bool {
+	defer s.deadline()()
+	return s.client.Caps().Has(imap.CapMove)
+}
+
+// Folder is a folder besides the inbox.
+type Folder struct {
+	Name string
+	// Archive marks the folder with the special use \Archive.
+	Archive bool
+}
+
+// Folders lists the folders a mail can be moved to.
+func (s *Session) Folders() ([]Folder, error) {
+	defer s.deadline()()
+	var options *imap.ListOptions
+	if caps := s.client.Caps(); caps.Has(imap.CapSpecialUse) && caps.Has(imap.CapListExtended) {
+		options = &imap.ListOptions{ReturnSpecialUse: true}
+	}
+	list, err := s.client.List("", "*", options).Collect()
+	if err != nil {
+		return nil, wrap(err)
+	}
+	folders := []Folder{}
+	for _, l := range list {
+		if strings.EqualFold(l.Mailbox, "INBOX") || slices.Contains(l.Attrs, imap.MailboxAttrNoSelect) ||
+			slices.Contains(l.Attrs, imap.MailboxAttrNonExistent) {
+			continue
+		}
+		folders = append(folders, Folder{Name: l.Mailbox, Archive: slices.Contains(l.Attrs, imap.MailboxAttrArchive)})
+	}
+	slices.SortFunc(folders, func(a, b Folder) int { return strings.Compare(a.Name, b.Name) })
+	return folders, nil
+}
+
+// Inbox is the state of the inbox when it was opened.
+type Inbox struct {
+	UIDValidity uint32
+	// UIDNext is the UID the next mail gets, 0 when the server does not say.
+	UIDNext uint32
+}
+
+// SelectInbox opens the inbox. Reading opens it read-only.
+func (s *Session) SelectInbox(readOnly bool) (Inbox, error) {
+	defer s.deadline()()
+	data, err := s.client.Select("INBOX", &imap.SelectOptions{ReadOnly: readOnly}).Wait()
+	if err != nil {
+		var refusal *imap.Error
+		if errors.As(err, &refusal) {
+			return Inbox{}, ErrInbox
+		}
+		return Inbox{}, ErrConnect
+	}
+	return Inbox{UIDValidity: data.UIDValidity, UIDNext: uint32(data.UIDNext)}, nil
+}
+
+// SearchSince returns the UIDs of the mails that arrived on or after the day of since.
+func (s *Session) SearchSince(since time.Time) ([]uint32, error) {
+	return s.search(&imap.SearchCriteria{Since: since})
+}
+
+// SearchAbove returns the UIDs above last.
+func (s *Session) SearchAbove(last uint32) ([]uint32, error) {
+	if last == ^uint32(0) {
+		return nil, nil
+	}
+	var set imap.UIDSet
+	set.AddRange(imap.UID(last+1), 0)
+	uids, err := s.search(&imap.SearchCriteria{UID: []imap.UIDSet{set}})
+	// n:* also matches the last mail when its UID is below n.
+	return slices.DeleteFunc(uids, func(u uint32) bool { return u <= last }), err
+}
+
+func (s *Session) search(criteria *imap.SearchCriteria) ([]uint32, error) {
+	defer s.deadline()()
+	data, err := s.client.UIDSearch(criteria, nil).Wait()
+	if err != nil {
+		return nil, wrap(err)
+	}
+	found := data.AllUIDs()
+	uids := make([]uint32, 0, len(found))
+	for _, u := range found {
+		uids = append(uids, uint32(u))
+	}
+	slices.Sort(uids)
+	return uids, nil
+}
+
+// Seen returns every mail of the inbox with whether it is read.
+func (s *Session) Seen() (map[uint32]bool, error) {
+	defer s.deadline()()
+	out := map[uint32]bool{}
+	if m := s.client.Mailbox(); m != nil && m.NumMessages == 0 {
+		return out, nil
+	}
+	var all imap.UIDSet
+	all.AddRange(1, 0)
+	messages, err := s.client.Fetch(all, &imap.FetchOptions{UID: true, Flags: true}).Collect()
+	if err != nil {
+		return nil, wrap(err)
+	}
+	for _, m := range messages {
+		out[uint32(m.UID)] = slices.Contains(m.Flags, imap.FlagSeen)
+	}
+	return out, nil
+}
+
+// Header is what is read of a mail without its text.
+type Header struct {
+	UID           uint32
+	MessageIDHash []byte
+	SenderName    string
+	SenderAddress string
+	Subject       string
+	ReceivedAt    time.Time
+	Seen          bool
+	// ListID, GitHubReason and Automated are the headers that say what sent the mail.
+	ListID       string
+	GitHubReason string
+	Automated    bool
+}
+
+var headerSection = &imap.FetchItemBodySection{
+	Specifier:    imap.PartSpecifierHeader,
+	HeaderFields: []string{"List-Id", "Auto-Submitted", "Precedence", "X-GitHub-Reason"},
+	Peek:         true,
+}
+
+// Headers reads the headers of the mails.
+func (s *Session) Headers(uids []uint32) ([]Header, error) {
+	if len(uids) == 0 {
+		return nil, nil
+	}
+	defer s.deadline()()
+	messages, err := s.client.Fetch(uidSet(uids), &imap.FetchOptions{
+		UID: true, Flags: true, Envelope: true, InternalDate: true,
+		BodySection: []*imap.FetchItemBodySection{headerSection},
+	}).Collect()
+	if err != nil {
+		return nil, wrap(err)
+	}
+	out := make([]Header, 0, len(messages))
+	for _, m := range messages {
+		if m.Envelope == nil {
+			continue
+		}
+		h := Header{
+			UID: uint32(m.UID), MessageIDHash: idHash(m.Envelope), Subject: clean(m.Envelope.Subject, 500),
+			ReceivedAt: m.InternalDate.UTC(), Seen: slices.Contains(m.Flags, imap.FlagSeen),
+		}
+		if len(m.Envelope.From) > 0 {
+			from := m.Envelope.From[0]
+			h.SenderName = clean(from.Name, 200)
+			h.SenderAddress = clean(from.Addr(), 320)
+		}
+		readKind(&h, m.FindBodySection(headerSection))
+		out = append(out, h)
+	}
+	return out, nil
+}
+
+// idHash identifies a mail across folders and UIDs.
+func idHash(e *imap.Envelope) []byte {
+	key := e.MessageID
+	if key == "" {
+		from := ""
+		if len(e.From) > 0 {
+			from = e.From[0].Addr()
+		}
+		key = "\x00" + e.Date.UTC().Format(time.RFC3339) + "\x00" + from + "\x00" + e.Subject
+	}
+	sum := sha256.Sum256([]byte(key))
+	return sum[:]
+}
+
+func uidSet(uids []uint32) imap.UIDSet {
+	var set imap.UIDSet
+	for _, u := range uids {
+		set.AddNum(imap.UID(u))
+	}
+	return set
+}
+
+// Verify checks that the UID of the open inbox still holds the mail with the hash.
+func (s *Session) Verify(uid uint32, hash []byte) error {
+	headers, err := s.Headers([]uint32{uid})
+	if err != nil {
+		return err
+	}
+	if len(headers) != 1 || headers[0].UID != uid || string(headers[0].MessageIDHash) != string(hash) {
+		return ErrGone
+	}
+	return nil
+}
+
+// MarkRead adds the flag \Seen. The inbox is open for writing.
+func (s *Session) MarkRead(uid uint32) error {
+	defer s.deadline()()
+	err := s.client.Store(uidSet([]uint32{uid}), &imap.StoreFlags{
+		Op: imap.StoreFlagsAdd, Silent: true, Flags: []imap.Flag{imap.FlagSeen},
+	}, nil).Close()
+	if err != nil {
+		return wrap(err)
+	}
+	return nil
+}
+
+// Move moves a mail of the open inbox into another folder. Without the extension MOVE it does
+// nothing: the library would copy, mark as deleted and expunge, which removes every mail of the
+// folder that is marked as deleted.
+func (s *Session) Move(uid uint32, folder string) error {
+	if !s.MoveSupported() {
+		return ErrMoveMissing
+	}
+	defer s.deadline()()
+	if _, err := s.client.Move(uidSet([]uint32{uid}), folder).Wait(); err != nil {
+		return wrap(err)
+	}
+	return nil
+}
+
+// clean makes a header fit for the database: valid text without control characters, cut to at most
+// limit characters.
+func clean(s string, limit int) string {
+	s = strings.Map(func(r rune) rune {
+		switch {
+		case r == '\t' || r == '\n' || r == '\r':
+			return ' '
+		case r < 0x20 || r == 0x7f:
+			return -1
+		}
+		return r
+	}, strings.ToValidUTF8(s, ""))
+	s = strings.TrimSpace(s)
+	if r := []rune(s); len(r) > limit {
+		return string(r[:limit])
+	}
+	return s
+}
