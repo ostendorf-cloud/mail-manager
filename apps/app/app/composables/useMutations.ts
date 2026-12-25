@@ -1,0 +1,97 @@
+// SPDX-License-Identifier: Elastic-2.0
+
+import { useMutation, useQueryCache } from '@pinia/colada'
+import type { ActionKind, Schemas } from '@mail-manager/api-client'
+
+/** Every change the app makes. A change refreshes the reads it touches. */
+export function useMutations() {
+  const { $api } = useNuxtApp()
+  const cache = useQueryCache()
+
+  function refresh(...roots: string[]) {
+    for (const root of roots) void cache.invalidateQueries({ key: [root] })
+  }
+
+  const updateMe = useMutation({
+    mutation: async (changes: Schemas['MeUpdate']) => body(await $api.PATCH('/v1/me', { body: changes })),
+    // The day of a message depends on the time zone.
+    onSettled: () => refresh('messages'),
+  })
+
+  const deleteMe = useMutation({
+    mutation: async () => {
+      await $api.DELETE('/v1/me')
+    },
+  })
+
+  const createMailbox = useMutation({
+    mutation: async (input: Schemas['MailboxCreate']) =>
+      body(await $api.POST('/v1/mailboxes', { body: input })),
+    onSettled: () => refresh('mailboxes', 'messages'),
+  })
+
+  const updateMailbox = useMutation({
+    mutation: async (input: { id: string; changes: Schemas['MailboxUpdate'] }) =>
+      body(
+        await $api.PATCH('/v1/mailboxes/{mailbox_id}', {
+          params: { path: { mailbox_id: input.id } },
+          body: input.changes,
+        }),
+      ),
+    onSettled: () => refresh('mailboxes', 'messages'),
+  })
+
+  const deleteMailbox = useMutation({
+    mutation: async (id: string) => {
+      await $api.DELETE('/v1/mailboxes/{mailbox_id}', { params: { path: { mailbox_id: id } } })
+    },
+    onSettled: () => refresh('mailboxes', 'messages'),
+  })
+
+  const syncMailbox = useMutation({
+    mutation: async (id: string) => {
+      await $api.POST('/v1/mailboxes/{mailbox_id}/sync', { params: { path: { mailbox_id: id } } })
+    },
+  })
+
+  /** Confirms or dismisses up to 100 proposals. The caller refreshes after the last batch. */
+  async function decide(decision: 'confirm' | 'dismiss', ids: string[]) {
+    return body(await $api.POST(`/v1/actions/${decision}`, { body: { ids } })).items
+  }
+
+  /** The same action for up to 100 messages. The caller refreshes after the last batch. */
+  async function actOnMessages(kind: ActionKind, messageIds: string[]) {
+    return body(await $api.POST('/v1/actions', { body: { kind, message_ids: messageIds } })).items
+  }
+
+  const decideOne = useMutation({
+    mutation: async (input: { decision: 'confirm' | 'dismiss'; id: string }) =>
+      (await decide(input.decision, [input.id]))[0],
+    onSettled: () => refresh('messages'),
+  })
+
+  const actOnMessage = useMutation({
+    mutation: async (input: { id: string; action: Schemas['ActionCreate'] }) =>
+      body(
+        await $api.POST('/v1/messages/{message_id}/actions', {
+          params: { path: { message_id: input.id } },
+          body: input.action,
+        }),
+      ),
+    onSettled: () => refresh('messages'),
+  })
+
+  return {
+    refresh,
+    updateMe,
+    deleteMe,
+    createMailbox,
+    updateMailbox,
+    deleteMailbox,
+    syncMailbox,
+    decide,
+    actOnMessages,
+    decideOne,
+    actOnMessage,
+  }
+}

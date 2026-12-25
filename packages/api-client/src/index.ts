@@ -1,0 +1,120 @@
+// SPDX-License-Identifier: Elastic-2.0
+
+import createClient, { type Middleware } from 'openapi-fetch'
+import type { components, paths } from './schema'
+
+export type { components, paths }
+export type Schemas = components['schemas']
+export type Problem = Schemas['Problem']
+export type ErrorCode = Problem['code']
+export type Me = Schemas['Me']
+export type Locale = Schemas['Locale']
+export type Mailbox = Schemas['Mailbox']
+export type MailboxState = Schemas['MailboxState']
+export type Security = Schemas['Security']
+export type Folder = Schemas['Folder']
+export type Day = Schemas['Day']
+export type DayCounts = Schemas['DayCounts']
+export type DayList = Schemas['DayList']
+export type Message = Schemas['Message']
+export type MessagePage = Schemas['MessagePage']
+export type Group = Schemas['Group']
+export type Action = Schemas['Action']
+export type ActionKind = Schemas['ActionKind']
+export type ActionState = Schemas['ActionState']
+export type Result = Schemas['Result']
+export type ResultCode = Result['result']
+
+// The values of the enums of the contract. `satisfies` fails the type check when one is wrong.
+export const groups = [
+  'needs_you',
+  'info',
+  'newsletter',
+  'automated',
+  'not_summarized',
+] as const satisfies readonly Group[]
+export const actionKinds = ['archive', 'move', 'mark_read'] as const satisfies readonly ActionKind[]
+export const actionStates = [
+  'proposed',
+  'confirmed',
+  'done',
+  'failed',
+  'dismissed',
+  'obsolete',
+] as const satisfies readonly ActionState[]
+export const mailboxStates = ['active', 'sign_in_failed'] as const satisfies readonly MailboxState[]
+export const securities = ['tls', 'starttls'] as const satisfies readonly Security[]
+
+/** Error thrown for every answer that is not successful. Carries the status and, when the API sent one, the problem. */
+export class ApiError extends Error {
+  readonly status: number
+  readonly problem: Problem | null
+
+  /** The stable name of the error, or null when the API sent no problem. */
+  get code(): ErrorCode | null {
+    return this.problem?.code ?? null
+  }
+
+  constructor(status: number, message: string, problem: Problem | null) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+    this.problem = problem
+  }
+}
+
+function isProblem(value: unknown): value is Problem {
+  if (typeof value !== 'object' || value === null) return false
+  const v = value as Record<string, unknown>
+  return typeof v.title === 'string' && typeof v.status === 'number'
+}
+
+/** Maps a failed response body to a typed error. A body that is no problem keeps only the status. */
+export function toApiError(status: number, body: unknown): ApiError {
+  if (isProblem(body)) return new ApiError(status, body.title, body)
+  return new ApiError(status, `Request failed with status ${status}`, null)
+}
+
+function trimSlashes(value: string): string {
+  let end = value.length
+  while (end > 0 && value[end - 1] === '/') end -= 1
+  return value.slice(0, end)
+}
+
+export interface ClientOptions {
+  /** Replaces the global `fetch`, for tests. */
+  fetch?: typeof fetch
+  /** Called for an answer that says the session is missing. */
+  onUnauthenticated?: () => void
+}
+
+/**
+ * Builds the API client. `apiUrl` is the origin of the API from the runtime settings, empty for
+ * the origin of the page. The paths of the contract start with `/v1`. Requests carry the session
+ * cookie, also when the API has another origin. The client throws an `ApiError` for every answer
+ * that is not successful.
+ */
+export function createApiClient(apiUrl: string, options: ClientOptions = {}) {
+  const client = createClient<paths>({
+    baseUrl: trimSlashes(apiUrl),
+    credentials: 'include',
+    ...(options.fetch ? { fetch: options.fetch } : {}),
+  })
+  const throwOnProblem: Middleware = {
+    async onResponse({ response }) {
+      if (response.ok) return undefined
+      if (response.status === 401) options.onUnauthenticated?.()
+      let body: unknown = null
+      try {
+        body = await response.clone().json()
+      } catch {
+        body = null
+      }
+      throw toApiError(response.status, body)
+    },
+  }
+  client.use(throwOnProblem)
+  return client
+}
+
+export type ApiClient = ReturnType<typeof createApiClient>

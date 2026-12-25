@@ -1,6 +1,25 @@
 # region gitignore-sync
-# stacks: python, linux, macos, windows, vscode, intellij, dotenv
+# stacks: node, go, python, playwright, nuxt, dotenv, vscode, intellij, macos, windows, linux
 # ─────────────────────────────────────────
+
+# region node@v1
+node_modules
+dist
+coverage
+/logs
+*.log
+*.tsbuildinfo
+.eslintcache
+.npm
+*.tgz
+# endregion
+
+# region go@v1
+*.exe
+*.test
+*.out
+*.prof
+# endregion
 
 # region python@v1
 __pycache__/
@@ -12,12 +31,37 @@ __pycache__/
 htmlcov/
 # endregion
 
-# region linux@v1
-*~
-.fuse_hidden*
-.directory
-.Trash-*
-.nfs*
+# region playwright@v1
+test-results/
+playwright-report/
+blob-report/
+.last-run.json
+# endregion
+
+# region nuxt@v1
+.nuxt
+.output
+.nitro
+.data
+# endregion
+
+# region dotenv@v1
+.env
+.env.*
+!.env.example
+!.env.*.example
+!.env.testing
+# endregion
+
+# region vscode@v1
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+!.vscode/mcp.json
+# endregion
+
+# region intellij@v1
+.idea/*
 # endregion
 
 # region macos@v1
@@ -55,29 +99,17 @@ $RECYCLE.BIN/
 *.lnk
 # endregion
 
-# region vscode@v1
-.vscode/*
-!.vscode/extensions.json
-!.vscode/settings.json
-!.vscode/mcp.json
-# endregion
-
-# region intellij@v1
-.idea/*
-# endregion
-
-# region dotenv@v1
-.env
-.env.*
-!.env.example
-!.env.*.example
-!.env.testing
+# region linux@v1
+*~
+.fuse_hidden*
+.directory
+.Trash-*
+.nfs*
 # endregion
 
 # endregion
 
 # Own lines
 .tmp/
-dist/
 *.pem
 *.key

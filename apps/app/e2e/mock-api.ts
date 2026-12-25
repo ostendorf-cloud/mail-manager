@@ -1,0 +1,259 @@
+// SPDX-License-Identifier: Elastic-2.0
+
+// A small stand-in for the mail-manager API, for the browser tests. It answers the calls of the web
+// app and keeps the changes in memory. It is not a server.
+// `POST /__mock/reset` puts the data back, `POST /__mock/empty` removes the mailboxes and messages,
+// `POST /__mock/sign-in-failed` breaks the mailbox, `POST /__mock/no-move` takes away moving,
+// `POST /__mock/arrive` reports a new message. `GET /__mock/calls` lists the changing requests.
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
+import { id, mailboxId, seed, today, type State, type StoredMessage } from './data.ts'
+
+const port = Number(process.env.E2E_API_PORT ?? 8791)
+const appOrigin = process.env.E2E_APP_ORIGIN ?? 'http://127.0.0.1:4191'
+const self = `http://127.0.0.1:${port}`
+const cookie = 'mock_session'
+
+let state: State = seed()
+let counter = 50_000
+let calls: { method: string; path: string; body: unknown }[] = []
+const streams = new Set<ServerResponse>()
+
+function publish(event: 'messages' | 'mailboxes') {
+  for (const stream of streams) stream.write(`event: ${event}\ndata: {}\n\n`)
+}
+
+function send(response: ServerResponse, status: number, body?: unknown) {
+  if (body === undefined) {
+    response.writeHead(status).end()
+    return
+  }
+  const type = status >= 400 ? 'application/problem+json' : 'application/json'
+  response.writeHead(status, { 'Content-Type': type }).end(JSON.stringify(body))
+}
+
+const problem = (response: ServerResponse, status: number, code: string) =>
+  send(response, status, { title: code, status, code })
+
+async function read(request: IncomingMessage): Promise<Record<string, unknown>> {
+  let text = ''
+  for await (const chunk of request) text += chunk
+  return text ? JSON.parse(text) : {}
+}
+
+const view = ({ group: _group, ...message }: StoredMessage) => message
+
+function ofDay(date: string) {
+  return date === today() ? state.messages : []
+}
+
+function day(date: string) {
+  const messages = ofDay(date)
+  const count = (group: string) => messages.filter((message) => message.group === group).length
+  const lists = [...new Set(messages.flatMap((message) => message.list_id ?? []))]
+    .map((list_id) => {
+      const all = messages.filter((message) => message.list_id === list_id)
+      return {
+        list_id,
+        count: all.length,
+        unread: all.filter((message) => !message.seen).length,
+        in_inbox: all.filter((message) => message.in_inbox).length,
+      }
+    })
+    .sort((a, b) => b.count - a.count)
+  return {
+    date,
+    counts: {
+      needs_you: count('needs_you'),
+      info: count('info'),
+      newsletter: count('newsletter'),
+      automated: count('automated'),
+      not_summarized: count('not_summarized'),
+    },
+    lists,
+    mailboxes: state.mailboxes,
+  }
+}
+
+createServer(async (request, response) => {
+  const url = new URL(request.url ?? '/', self)
+  const path = url.pathname
+  const method = request.method ?? 'GET'
+
+  response.setHeader('Access-Control-Allow-Origin', appOrigin)
+  response.setHeader('Access-Control-Allow-Credentials', 'true')
+  response.setHeader('Vary', 'Origin')
+  if (method === 'OPTIONS') {
+    response.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE')
+    response.setHeader('Access-Control-Allow-Headers', 'Content-Type')
+    return send(response, 204)
+  }
+
+  if (path === '/health') return send(response, 200, {})
+  if (path === '/__mock/calls') return send(response, 200, calls)
+  if (path.startsWith('/__mock/')) {
+    const action = path.slice('/__mock/'.length)
+    if (action === 'reset') {
+      state = seed()
+      calls = []
+    }
+    if (action === 'empty') state = { ...state, mailboxes: [], messages: [] }
+    if (action === 'sign-in-failed') {
+      state.mailboxes[0]!.state = 'sign_in_failed'
+      state.mailboxes[0]!.error_code = 'sign_in_failed'
+    }
+    if (action === 'no-move') state.mailboxes[0]!.move_supported = false
+    if (action === 'arrive') {
+      const first = state.messages[0]!
+      state.messages.unshift({ ...first, id: id(counter++), subject: 'Just arrived', action: undefined })
+      publish('messages')
+    }
+    return send(response, 204)
+  }
+
+  if (path === '/v1/auth/login') {
+    response.writeHead(302, {
+      'Set-Cookie': `${cookie}=1; Path=/; HttpOnly; SameSite=Lax`,
+      Location: `${appOrigin}/${url.searchParams.get('locale') ?? 'en-US'}`,
+    })
+    return response.end()
+  }
+
+  if (!request.headers.cookie?.includes(`${cookie}=1`)) return problem(response, 401, 'unauthenticated')
+
+  const body = method === 'POST' || method === 'PATCH' ? await read(request) : {}
+  if (method !== 'GET') calls.push({ method, path, body })
+
+  if (path === '/v1/auth/logout') {
+    response.setHeader('Set-Cookie', `${cookie}=; Path=/; Max-Age=0`)
+    return send(response, 204)
+  }
+  if (path === '/v1/events') {
+    response.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' })
+    response.write(': connected\n\n')
+    streams.add(response)
+    request.on('close', () => streams.delete(response))
+    return
+  }
+  if (path === '/v1/me') {
+    if (method === 'DELETE') {
+      response.setHeader('Set-Cookie', `${cookie}=; Path=/; Max-Age=0`)
+      return send(response, 204)
+    }
+    if (method === 'PATCH') state.me = { ...state.me, ...body }
+    return send(response, 200, state.me)
+  }
+
+  const [, , resource, item, action] = path.split('/')
+
+  if (resource === 'days') return send(response, 200, day(item!))
+
+  if (resource === 'messages' && !item) {
+    const limit = Number(url.searchParams.get('limit') ?? 50)
+    const offset = Number(url.searchParams.get('cursor') ?? 0)
+    const category = url.searchParams.get('category')
+    const list = url.searchParams.get('list_id')
+    const all = ofDay(url.searchParams.get('date') ?? '').filter(
+      (message) =>
+        (!category || (message.group === category && !message.list_id)) &&
+        (!list || message.list_id === list),
+    )
+    return send(response, 200, {
+      items: all.slice(offset, offset + limit).map(view),
+      ...(offset + limit < all.length ? { next_cursor: String(offset + limit) } : {}),
+    })
+  }
+
+  if (resource === 'messages') {
+    const message = state.messages.find((m) => m.id === item)
+    if (!message) return problem(response, 404, 'not_found')
+    if (action === 'content') {
+      if (message.subject === 'Your parcel arrived') return problem(response, 409, 'message_gone')
+      return send(response, 200, {
+        text: 'Hello,\n<script>alert(1)</script> see https://evil.example.com',
+        truncated: true,
+      })
+    }
+    if (action === 'actions') {
+      const created = { id: id(counter++), proposed_by: 'person', state: 'confirmed', ...body }
+      message.action = created as StoredMessage['action']
+      publish('messages')
+      return send(response, 201, created)
+    }
+    return send(response, 200, view(message))
+  }
+
+  if (resource === 'actions') {
+    if (!item) {
+      const ids = body.message_ids as string[]
+      if (ids.length > 100) return problem(response, 400, 'invalid_request')
+      const items = ids.map((messageId) => {
+        const message = state.messages.find((m) => m.id === messageId)
+        if (!message) return { id: messageId, result: 'not_found' }
+        message.action = {
+          id: id(counter++),
+          kind: body.kind as 'archive',
+          proposed_by: 'person',
+          state: 'confirmed',
+        }
+        return { id: messageId, result: 'confirmed' }
+      })
+      publish('messages')
+      return send(response, 200, { items })
+    }
+    const ids = body.ids as string[]
+    if (ids.length > 100) return problem(response, 400, 'invalid_request')
+    const next = item === 'confirm' ? 'confirmed' : 'dismissed'
+    const items = ids.map((actionId) => {
+      const found = state.messages.find((m) => m.action?.id === actionId)?.action
+      if (found?.state !== 'proposed') return { id: actionId, result: 'not_open' }
+      found.state = next
+      return { id: actionId, result: next }
+    })
+    publish('messages')
+    return send(response, 200, { items })
+  }
+
+  if (resource === 'mailboxes') {
+    if (!item) {
+      if (method === 'GET') return send(response, 200, { items: state.mailboxes })
+      if (body.password === 'wrong') return problem(response, 422, 'sign_in_failed')
+      const { password: _password, ...fields } = body
+      const mailbox = {
+        ...(fields as unknown as State['mailboxes'][number]),
+        id: state.mailboxes.length ? id(counter++) : mailboxId,
+        state: 'active' as const,
+        proposal_folders: [],
+        move_supported: true,
+      }
+      state.mailboxes.push(mailbox)
+      publish('mailboxes')
+      return send(response, 201, mailbox)
+    }
+    const mailbox = state.mailboxes.find((m) => m.id === item)
+    if (!mailbox) return problem(response, 404, 'not_found')
+    if (action === 'sync') return send(response, 202)
+    if (action === 'folders') {
+      return send(response, 200, {
+        items: ['Archive', 'Invoices', 'Travel'].map((name) => ({ name, archive: name === 'Archive' })),
+        move_supported: mailbox.move_supported,
+      })
+    }
+    if (method === 'DELETE') {
+      state.mailboxes = state.mailboxes.filter((m) => m !== mailbox)
+      return send(response, 204)
+    }
+    if (method === 'PATCH') {
+      const { password, ...changes } = body
+      Object.assign(mailbox, changes)
+      if (password) {
+        mailbox.state = 'active'
+        delete mailbox.error_code
+      }
+    }
+    return send(response, 200, mailbox)
+  }
+
+  return problem(response, 404, 'not_found')
+}).listen(port, '127.0.0.1', () => {
+  console.log(`Mock API on ${self}`)
+})

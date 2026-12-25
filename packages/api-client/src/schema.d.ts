@@ -1,0 +1,1497 @@
+// Generated from api/openapi.yaml by `task generate:web-client`. Do not edit.
+
+export interface paths {
+    "/v1/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The signed-in person
+         * @description Returns the person of the session with the settings.
+         */
+        get: operations["getMe"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete the account
+         * @description Deletes the person, the mailboxes, the stored messages, the actions and every session. Nothing changes in a mailbox.
+         */
+        delete: operations["deleteMe"];
+        options?: never;
+        head?: never;
+        /**
+         * Change the settings
+         * @description Changes the language and the time zone. A field that is left out stays.
+         */
+        patch: operations["updateMe"];
+        trace?: never;
+    };
+    "/v1/mailboxes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The connected mailboxes
+         * @description A person has at most 5 mailboxes, so the list has no pages.
+         */
+        get: operations["listMailboxes"];
+        put?: never;
+        /**
+         * Connect a mailbox
+         * @description Signs in by IMAP and opens the inbox before anything is stored. At most 5 tries in 10 minutes for one person.
+         */
+        post: operations["createMailbox"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/mailboxes/{mailbox_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The mailbox.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f
+                 */
+                mailbox_id: components["parameters"]["MailboxID"];
+            };
+            cookie?: never;
+        };
+        /**
+         * One mailbox
+         * @description The password is never returned.
+         */
+        get: operations["getMailbox"];
+        put?: never;
+        post?: never;
+        /**
+         * Remove a mailbox
+         * @description Deletes what is stored about it. Nothing changes in the mailbox.
+         */
+        delete: operations["deleteMailbox"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a mailbox
+         * @description A new password is tried at the server first. A field that is left out stays. An empty archive folder forgets the choice.
+         */
+        patch: operations["updateMailbox"];
+        trace?: never;
+    };
+    "/v1/mailboxes/{mailbox_id}/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The mailbox.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f
+                 */
+                mailbox_id: components["parameters"]["MailboxID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look for new mail now
+         * @description The server does the work afterwards and reports it on the event stream.
+         */
+        post: operations["syncMailbox"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/mailboxes/{mailbox_id}/folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The mailbox.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f
+                 */
+                mailbox_id: components["parameters"]["MailboxID"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The folders of a mailbox
+         * @description Read from the server at the time of the request.
+         */
+        get: operations["listFolders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/days/{date}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One day
+         * @description The counts of the messages that arrived on this day in the time zone of the person, the lists with their numbers and the state of each mailbox.
+         */
+        get: operations["getDay"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The messages of a day
+         * @description Newest first. With a category the messages of lists are left out. With a list_id only the messages of that list are returned.
+         */
+        get: operations["listMessages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/messages/{message_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The message.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e70
+                 */
+                message_id: components["parameters"]["MessageID"];
+            };
+            cookie?: never;
+        };
+        /**
+         * One message
+         * @description The stored data of a message, without its text.
+         */
+        get: operations["getMessage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/messages/{message_id}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The message.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e70
+                 */
+                message_id: components["parameters"]["MessageID"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The text of a mail
+         * @description Read from the mailbox at the time of the request and returned as plain text. Nothing is stored. The answer is 409 message_gone when the mail is no longer in the inbox.
+         */
+        get: operations["getMessageContent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/messages/{message_id}/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The message.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e70
+                 */
+                message_id: components["parameters"]["MessageID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * An action of your own choice
+         * @description The action is confirmed at once. An open proposal of the message is dismissed.
+         */
+        post: operations["createAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The same action of your own choice for several messages
+         * @description For a list of up to 100 messages, for example all of one mailing list. Every action is confirmed at once, and each message has its own result.
+         */
+        post: operations["createActions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/actions/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm proposals
+         * @description Confirms up to 100 proposals. Each one has its own result.
+         */
+        post: operations["confirmActions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/actions/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dismiss proposals
+         * @description Dismisses up to 100 proposals. Nothing changes in the mailbox.
+         */
+        post: operations["dismissActions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Start the sign-in
+         * @description Sends the browser to the OpenID Connect provider.
+         */
+        get: operations["startSignIn"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * End the sign-in
+         * @description The redirect address at the provider.
+         */
+        get: operations["finishSignIn"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign out
+         * @description Deletes the session and the cookie.
+         */
+        post: operations["signOut"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What changed
+         * @description Server-sent events named messages and mailboxes, without data. Read the resource again when one arrives.
+         */
+        get: operations["streamEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+}
+export type webhooks = Record<string, never>;
+export interface components {
+    schemas: {
+        /** @description An error with a stable code. */
+        Problem: {
+            /**
+             * @description A short text.
+             * @example Not found
+             */
+            title: string;
+            /**
+             * @description The HTTP status.
+             * @example 404
+             */
+            status: number;
+            /**
+             * @description More about this case.
+             * @example The mailbox is full.
+             */
+            detail?: string;
+            code: components["schemas"]["ProblemCode"];
+        };
+        /**
+         * @description What went wrong.
+         * @example not_found
+         * @enum {string}
+         */
+        ProblemCode: "unauthenticated" | "forbidden" | "not_found" | "invalid_request" | "too_large" | "rate_limited" | "method_not_allowed" | "internal" | "unavailable" | "mailbox_limit" | "mailbox_exists" | "host_not_allowed" | "connect_failed" | "tls_failed" | "sign_in_failed" | "inbox_unavailable" | "mailbox_unavailable" | "message_gone" | "move_not_supported" | "archive_unknown" | "action_open";
+        /**
+         * @description A language of mail-manager.
+         * @example de-DE
+         * @enum {string}
+         */
+        Locale: "en-US" | "de-DE";
+        /** @description The signed-in person. */
+        Me: {
+            /**
+             * Format: uuid
+             * @description The id.
+             * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f
+             */
+            id: string;
+            /**
+             * @description The verified address.
+             * @example user@example.com
+             */
+            email: string;
+            /**
+             * @description The name of the provider.
+             * @example Alex
+             */
+            name: string;
+            locale: components["schemas"]["Locale"];
+            /**
+             * @description An IANA time zone.
+             * @example Europe/Berlin
+             */
+            time_zone: string;
+        };
+        /** @description The settings to change. */
+        MeUpdate: {
+            locale?: components["schemas"]["Locale"];
+            /**
+             * @description An IANA time zone.
+             * @example Europe/Berlin
+             */
+            time_zone?: string;
+        };
+        /**
+         * @description How the connection is encrypted. tls is port 993, starttls is port 143.
+         * @example tls
+         * @enum {string}
+         */
+        Security: "tls" | "starttls";
+        /**
+         * @description After sign_in_failed nothing is tried until the person enters the password again.
+         * @example active
+         * @enum {string}
+         */
+        MailboxState: "active" | "sign_in_failed";
+        /** @description A connected mailbox. */
+        Mailbox: {
+            /**
+             * Format: uuid
+             * @description The id.
+             * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f
+             */
+            id: string;
+            /**
+             * @description The name you gave it.
+             * @example Private
+             */
+            name: string;
+            /**
+             * @description The IMAP server.
+             * @example mail.example.com
+             */
+            host: string;
+            /**
+             * @description The port.
+             * @example 993
+             */
+            port: number;
+            security: components["schemas"]["Security"];
+            /**
+             * @description The sign-in name.
+             * @example user@example.com
+             */
+            username: string;
+            state: components["schemas"]["MailboxState"];
+            /**
+             * @description Where archive moves a mail.
+             * @example Archive
+             */
+            archive_folder?: string;
+            /**
+             * @description The folders the model may propose.
+             * @example [
+             *       "Invoices"
+             *     ]
+             */
+            proposal_folders: string[];
+            /**
+             * @description Whether the server can move mail.
+             * @example true
+             */
+            move_supported: boolean;
+            /**
+             * Format: date-time
+             * @description The last look for mail.
+             * @example 2026-12-25T08:00:00Z
+             */
+            last_synced_at?: string;
+            /**
+             * @description Why the last look failed.
+             * @example connect_failed
+             */
+            error_code?: string;
+        };
+        /** @description The mailboxes of the person. */
+        MailboxList: {
+            /** @description The mailboxes. */
+            items: components["schemas"]["Mailbox"][];
+        };
+        /** @description How to reach a mailbox. */
+        MailboxCreate: {
+            /**
+             * @description A name for you.
+             * @example Private
+             */
+            name: string;
+            /**
+             * @description The IMAP server.
+             * @example mail.example.com
+             */
+            host: string;
+            /**
+             * @description 993 with tls or 143 with starttls.
+             * @example 993
+             */
+            port: number;
+            security: components["schemas"]["Security"];
+            /**
+             * @description The sign-in name.
+             * @example user@example.com
+             */
+            username: string;
+            /**
+             * Format: password
+             * @description The password.
+             * @example secret
+             */
+            password: string;
+        };
+        /** @description What to change. */
+        MailboxUpdate: {
+            /**
+             * @description A name for you.
+             * @example Private
+             */
+            name?: string;
+            /**
+             * Format: password
+             * @description The new password.
+             * @example secret
+             */
+            password?: string;
+            /**
+             * @description Where archive moves a mail.
+             * @example Archive
+             */
+            archive_folder?: string;
+            /**
+             * @description The folders the model may propose.
+             * @example [
+             *       "Invoices"
+             *     ]
+             */
+            proposal_folders?: string[];
+        };
+        /** @description A folder of a mailbox. */
+        Folder: {
+            /**
+             * @description The name at the server.
+             * @example Archive
+             */
+            name: string;
+            /**
+             * @description The server marks it as the archive.
+             * @example true
+             */
+            archive: boolean;
+        };
+        /** @description The folders without the inbox. */
+        FolderList: {
+            /** @description The folders. */
+            items: components["schemas"]["Folder"][];
+            /**
+             * @description Whether the server can move mail.
+             * @example true
+             */
+            move_supported: boolean;
+        };
+        /**
+         * @description What a message is.
+         * @example needs_you
+         * @enum {string}
+         */
+        Category: "needs_you" | "info" | "newsletter" | "automated";
+        /**
+         * @description A category, or the messages without a summary.
+         * @example needs_you
+         * @enum {string}
+         */
+        Group: "needs_you" | "info" | "newsletter" | "automated" | "not_summarized";
+        /** @description How many messages each group has. The messages of lists count as automated. */
+        DayCounts: {
+            /**
+             * @description Messages that need you.
+             * @example 2
+             */
+            needs_you: number;
+            /**
+             * @description Good to know.
+             * @example 5
+             */
+            info: number;
+            /**
+             * @description Newsletters and advertising.
+             * @example 7
+             */
+            newsletter: number;
+            /**
+             * @description Automatic messages.
+             * @example 600
+             */
+            automated: number;
+            /**
+             * @description Without a summary.
+             * @example 1
+             */
+            not_summarized: number;
+        };
+        /** @description The messages of one mailing list on one day. */
+        DayList: {
+            /**
+             * @description The List-Id.
+             * @example windkraft.ostendorf-cloud.github.com
+             */
+            list_id: string;
+            /**
+             * @description All messages of the day.
+             * @example 412
+             */
+            count: number;
+            /**
+             * @description Not read yet.
+             * @example 400
+             */
+            unread: number;
+            /**
+             * @description Still in the inbox.
+             * @example 410
+             */
+            in_inbox: number;
+        };
+        /** @description One day. */
+        Day: {
+            /**
+             * Format: date
+             * @description The day.
+             * @example 2026-12-25
+             */
+            date: string;
+            counts: components["schemas"]["DayCounts"];
+            /** @description The lists, the largest first. */
+            lists: components["schemas"]["DayList"][];
+            /** @description The mailboxes with their state. */
+            mailboxes: components["schemas"]["Mailbox"][];
+        };
+        /**
+         * @description What happens in the mailbox.
+         * @example archive
+         * @enum {string}
+         */
+        ActionKind: "archive" | "move" | "mark_read";
+        /**
+         * @description Only a click turns proposed into confirmed.
+         * @example proposed
+         * @enum {string}
+         */
+        ActionState: "proposed" | "confirmed" | "done" | "failed" | "dismissed" | "obsolete";
+        /** @description An action on a message. */
+        Action: {
+            /**
+             * Format: uuid
+             * @description The id.
+             * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e71
+             */
+            id: string;
+            kind: components["schemas"]["ActionKind"];
+            /**
+             * @description The folder of a move.
+             * @example Invoices
+             */
+            target_folder?: string;
+            /**
+             * @description Who proposed it.
+             * @example model
+             * @enum {string}
+             */
+            proposed_by: "model" | "person";
+            state: components["schemas"]["ActionState"];
+            /**
+             * @description Why it failed.
+             * @example move_not_supported
+             */
+            error_code?: string;
+        };
+        /** @description An action of your own choice. */
+        ActionCreate: {
+            kind: components["schemas"]["ActionKind"];
+            /**
+             * @description Required for move and only for move.
+             * @example Invoices
+             */
+            target_folder?: string;
+        };
+        /** @description One action for several messages. */
+        ActionsCreate: {
+            /**
+             * @description The messages.
+             * @example [
+             *       "01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e70"
+             *     ]
+             */
+            message_ids: string[];
+            kind: components["schemas"]["ActionKind"];
+            /**
+             * @description Required for move and only for move.
+             * @example Invoices
+             */
+            target_folder?: string;
+        };
+        /** @description Proposals. */
+        ActionIDs: {
+            /**
+             * @description The ids of the actions.
+             * @example [
+             *       "01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e71"
+             *     ]
+             */
+            ids: string[];
+        };
+        /** @description What happened to one id. */
+        Result: {
+            /**
+             * Format: uuid
+             * @description The id of the request.
+             * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e71
+             */
+            id: string;
+            /**
+             * @description not_open means that the proposal is already decided or gone.
+             * @example confirmed
+             * @enum {string}
+             */
+            result: "confirmed" | "dismissed" | "not_found" | "not_open" | "move_not_supported" | "archive_unknown" | "action_open";
+        };
+        /** @description One result per id. */
+        ResultList: {
+            /** @description The results in the order of the request. */
+            items: components["schemas"]["Result"][];
+        };
+        /**
+         * @description grouped is a message of a list, which the model does not see.
+         * @example summarized
+         * @enum {string}
+         */
+        MessageState: "pending" | "summarized" | "failed" | "grouped";
+        /** @description What is stored about a mail. */
+        Message: {
+            /**
+             * Format: uuid
+             * @description The id.
+             * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e70
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The mailbox.
+             * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f
+             */
+            mailbox_id: string;
+            /**
+             * @description The name of the sender.
+             * @example Jamie
+             */
+            sender_name: string;
+            /**
+             * @description The address of the sender.
+             * @example jamie@example.com
+             */
+            sender_address: string;
+            /**
+             * @description The subject.
+             * @example Invoice 42
+             */
+            subject: string;
+            /**
+             * Format: date-time
+             * @description When it arrived.
+             * @example 2026-12-25T08:00:00Z
+             */
+            received_at: string;
+            /**
+             * @description Read in the mailbox.
+             * @example false
+             */
+            seen: boolean;
+            /**
+             * @description Still in the inbox.
+             * @example true
+             */
+            in_inbox: boolean;
+            state: components["schemas"]["MessageState"];
+            category?: components["schemas"]["Category"];
+            /**
+             * @description The summary of the model.
+             * @example An invoice of 42 euros is due on January 8.
+             */
+            summary?: string;
+            /**
+             * @description The model of the summary.
+             * @example llama3.2:3b
+             */
+            model?: string;
+            /**
+             * @description The List-Id.
+             * @example windkraft.ostendorf-cloud.github.com
+             */
+            list_id?: string;
+            /**
+             * @description Why GitHub sent it.
+             * @example ci_activity
+             */
+            github_reason?: string;
+            action?: components["schemas"]["Action"];
+        };
+        /** @description A page of messages. */
+        MessagePage: {
+            /** @description The messages. */
+            items: components["schemas"]["Message"][];
+            /**
+             * @description Left out on the last page.
+             * @example MTc5ODE5MjgwMDAwMDAwMCww
+             */
+            next_cursor?: string;
+        };
+        /** @description The text of a mail. */
+        Content: {
+            /**
+             * @description Plain text.
+             * @example Hello, the invoice is attached.
+             */
+            text: string;
+            /**
+             * @description The mail is longer than what was read.
+             * @example false
+             */
+            truncated: boolean;
+        };
+    };
+    responses: {
+        /** @description Why the request failed. */
+        Problem: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+    };
+    parameters: {
+        /**
+         * @description The mailbox.
+         * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f
+         */
+        MailboxID: string;
+        /**
+         * @description The message.
+         * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e70
+         */
+        MessageID: string;
+    };
+    requestBodies: never;
+    headers: never;
+    pathItems: never;
+}
+export type $defs = Record<string, never>;
+export interface operations {
+    getMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The person. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Everything is deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MeUpdate"];
+            };
+        };
+        responses: {
+            /** @description The person after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listMailboxes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The mailboxes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailboxList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createMailbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailboxCreate"];
+            };
+        };
+        responses: {
+            /** @description The mailbox is connected. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Mailbox"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getMailbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The mailbox.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f
+                 */
+                mailbox_id: components["parameters"]["MailboxID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The mailbox. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Mailbox"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteMailbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The mailbox.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f
+                 */
+                mailbox_id: components["parameters"]["MailboxID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateMailbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The mailbox.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f
+                 */
+                mailbox_id: components["parameters"]["MailboxID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailboxUpdate"];
+            };
+        };
+        responses: {
+            /** @description The mailbox after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Mailbox"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    syncMailbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The mailbox.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f
+                 */
+                mailbox_id: components["parameters"]["MailboxID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The mailbox is due. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listFolders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The mailbox.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f
+                 */
+                mailbox_id: components["parameters"]["MailboxID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The folders. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FolderList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getDay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The day.
+                 * @example 2026-12-25
+                 */
+                date: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The day. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Day"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listMessages: {
+        parameters: {
+            query: {
+                /**
+                 * @description The day.
+                 * @example 2026-12-25
+                 */
+                date: string;
+                /** @description A group of the day. */
+                category?: components["schemas"]["Group"];
+                /**
+                 * @description The List-Id of a list.
+                 * @example windkraft.ostendorf-cloud.github.com
+                 */
+                list_id?: string;
+                /**
+                 * @description Only this mailbox.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f
+                 */
+                mailbox_id?: string;
+                /**
+                 * @description The most messages of one answer.
+                 * @example 50
+                 */
+                limit?: number;
+                /**
+                 * @description The next_cursor of the answer before.
+                 * @example MTc5ODE5MjgwMDAwMDAwMCww
+                 */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of messages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessagePage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The message.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e70
+                 */
+                message_id: components["parameters"]["MessageID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The message. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Message"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getMessageContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The message.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e70
+                 */
+                message_id: components["parameters"]["MessageID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The text. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Content"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createAction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The message.
+                 * @example 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e70
+                 */
+                message_id: components["parameters"]["MessageID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActionCreate"];
+            };
+        };
+        responses: {
+            /** @description The action is confirmed. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Action"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createActions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActionsCreate"];
+            };
+        };
+        responses: {
+            /** @description One result per message. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    confirmActions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActionIDs"];
+            };
+        };
+        responses: {
+            /** @description One result per id. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    dismissActions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActionIDs"];
+            };
+        };
+        responses: {
+            /** @description One result per id. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    startSignIn: {
+        parameters: {
+            query?: {
+                /** @description The language of the sign-in. */
+                locale?: components["schemas"]["Locale"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description To the provider. */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    finishSignIn: {
+        parameters: {
+            query?: {
+                /**
+                 * @description The state of the sign-in.
+                 * @example 8f0c
+                 */
+                state?: string;
+                /**
+                 * @description The code of the provider.
+                 * @example 4a1b
+                 */
+                code?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description To the web app. */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    signOut: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Signed out. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    streamEvents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stream. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+}
