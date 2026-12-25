@@ -11,6 +11,7 @@ mail-manager reads your mailboxes by IMAP and shows each day sorted: what needs 
 - [Connect a mailbox](/guides/connect-a-mailbox) and [choose a model](/guides/choose-a-model), then [reply to a mail](/guides/reply-to-a-mail).
 - [Clean up a mailbox](/guides/clean-up-a-mailbox) that is full of old mail and newsletters.
 - [Sort mail with rules](/guides/sort-mail-with-rules). A rule proposes, and mail-manager suggests rules from your decisions.
+- [Get notified about a mail](/guides/get-notified-about-a-mail) by web push, when a rule chooses it.
 - [How a day is made](/concepts/how-a-day-is-made) and [what is stored](/concepts/what-is-stored).
 - [Settings](/reference/settings), [commands](/reference/commands) and [operations](/operations/database-roles).
 - [API reference](/api).

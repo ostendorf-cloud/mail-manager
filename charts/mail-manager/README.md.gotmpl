@@ -27,6 +27,12 @@ helm install mail-manager oci://ghcr.io/ostendorf-cloud/charts/mail-manager --ve
 helm test mail-manager --namespace my-namespace
 ```
 
+Notifications by web push are off until a Secret holds a VAPID key. Create it, then set `api.vapidPrivateKeySecretName` and `api.vapidSubject`:
+
+```sh
+kubectl --namespace my-namespace create secret generic mail-manager-vapid --from-literal=privateKey="$(openssl rand -base64 32)"
+```
+
 The file `ci/minimal-values.yaml` in the source of the chart shows the values an install needs. The API answers on port 8080 and serves its metrics on port 9090, which the Service does not expose. Set `networkPolicyMetricsFrom` to let a scraper reach them through the NetworkPolicy.
 
 The value `api.extraEnv` takes the `OTEL_*` variables of OpenTelemetry, for example `OTEL_EXPORTER_OTLP_ENDPOINT` to send the metrics over OTLP. With the NetworkPolicy on, the collector also needs a rule in `networkPolicyExtraEgress`.

@@ -19,6 +19,8 @@ const { t } = useI18n()
 const notify = useNotify()
 const { createRule, updateRule } = useMutations()
 const mailboxes = useMailboxesQuery()
+const session = useSessionStore()
+const notifyId = useId()
 
 const form = ref(ruleForm())
 const place = ref<RulePlace>('last')
@@ -142,6 +144,18 @@ async function submit() {
       <FolderField v-if="form.mailbox_id" v-model="form.target_folder" :mailbox-id="form.mailbox_id" />
       <p v-else class="text-sm text-muted-foreground">{{ t('rules.form.noMailbox') }}</p>
     </template>
+    <div v-if="form.action === 'keep' && session.me?.push_public_key" class="flex flex-col gap-1">
+      <div class="flex min-h-8 items-center gap-3">
+        <UiSwitch
+          :id="notifyId"
+          v-model="form.notify"
+          :aria-describedby="`${notifyId}-hint`"
+          class="relative after:absolute after:-inset-3"
+        />
+        <UiLabel :for="notifyId">{{ t('rules.form.notify') }}</UiLabel>
+      </div>
+      <p :id="`${notifyId}-hint`" class="text-sm text-muted-foreground">{{ t('rules.form.notifyHint') }}</p>
+    </div>
     <SelectField v-model="form.category" :label="t('message.group')" :options="categoryOptions" />
     <SelectField v-if="!rule" v-model="place" :label="t('rules.form.place')" :options="placeOptions" />
 

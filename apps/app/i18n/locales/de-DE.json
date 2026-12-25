@@ -385,9 +385,37 @@
       "title": "Sprache und Darstellung",
       "text": "Wähle die Sprache deines Kontos und den Farbmodus dieses Browsers. System folgt der Einstellung deines Geräts."
     },
+    "notifications": {
+      "title": "Benachrichtigungen",
+      "text": "Wähle die Browser, die Absender und Betreff als Benachrichtigung bekommen, wenn eine neue Mail zu einer Regel mit „Benachrichtige mich“ passt. Eine Mail fällt beim nächsten Abruf neuer Mails auf.",
+      "switch": "Benachrichtigungen in diesem Browser",
+      "state": {
+        "on": "An. Dieser Browser bekommt Benachrichtigungen.",
+        "off": "Aus. Dieser Browser bekommt keine Benachrichtigungen.",
+        "denied": "Blockiert. Erlaube in den Einstellungen deines Browsers Benachrichtigungen für diese Seite und lade die Seite neu.",
+        "install": "Nicht auf dem Home-Bildschirm. Füge die App auf dem iPhone oder iPad über das Teilen-Menü zum Home-Bildschirm hinzu, öffne sie von dort und schalte die Benachrichtigungen ein.",
+        "unsupported": "Nicht möglich. Dieser Browser kann kein Web Push empfangen. Nutze einen aktuellen Browser."
+      },
+      "failed": "Der Browser ließ sich nicht einschalten. Prüfe, ob er einen Push-Dienst nutzen darf, und versuche es erneut.",
+      "done": {
+        "on": "Dieser Browser bekommt jetzt Benachrichtigungen.",
+        "off": "Dieser Browser bekommt keine Benachrichtigungen mehr."
+      },
+      "list": "Browser mit Benachrichtigungen",
+      "empty": "Noch bekommt kein Browser Benachrichtigungen. Schalte oben diesen Browser ein.",
+      "this": "Dieser Browser",
+      "added": "Hinzugefügt am {date}",
+      "remove": {
+        "action": "Entfernen",
+        "named": "{label} entfernen",
+        "title": "{label} entfernen?",
+        "text": "Dieser Browser bekommt keine Benachrichtigung mehr. Um sie wieder zu bekommen, schalte sie in dem Browser ein.",
+        "done": "Der Browser ist entfernt."
+      }
+    },
     "delete": {
       "title": "Konto löschen",
-      "text": "mail-manager löscht dein Konto, deine Postfächer, deine Regeln, die gespeicherten Nachrichten und jede Sitzung. Die Mail bei deinem Anbieter bleibt, wie sie ist.",
+      "text": "mail-manager löscht dein Konto, deine Postfächer, deine Regeln, die gespeicherten Nachrichten, die Browser mit Benachrichtigungen und jede Sitzung. Die Mail bei deinem Anbieter bleibt, wie sie ist.",
       "action": "Konto löschen",
       "confirmTitle": "Dein Konto endgültig löschen?"
     }
@@ -437,7 +465,9 @@
       "draftUnconfirmed": "Die Verbindung endete beim Speichern. Sieh im Entwurfsordner nach, bevor du erneut speicherst.",
       "modelUnavailable": "Das Modell hat nicht geantwortet. Versuche es in ein paar Minuten erneut.",
       "modelUnusable": "Die Antwort des Modells ist nicht brauchbar. Lass neu vorschlagen oder ändere deinen Hinweis.",
-      "ruleLimit": "Du hast 200 Regeln, mehr geht nicht. Lösche zuerst eine."
+      "ruleLimit": "Du hast 200 Regeln, mehr geht nicht. Lösche zuerst eine.",
+      "pushOff": "Auf diesem Server sind Benachrichtigungen aus.",
+      "pushSubscriptionLimit": "Schon 10 Browser bekommen Benachrichtigungen. Entferne zuerst einen unter Einstellungen."
     }
   },
   "rules": {
@@ -508,7 +538,9 @@
       "noCondition": "Fülle mindestens eine Bedingung aus.",
       "noOwner": "Trage auch den Eigentümer des Repositorys ein.",
       "noMailbox": "Wähle zuerst ein Postfach, weil ein Ordner zu einem gehört.",
-      "noFolder": "Wähle einen Ordner."
+      "noFolder": "Wähle einen Ordner.",
+      "notify": "Benachrichtige mich",
+      "notifyHint": "Du bekommst eine Benachrichtigung mit Absender und Betreff, wenn eine neue Mail passt. Sie erscheint in den Browsern, die du unter Einstellungen eingeschaltet hast. Eine schon gelesene Mail löst keine aus."
     },
     "preview": {
       "title": "Passende Mail",
@@ -546,6 +578,7 @@
       "tooMany": "Trage höchstens {max} Kontonamen ein.",
       "noMailbox": "Verbinde zuerst unter Postfächer ein Postfach.",
       "noMove": "Der Server dieses Postfachs kann keine Mail verschieben, weil ihm der IMAP-Befehl dafür fehlt. Diese Regeln brauchen ihn."
-    }
+    },
+    "notification": "Benachrichtigung"
   }
 }

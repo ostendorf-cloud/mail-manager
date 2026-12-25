@@ -46,6 +46,7 @@ func ruleFrom(in gen.RuleInput) (rules.Rule, error) {
 	if in.MailboxId != nil {
 		r.MailboxID = *in.MailboxId
 	}
+	r.Notify = in.Notify != nil && *in.Notify
 	r, err := rules.Normalize(r)
 	var wrong rules.Invalid
 	if errors.As(err, &wrong) {
@@ -72,6 +73,9 @@ func toRuleInput(r rules.Rule) gen.RuleInput {
 		kind := gen.GitHubKind(r.GithubKind)
 		out.GithubKind = &kind
 	}
+	if r.Notify {
+		out.Notify = &r.Notify
+	}
 	return out
 }
 
@@ -80,7 +84,7 @@ func toRule(r rules.Rule) gen.Rule {
 	return gen.Rule{
 		Id: r.ID, MailboxId: in.MailboxId, Sender: in.Sender, Recipient: in.Recipient, Subject: in.Subject, ListId: in.ListId,
 		GithubOwner: in.GithubOwner, GithubRepository: in.GithubRepository, GithubReason: in.GithubReason,
-		GithubKind: in.GithubKind, Category: in.Category, Action: in.Action, TargetFolder: in.TargetFolder,
+		GithubKind: in.GithubKind, Category: in.Category, Action: in.Action, TargetFolder: in.TargetFolder, Notify: in.Notify,
 	}
 }
 
@@ -194,7 +198,7 @@ func (a *api) CreateRule(ctx context.Context, r gen.CreateRuleRequestObject) (ge
 	rule, err := ruleFrom(gen.RuleInput{
 		MailboxId: b.MailboxId, Sender: b.Sender, Recipient: b.Recipient, Subject: b.Subject, ListId: b.ListId,
 		GithubOwner: b.GithubOwner, GithubRepository: b.GithubRepository, GithubReason: b.GithubReason,
-		GithubKind: b.GithubKind, Category: b.Category, Action: b.Action, TargetFolder: b.TargetFolder,
+		GithubKind: b.GithubKind, Category: b.Category, Action: b.Action, TargetFolder: b.TargetFolder, Notify: b.Notify,
 	})
 	if err != nil {
 		return nil, err
@@ -218,7 +222,7 @@ func (a *api) CreateRule(ctx context.Context, r gen.CreateRuleRequestObject) (ge
 			Recipient: optional(rule.Recipient), Subject: optional(rule.Subject), ListID: optional(rule.ListID),
 			GithubOwner: optional(rule.GithubOwner), GithubRepository: optional(rule.GithubRepository),
 			GithubReason: optional(rule.GithubReason), GithubKind: optional(rule.GithubKind),
-			Category: rule.Category, Action: rule.Action, TargetFolder: optional(rule.Folder),
+			Category: rule.Category, Action: rule.Action, TargetFolder: optional(rule.Folder), Notify: rule.Notify,
 		}); err != nil {
 			return nil, err
 		}
@@ -258,7 +262,7 @@ func (a *api) UpdateRule(ctx context.Context, r gen.UpdateRuleRequestObject) (ge
 			Recipient: optional(rule.Recipient), Subject: optional(rule.Subject), ListID: optional(rule.ListID),
 			GithubOwner: optional(rule.GithubOwner), GithubRepository: optional(rule.GithubRepository),
 			GithubReason: optional(rule.GithubReason), GithubKind: optional(rule.GithubKind),
-			Category: rule.Category, Action: rule.Action, TargetFolder: optional(rule.Folder),
+			Category: rule.Category, Action: rule.Action, TargetFolder: optional(rule.Folder), Notify: rule.Notify,
 		})
 		return sorting, err
 	}, nil)
@@ -313,7 +317,7 @@ func (a *api) PreviewRule(ctx context.Context, r gen.PreviewRuleRequestObject) (
 	rule, err := ruleFrom(gen.RuleInput{
 		MailboxId: b.MailboxId, Sender: b.Sender, Recipient: b.Recipient, Subject: b.Subject, ListId: b.ListId,
 		GithubOwner: b.GithubOwner, GithubRepository: b.GithubRepository, GithubReason: b.GithubReason,
-		GithubKind: b.GithubKind, Category: b.Category, Action: b.Action, TargetFolder: b.TargetFolder,
+		GithubKind: b.GithubKind, Category: b.Category, Action: b.Action, TargetFolder: b.TargetFolder, Notify: b.Notify,
 	})
 	if err != nil {
 		return nil, err

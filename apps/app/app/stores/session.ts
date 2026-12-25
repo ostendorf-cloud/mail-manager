@@ -45,9 +45,13 @@ export const useSessionStore = defineStore('session', () => {
     for (const entry of cache.getEntries()) cache.remove(entry)
   }
 
-  /** Ends the session on the server, then forgets it. Throws when the server does not answer. */
+  /**
+   * Stops the notifications of this browser, ends the session on the server, then forgets it. Throws
+   * when the server does not answer. An expired session leaves the notifications on.
+   */
   async function signOut() {
     const { $api } = useNuxtApp()
+    await forgetThisBrowser()
     await $api.POST('/v1/auth/logout')
     clear()
   }

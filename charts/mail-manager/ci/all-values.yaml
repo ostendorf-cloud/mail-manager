@@ -25,6 +25,9 @@ networkPolicyDatabasePort: 5433
 networkPolicyMailTo:
   - ipBlock:
       cidr: 192.0.2.0/24
+networkPolicyPushTo:
+  - ipBlock:
+      cidr: 203.0.113.0/24
 networkPolicyOidcTo:
   - ipBlock:
       cidr: 198.51.100.0/24
@@ -128,6 +131,8 @@ api:
   aiModel: "llama3.2:3b"
   aiDailyMessages: 1000
   aiApiKeySecretName: "mail-manager-ai"
+  vapidPrivateKeySecretName: "mail-manager-vapid"
+  vapidSubject: "mailto:user@example.com"
 app:
   enabled: true
   imageTag: "1.2.3"

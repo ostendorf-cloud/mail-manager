@@ -137,6 +137,18 @@ func seedCleanup(t *testing.T, p *pgxpool.Pool, ids person) {
 	})
 }
 
+// seedPush adds one browser that gets notifications.
+func seedPush(t *testing.T, p *pgxpool.Pool, ids person) {
+	t.Helper()
+	insert(t, p, []statement{
+		{
+			`INSERT INTO push_subscriptions (id, user_id, endpoint, p256dh, auth, label)
+			VALUES ($1, $2, 'https://push.example.com/a', decode(repeat('04', 65), 'hex'), decode(repeat('00', 16), 'hex'), 'Firefox, Linux')`,
+			[]any{uuid.New(), ids.user},
+		},
+	})
+}
+
 // seedRules adds what the migration of the rules brought, with a mail that a rule decided.
 func seedRules(t *testing.T, p *pgxpool.Pool, ids person) {
 	t.Helper()
@@ -162,6 +174,8 @@ func TestRowLevelSecurity(t *testing.T) {
 	seedCleanup(t, owner, bob)
 	seedRules(t, owner, alice)
 	seedRules(t, owner, bob)
+	seedPush(t, owner, alice)
+	seedPush(t, owner, bob)
 
 	asUser := func(user uuid.UUID, fn func(tx pgx.Tx)) {
 		tx, err := app.Begin(t.Context())
@@ -325,6 +339,8 @@ func TestMigrationsUpDownUp(t *testing.T) {
 			seedRules(t, p, ids)
 		case 2:
 			seedCleanup(t, p, ids)
+		case 4:
+			seedPush(t, p, ids)
 		}
 		apply(false)
 		if diff := cmp.Diff(before, snapshot(t, p)); diff != "" {

@@ -44,6 +44,20 @@ networkPolicyMailTo:
         - 224.0.0.0/4
   - ipBlock:
       cidr: 2000::/3
+# -- Peers of the egress rule to the push services of the browser vendors, port 443. The rule exists only with `api.vapidPrivateKeySecretName`. The default is every public address.
+networkPolicyPushTo:
+  - ipBlock:
+      cidr: 0.0.0.0/0
+      except:
+        - 10.0.0.0/8
+        - 172.16.0.0/12
+        - 192.168.0.0/16
+        - 100.64.0.0/10
+        - 127.0.0.0/8
+        - 169.254.0.0/16
+        - 224.0.0.0/4
+  - ipBlock:
+      cidr: 2000::/3
 # -- Peers of the sign-in provider on the port of `api.oidcIssuer`. Empty allows every destination.
 networkPolicyOidcTo: []
 # -- Peers of the model on the port of `api.aiBaseUrl`. Used only with that address. Empty allows every destination.
@@ -166,7 +180,7 @@ api:
   mailCaConfigMapName: ""
   # -- Key in that ConfigMap.
   mailCaConfigMapKey: "ca.crt"
-  # -- Address of an OpenAI compatible API (`MAIL_MANAGER_AI_BASE_URL`), for example `https://llm.example.com/v1`. Empty means that no mail leaves the server.
+  # -- Address of an OpenAI compatible API (`MAIL_MANAGER_AI_BASE_URL`), for example `https://llm.example.com/v1`. Empty means that no mail goes to a model.
   aiBaseUrl: ""
   # -- Name of the model (`MAIL_MANAGER_AI_MODEL`). Required with `api.aiBaseUrl`.
   aiModel: ""
@@ -176,6 +190,12 @@ api:
   aiApiKeySecretName: ""
   # -- Key in that Secret.
   aiApiKeySecretKey: "apiKey"
+  # -- Name of the existing Secret with the VAPID private key (`MAIL_MANAGER_VAPID_PRIVATE_KEY`), 32 random bytes in base64. It switches on notifications by web push. Empty leaves them off.
+  vapidPrivateKeySecretName: ""
+  # -- Key in that Secret.
+  vapidPrivateKeySecretKey: "privateKey"
+  # -- Contact for the push services, a `mailto:` or `https://` address (`MAIL_MANAGER_VAPID_SUBJECT`). Required with `api.vapidPrivateKeySecretName`.
+  vapidSubject: ""
 
 # The web app, a static site that calls the API from the browser.
 app:

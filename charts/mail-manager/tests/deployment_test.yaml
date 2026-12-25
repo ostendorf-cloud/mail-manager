@@ -91,6 +91,22 @@ tests:
       - contains: { path: 'spec.template.spec.containers[0].env', content: { name: MAIL_MANAGER_AI_API_KEY, valueFrom: { secretKeyRef: { name: ai, key: apiKey } } } }
       - contains: { path: 'spec.template.spec.containers[0].env', content: { name: MAIL_MANAGER_AI_DAILY_MESSAGES, value: "300" } }
 
+  - it: has no push variable without the Secret, whatever else is set
+    set: { api.vapidSubject: "mailto:user@example.com" }
+    asserts:
+      - notContains: { path: 'spec.template.spec.containers[0].env', content: { name: MAIL_MANAGER_VAPID_SUBJECT }, any: true }
+      - notContains: { path: 'spec.template.spec.containers[0].env', content: { name: MAIL_MANAGER_VAPID_PRIVATE_KEY }, any: true }
+
+  - it: takes the VAPID key from its Secret and sets the contact
+    set: { api.vapidPrivateKeySecretName: push, api.vapidSubject: "mailto:user@example.com" }
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: MAIL_MANAGER_VAPID_PRIVATE_KEY, valueFrom: { secretKeyRef: { name: push, key: privateKey } } }
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: MAIL_MANAGER_VAPID_SUBJECT, value: "mailto:user@example.com" }
+
   - it: sets the other settings
     set:
       api.databaseWait: 30s

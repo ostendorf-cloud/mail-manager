@@ -192,6 +192,16 @@ export function useUnsubscribeQuery(senderId: MaybeRefOrGetter<string>, wanted: 
   })
 }
 
+/** The browsers that get notifications. */
+export function usePushSubscriptionsQuery(wanted: MaybeRefOrGetter<boolean>) {
+  const { $api } = useNuxtApp()
+  return useQuery({
+    key: () => ['push'],
+    enabled: () => toValue(wanted),
+    query: async ({ signal }) => body(await $api.GET('/v1/push-subscriptions', { signal })).items,
+  })
+}
+
 export function useRulesQuery() {
   const { $api } = useNuxtApp()
   return useQuery({

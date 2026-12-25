@@ -57,6 +57,50 @@ func seedNewsletters(s *mailstub.Server) error {
 	return nil
 }
 
+// release is the mail that `deliver` adds: GitHub announces a release.
+const release = "From: octocat <notifications@github.com>\nTo: example/project <project@noreply.github.com>\n" +
+	"Cc: Subscribed <subscribed@noreply.github.com>\nSubject: [example/project] Release {{number}}\nDate: {{date}}\n" +
+	"Message-ID: <example/project/releases/{{number}}@github.com>\n" +
+	"List-Id: example/project <project.example.github.com>\nPrecedence: list\nX-GitHub-Reason: subscribed\n" +
+	"MIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\n\nA new release of the repository.\n"
+
+// deliver adds one new mail to the inbox, so a look for new mail finds something.
+func deliver(s *mailstub.Server) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		now := time.Now()
+		// The time makes each Message-ID new, also after a restart of the stub.
+		raw := strings.NewReplacer("{{number}}", strconv.FormatInt(now.UnixNano(), 36), "{{date}}", now.Format(time.RFC1123Z)).Replace(release)
+		if _, err := s.Append(mailstub.Inbox, []byte(raw), now); err != nil {
+			http.Error(w, "internal error", http.StatusInternalServerError)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+// ask calls the running stub through its HTTP port.
+func ask(httpAddr, method, path string) error {
+	_, port, err := net.SplitHostPort(httpAddr)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, method, "http://127.0.0.1:"+port+path, nil)
+	if err != nil {
+		return err
+	}
+	resp, err := http.DefaultClient.Do(req) //nolint:gosec // The stub on this machine.
+	if err != nil {
+		return err
+	}
+	if resp.StatusCode != http.StatusNoContent {
+		_ = resp.Body.Close()
+		return fmt.Errorf("the stub answered %d", resp.StatusCode)
+	}
+	return resp.Body.Close()
+}
+
 func env(name, fallback string) string {
 	if v := os.Getenv(name); v != "" {
 		return v
@@ -142,21 +186,10 @@ func seed(s *mailstub.Server) error {
 func run() error {
 	httpAddr := env("STUB_HTTP_ADDR", ":8091")
 	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
-		_, port, err := net.SplitHostPort(httpAddr)
-		if err != nil {
-			return err
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-		defer cancel()
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://127.0.0.1:"+port+"/healthz", nil)
-		if err != nil {
-			return err
-		}
-		resp, err := http.DefaultClient.Do(req)
-		if err != nil {
-			return err
-		}
-		return resp.Body.Close()
+		return ask(httpAddr, http.MethodGet, "/healthz")
+	}
+	if len(os.Args) > 1 && os.Args[1] == "deliver" {
+		return ask(httpAddr, http.MethodPost, "/deliver")
 	}
 	// The task dev reads the certificate of a running stub with this, the image has no shell.
 	if len(os.Args) > 1 && os.Args[1] == "ca" {
@@ -186,6 +219,7 @@ func run() error {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
 	mux.HandleFunc("POST /v1/chat/completions", complete)
+	mux.HandleFunc("POST /deliver", deliver(server))
 	httpServer := &http.Server{Addr: httpAddr, Handler: mux, ReadHeaderTimeout: 5 * time.Second}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()

@@ -30,6 +30,8 @@ tags:
     description: The overview of an inbox and what clears it after a click.
   - name: rules
     description: Rules that sort mail by fixed conditions. A rule only proposes.
+  - name: push
+    description: The browsers that get a notification by web push.
   - name: auth
     description: Sign-in with redirects and cookies.
   - name: events
@@ -71,7 +73,7 @@ paths:
       summary: Delete the account
       description: >-
         Deletes the person, the mailboxes, everything stored about them, also the rules and refused
-        suggestions, and every session. Nothing changes in a mailbox.
+        suggestions, the browsers that get notifications, and every session. Nothing changes in a mailbox.
       responses:
         "204":
           description: Everything is deleted.
@@ -718,6 +720,58 @@ paths:
         "204":
           description: The rule is not suggested again.
         default: { $ref: "#/components/responses/Problem" }
+  /v1/push-subscriptions:
+    get:
+      tags: [push]
+      operationId: listPushSubscriptions
+      summary: The browsers that get notifications
+      description: >-
+        A person has at most 10, so the list has no pages. The address at the push service and the
+        keys are never returned.
+      responses:
+        "200":
+          description: The browsers, the oldest first.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PushSubscriptionList" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [push]
+      operationId: createPushSubscription
+      summary: Notify a browser
+      description: >-
+        Stores the push subscription of a browser. The same endpoint of the same person again
+        replaces the keys and the label and keeps the id. Answers push_off when the server has no
+        key and push_subscription_limit for an 11th browser.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PushSubscriptionCreate" }
+      responses:
+        "201":
+          description: The entry of the browser.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PushSubscription" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/push-subscriptions/{subscription_id}:
+    parameters:
+      - name: subscription_id
+        in: path
+        required: true
+        description: The id of the entry.
+        schema: { type: string, format: uuid }
+        example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e73
+    delete:
+      tags: [push]
+      operationId: deletePushSubscription
+      summary: Stop notifying a browser
+      description: Deletes the entry. The browser gets no notification any more.
+      responses:
+        "204":
+          description: Deleted.
+        default: { $ref: "#/components/responses/Problem" }
   /v1/auth/login:
     get:
       tags: [auth]
@@ -868,6 +922,8 @@ components:
         - model_unavailable
         - model_unusable
         - rule_limit
+        - push_off
+        - push_subscription_limit
     Locale:
       type: string
       description: A language of mail-manager.
@@ -884,6 +940,10 @@ components:
         locale: { $ref: "#/components/schemas/Locale" }
         time_zone: { type: string, description: An IANA time zone., example: Europe/Berlin }
         model_configured: { type: boolean, description: "Whether a model is set, so a reply can be proposed.", example: true }
+        push_public_key:
+          type: string
+          description: The key a browser subscribes with. Left out when notifications are off.
+          example: BNJxwH7YbXZ5ZbVv2yUEs4JOk7Lq3bX3nqXGxAQx6e3qYb0p9C4mY2lqkXw0m0J3x6Uu0m8x4yqWm1a2b3c4d5E
     MeUpdate:
       type: object
       description: The settings to change.
@@ -1190,6 +1250,7 @@ components:
         category: { $ref: "#/components/schemas/Category" }
         action: { $ref: "#/components/schemas/RuleAction" }
         target_folder: { type: string, maxLength: 500, description: Required for move and only for move., example: GitHub }
+        notify: { type: boolean, description: "Notify by web push about a new mail that matches. Only for the action keep, off when left out.", example: false }
     RulePlace:
       type: string
       description: Where a new rule goes in the order.
@@ -1219,6 +1280,40 @@ components:
           required: [id]
           properties:
             id: { type: string, format: uuid, description: The id., example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e72 }
+    PushSubscription:
+      type: object
+      description: A browser that gets notifications.
+      required: [id, label, fingerprint, created_at]
+      properties:
+        id: { type: string, format: uuid, description: The id., example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e73 }
+        label: { type: string, description: The browser and its system., example: "Firefox, Linux" }
+        fingerprint:
+          type: string
+          description: The SHA-256 of the endpoint in hex, with which a browser finds its own entry.
+          example: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+        created_at: { type: string, format: date-time, description: When the browser was added., example: "2026-12-25T08:00:00Z" }
+    PushSubscriptionList:
+      type: object
+      description: The browsers of the person.
+      required: [items]
+      properties:
+        items:
+          type: array
+          description: The browsers.
+          items: { $ref: "#/components/schemas/PushSubscription" }
+    PushSubscriptionCreate:
+      type: object
+      description: The push subscription as the browser gives it.
+      required: [endpoint, p256dh, auth, label]
+      properties:
+        endpoint: { type: string, maxLength: 2048, description: An https address at the push service., example: "https://push.example.com/send/abc123" }
+        p256dh:
+          type: string
+          maxLength: 100
+          description: The public key of the browser, Base64 URL form.
+          example: BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM
+        auth: { type: string, maxLength: 30, description: "The secret of the browser, Base64 URL form.", example: tBHItJI5svbpez7KI4CCXg }
+        label: { type: string, minLength: 1, maxLength: 100, description: The browser and its system., example: "Firefox, Linux" }
     RuleList:
       type: object
       description: The rules in their order.

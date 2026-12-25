@@ -18,11 +18,12 @@ var (
 	actionResults  = []string{"done", "failed", "obsolete"}
 	cleanupResults = []string{"done", "failed"}
 	replyResults   = []string{"ok", "unusable", "provider_error"}
+	pushResults    = []string{"ok", "failed", "gone"}
 )
 
-// Metrics counts syncs, summaries, actions, cleanups and replies.
+// Metrics counts syncs, summaries, actions, cleanups, replies and notifications.
 type Metrics struct {
-	syncs, messages, summaries, actions, cleanups, replies metric.Int64Counter
+	syncs, messages, summaries, actions, cleanups, replies, notifications metric.Int64Counter
 }
 
 // New makes the counters and sets every series to 0.
@@ -39,6 +40,7 @@ func New(ctx context.Context, provider metric.MeterProvider) (*Metrics, error) {
 		{&m.actions, "mail_manager.actions", "Confirmed actions that ended.", "{action}"},
 		{&m.cleanups, "mail_manager.cleanups", "Cleanups that ended.", "{cleanup}"},
 		{&m.replies, "mail_manager.replies", "Replies asked from the model.", "{request}"},
+		{&m.notifications, "mail_manager.notifications", "Web pushes sent to a browser.", "{push}"},
 	} {
 		counter, err := meter.Int64Counter(c.name, metric.WithDescription(c.description), metric.WithUnit(c.unit))
 		if err != nil {
@@ -46,7 +48,7 @@ func New(ctx context.Context, provider metric.MeterProvider) (*Metrics, error) {
 		}
 		*c.to = counter
 	}
-	for counter, results := range map[metric.Int64Counter][]string{m.syncs: syncResults, m.summaries: summaryResults, m.actions: actionResults, m.cleanups: cleanupResults, m.replies: replyResults} {
+	for counter, results := range map[metric.Int64Counter][]string{m.syncs: syncResults, m.summaries: summaryResults, m.actions: actionResults, m.cleanups: cleanupResults, m.replies: replyResults, m.notifications: pushResults} {
 		for _, result := range results {
 			counter.Add(ctx, 0, label(result))
 		}
@@ -70,6 +72,11 @@ func (m *Metrics) Summary(ctx context.Context, result string) { m.summaries.Add(
 
 // Reply counts one reply a person asked the model for.
 func (m *Metrics) Reply(ctx context.Context, result string) { m.replies.Add(ctx, 1, label(result)) }
+
+// Notification counts one web push to one browser.
+func (m *Metrics) Notification(ctx context.Context, result string) {
+	m.notifications.Add(ctx, 1, label(result))
+}
 
 // Action counts one action that ended.
 func (m *Metrics) Action(ctx context.Context, result string) { m.actions.Add(ctx, 1, label(result)) }

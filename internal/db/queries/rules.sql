@@ -3,20 +3,20 @@
 -- name: ListRules :many
 -- In their order: the first that matches decides.
 SELECT id, user_id, mailbox_id, position, sender, recipient, subject, list_id, github_owner, github_repository,
-       github_reason, github_kind, category, action, target_folder, created_at, updated_at
+       github_reason, github_kind, category, action, target_folder, created_at, updated_at, notify
 FROM rules WHERE user_id = @user_id ORDER BY position, id LIMIT 200;
 
 -- name: InsertRule :exec
 INSERT INTO rules (id, user_id, mailbox_id, position, sender, recipient, subject, list_id, github_owner,
-    github_repository, github_reason, github_kind, category, action, target_folder)
+    github_repository, github_reason, github_kind, category, action, target_folder, notify)
 VALUES (@id, @user_id, @mailbox_id, @position, @sender, @recipient, @subject, @list_id, @github_owner,
-    @github_repository, @github_reason, @github_kind, @category, @action, @target_folder);
+    @github_repository, @github_reason, @github_kind, @category, @action, @target_folder, @notify);
 
 -- name: UpdateRule :execrows
 UPDATE rules SET mailbox_id = @mailbox_id, sender = @sender, recipient = @recipient, subject = @subject,
        list_id = @list_id, github_owner = @github_owner, github_repository = @github_repository,
        github_reason = @github_reason, github_kind = @github_kind, category = @category, action = @action,
-       target_folder = @target_folder, updated_at = now()
+       target_folder = @target_folder, notify = @notify, updated_at = now()
 WHERE user_id = @user_id AND id = @id;
 
 -- name: DeleteRule :execrows

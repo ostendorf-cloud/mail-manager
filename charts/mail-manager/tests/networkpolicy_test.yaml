@@ -75,6 +75,30 @@ tests:
       - equal: { path: 'spec.egress[4]', value: { ports: [{ port: 443, protocol: TCP }], to: [{ ipBlock: { cidr: 192.0.2.4/32 } }] } }
       - equal: { path: 'spec.egress[5]', value: { ports: [{ port: 4318, protocol: TCP }] } }
 
+  - it: allows the push services on port 443 with the VAPID Secret only
+    template: templates/networkpolicy-api.yaml
+    set: { networkPolicyEnabled: true, api.vapidPrivateKeySecretName: push, api.vapidSubject: "mailto:user@example.com" }
+    asserts:
+      - lengthEqual: { path: spec.egress, count: 5 }
+      - equal: { path: 'spec.egress[4].ports', value: [{ port: 443, protocol: TCP }] }
+      - equal:
+          path: spec.egress[4].to
+          value:
+            - ipBlock:
+                cidr: 0.0.0.0/0
+                except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 224.0.0.0/4]
+            - ipBlock: { cidr: "2000::/3" }
+
+  - it: takes own peers for the push services
+    template: templates/networkpolicy-api.yaml
+    set:
+      networkPolicyEnabled: true
+      api.vapidPrivateKeySecretName: push
+      api.vapidSubject: "https://example.com"
+      networkPolicyPushTo: [{ ipBlock: { cidr: 192.0.2.5/32 } }]
+    asserts:
+      - equal: { path: 'spec.egress[4].to', value: [{ ipBlock: { cidr: 192.0.2.5/32 } }] }
+
   - it: takes the ports of provider and model from http without a port
     template: templates/networkpolicy-api.yaml
     set: { networkPolicyEnabled: true, api.oidcIssuer: "http://host.example.com/v1", api.aiBaseUrl: "http://host.example.com/v1", api.aiModel: local }

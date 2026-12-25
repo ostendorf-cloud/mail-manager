@@ -34,6 +34,7 @@ import (
 	"github.com/ostendorf-cloud/mail-manager/internal/mailstub"
 	"github.com/ostendorf-cloud/mail-manager/internal/metrics"
 	"github.com/ostendorf-cloud/mail-manager/internal/oidcstub"
+	"github.com/ostendorf-cloud/mail-manager/internal/push"
 	"github.com/ostendorf-cloud/mail-manager/internal/seal"
 	"github.com/ostendorf-cloud/mail-manager/internal/triage"
 	"github.com/ostendorf-cloud/mail-manager/internal/worker"
@@ -171,6 +172,7 @@ type env struct {
 	app     *pgxpool.Pool
 	admin   *pgxpool.Pool
 	bus     *events.Bus
+	push    *pushService
 	// dead is where a mailbox on port 143 goes instead of the stub, when set.
 	dead int
 }
@@ -180,6 +182,7 @@ type options struct {
 	allowed []string
 	mail    mailstub.Options
 	noModel bool
+	noPush  bool
 }
 
 func connect(t *testing.T, url string) *pgxpool.Pool {
@@ -251,13 +254,21 @@ func newEnv(t *testing.T, o options) *env {
 	if !o.noModel {
 		model = triage.New(e.model)
 	}
+	e.push = newPushService(t)
+	var sender *push.Sender
+	if !o.noPush {
+		if sender, err = push.New(push.Options{PrivateKey: vapidKey, Subject: "mailto:ops@example.com", Client: e.push.client()}); err != nil {
+			t.Fatal(err)
+		}
+	}
 	e.worker = worker.New(worker.Options{
+		Push: sender, Allowed: signIn.Allowed,
 		Pool: e.app, Cipher: cipher, Dialer: dialer, Triage: model, Logger: logger, Metrics: counters,
 		Now: e.clock.Now, SyncInterval: 15 * time.Minute, DailyMessages: o.daily,
 	})
 	e.handler = httpserver.New(httpserver.Options{
 		Logger: logger, MeterProvider: provider, Pool: e.app, Auth: signIn, Cipher: cipher, Dialer: dialer,
-		Triage: model, Metrics: counters, Events: e.bus, KeepAlive: 50 * time.Millisecond, Now: e.clock.Now, AppURL: appURL, AllowedHosts: []string{"api.example.com"},
+		Triage: model, Metrics: counters, Events: e.bus, Push: sender, KeepAlive: 50 * time.Millisecond, Now: e.clock.Now, AppURL: appURL, AllowedHosts: []string{"api.example.com"},
 	})
 	return e
 }

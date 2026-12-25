@@ -10,6 +10,7 @@ import type {
   Rule,
   RuleSuggestion,
   Sender,
+  PushBrowser,
 } from '../../../packages/api-client/src/index.ts'
 
 export const timeZone = 'Europe/Berlin'
@@ -41,7 +42,9 @@ export interface State {
     locale: 'en-US' | 'de-DE'
     time_zone: string
     model_configured: boolean
+    push_public_key?: string
   }
+  browsers: PushBrowser[]
   mailboxes: Mailbox[]
   messages: StoredMessage[]
   scan: MailboxScan
@@ -170,6 +173,7 @@ export function seed(): State {
       time_zone: timeZone,
       model_configured: true,
     },
+    browsers: [],
     mailboxes: [
       {
         id: mailboxId,

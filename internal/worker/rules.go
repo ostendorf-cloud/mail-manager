@@ -36,7 +36,7 @@ func ToRule(r sqlcgen.Rule) rules.Rule {
 			GithubOwner: deref(r.GithubOwner), GithubRepository: deref(r.GithubRepository),
 			GithubReason: deref(r.GithubReason), GithubKind: deref(r.GithubKind),
 		},
-		Category: r.Category, Action: r.Action, Folder: deref(r.TargetFolder),
+		Category: r.Category, Action: r.Action, Folder: deref(r.TargetFolder), Notify: r.Notify,
 	}
 }
 
@@ -78,6 +78,8 @@ func (c *changes) propose(message uuid.UUID, kind, folder string) {
 func (c *changes) change(m sqlcgen.ListRuleMessagesRow, mail rules.Mail, before, after []rules.Rule, box rules.Mailbox) {
 	old, had := rules.Match(before, mail)
 	rule, has := rules.Match(after, mail)
+	// The switch of a notification changes nothing about stored mail, so it closes no proposal.
+	old.Notify = rule.Notify
 	if (!had && !has) || (had && has && old == rule) {
 		return
 	}

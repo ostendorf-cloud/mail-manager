@@ -280,36 +280,38 @@ func (e MessageState) Valid() bool {
 
 // Defines values for ProblemCode.
 const (
-	ProblemCodeActionOpen         ProblemCode = "action_open"
-	ProblemCodeArchiveUnknown     ProblemCode = "archive_unknown"
-	ProblemCodeConnectFailed      ProblemCode = "connect_failed"
-	ProblemCodeDraftUnconfirmed   ProblemCode = "draft_unconfirmed"
-	ProblemCodeDraftsUnknown      ProblemCode = "drafts_unknown"
-	ProblemCodeForbidden          ProblemCode = "forbidden"
-	ProblemCodeHostNotAllowed     ProblemCode = "host_not_allowed"
-	ProblemCodeInboxUnavailable   ProblemCode = "inbox_unavailable"
-	ProblemCodeInternal           ProblemCode = "internal"
-	ProblemCodeInvalidRequest     ProblemCode = "invalid_request"
-	ProblemCodeMailboxExists      ProblemCode = "mailbox_exists"
-	ProblemCodeMailboxLimit       ProblemCode = "mailbox_limit"
-	ProblemCodeMailboxUnavailable ProblemCode = "mailbox_unavailable"
-	ProblemCodeMessageGone        ProblemCode = "message_gone"
-	ProblemCodeMethodNotAllowed   ProblemCode = "method_not_allowed"
-	ProblemCodeModelUnavailable   ProblemCode = "model_unavailable"
-	ProblemCodeModelUnusable      ProblemCode = "model_unusable"
-	ProblemCodeMoveNotSupported   ProblemCode = "move_not_supported"
-	ProblemCodeNotFound           ProblemCode = "not_found"
-	ProblemCodeRateLimited        ProblemCode = "rate_limited"
-	ProblemCodeRecipientUnknown   ProblemCode = "recipient_unknown"
-	ProblemCodeRuleLimit          ProblemCode = "rule_limit"
-	ProblemCodeScanNeeded         ProblemCode = "scan_needed"
-	ProblemCodeSenderUnknown      ProblemCode = "sender_unknown"
-	ProblemCodeSignInFailed       ProblemCode = "sign_in_failed"
-	ProblemCodeTlsFailed          ProblemCode = "tls_failed"
-	ProblemCodeTooLarge           ProblemCode = "too_large"
-	ProblemCodeTrashUnknown       ProblemCode = "trash_unknown"
-	ProblemCodeUnauthenticated    ProblemCode = "unauthenticated"
-	ProblemCodeUnavailable        ProblemCode = "unavailable"
+	ProblemCodeActionOpen            ProblemCode = "action_open"
+	ProblemCodeArchiveUnknown        ProblemCode = "archive_unknown"
+	ProblemCodeConnectFailed         ProblemCode = "connect_failed"
+	ProblemCodeDraftUnconfirmed      ProblemCode = "draft_unconfirmed"
+	ProblemCodeDraftsUnknown         ProblemCode = "drafts_unknown"
+	ProblemCodeForbidden             ProblemCode = "forbidden"
+	ProblemCodeHostNotAllowed        ProblemCode = "host_not_allowed"
+	ProblemCodeInboxUnavailable      ProblemCode = "inbox_unavailable"
+	ProblemCodeInternal              ProblemCode = "internal"
+	ProblemCodeInvalidRequest        ProblemCode = "invalid_request"
+	ProblemCodeMailboxExists         ProblemCode = "mailbox_exists"
+	ProblemCodeMailboxLimit          ProblemCode = "mailbox_limit"
+	ProblemCodeMailboxUnavailable    ProblemCode = "mailbox_unavailable"
+	ProblemCodeMessageGone           ProblemCode = "message_gone"
+	ProblemCodeMethodNotAllowed      ProblemCode = "method_not_allowed"
+	ProblemCodeModelUnavailable      ProblemCode = "model_unavailable"
+	ProblemCodeModelUnusable         ProblemCode = "model_unusable"
+	ProblemCodeMoveNotSupported      ProblemCode = "move_not_supported"
+	ProblemCodeNotFound              ProblemCode = "not_found"
+	ProblemCodePushOff               ProblemCode = "push_off"
+	ProblemCodePushSubscriptionLimit ProblemCode = "push_subscription_limit"
+	ProblemCodeRateLimited           ProblemCode = "rate_limited"
+	ProblemCodeRecipientUnknown      ProblemCode = "recipient_unknown"
+	ProblemCodeRuleLimit             ProblemCode = "rule_limit"
+	ProblemCodeScanNeeded            ProblemCode = "scan_needed"
+	ProblemCodeSenderUnknown         ProblemCode = "sender_unknown"
+	ProblemCodeSignInFailed          ProblemCode = "sign_in_failed"
+	ProblemCodeTlsFailed             ProblemCode = "tls_failed"
+	ProblemCodeTooLarge              ProblemCode = "too_large"
+	ProblemCodeTrashUnknown          ProblemCode = "trash_unknown"
+	ProblemCodeUnauthenticated       ProblemCode = "unauthenticated"
+	ProblemCodeUnavailable           ProblemCode = "unavailable"
 )
 
 // Valid indicates whether the value is a known member of the ProblemCode enum.
@@ -352,6 +354,10 @@ func (e ProblemCode) Valid() bool {
 	case ProblemCodeMoveNotSupported:
 		return true
 	case ProblemCodeNotFound:
+		return true
+	case ProblemCodePushOff:
+		return true
+	case ProblemCodePushSubscriptionLimit:
 		return true
 	case ProblemCodeRateLimited:
 		return true
@@ -1064,6 +1070,11 @@ type Me struct {
 	// Example: Alex
 	Name string `json:"name"`
 
+	// PushPublicKey The key a browser subscribes with. Left out when notifications are off.
+	//
+	// Example: BNJxwH7YbXZ5ZbVv2yUEs4JOk7Lq3bX3nqXGxAQx6e3qYb0p9C4mY2lqkXw0m0J3x6Uu0m8x4yqWm1a2b3c4d5E
+	PushPublicKey *string `json:"push_public_key,omitempty"`
+
 	// TimeZone An IANA time zone.
 	//
 	// Example: Europe/Berlin
@@ -1256,6 +1267,58 @@ type Problem struct {
 // Example: not_found
 type ProblemCode string
 
+// PushSubscription A browser that gets notifications.
+type PushSubscription struct {
+	// CreatedAt When the browser was added.
+	//
+	// Example: 2026-12-25T08:00:00Z
+	CreatedAt time.Time `json:"created_at"`
+
+	// Fingerprint The SHA-256 of the endpoint in hex, with which a browser finds its own entry.
+	//
+	// Example: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+	Fingerprint string `json:"fingerprint"`
+
+	// Id The id.
+	//
+	// Example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e73
+	Id openapi_types.UUID `json:"id"`
+
+	// Label The browser and its system.
+	//
+	// Example: Firefox, Linux
+	Label string `json:"label"`
+}
+
+// PushSubscriptionCreate The push subscription as the browser gives it.
+type PushSubscriptionCreate struct {
+	// Auth The secret of the browser, Base64 URL form.
+	//
+	// Example: tBHItJI5svbpez7KI4CCXg
+	Auth string `json:"auth"`
+
+	// Endpoint An https address at the push service.
+	//
+	// Example: https://push.example.com/send/abc123
+	Endpoint string `json:"endpoint"`
+
+	// Label The browser and its system.
+	//
+	// Example: Firefox, Linux
+	Label string `json:"label"`
+
+	// P256dh The public key of the browser, Base64 URL form.
+	//
+	// Example: BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM
+	P256dh string `json:"p256dh"`
+}
+
+// PushSubscriptionList The browsers of the person.
+type PushSubscriptionList struct {
+	// Items The browsers.
+	Items []PushSubscription `json:"items"`
+}
+
 // ReplyProposal A proposed reply. Only the text comes from the model.
 type ReplyProposal struct {
 	// RecipientAddress Where a draft goes.
@@ -1363,6 +1426,11 @@ type Rule struct {
 	// Example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f
 	MailboxId *openapi_types.UUID `json:"mailbox_id,omitempty"`
 
+	// Notify Notify by web push about a new mail that matches. Only for the action keep, off when left out.
+	//
+	// Example: false
+	Notify *bool `json:"notify,omitempty"`
+
 	// Recipient An address or a domain of To or Cc.
 	//
 	// Example: team@example.com
@@ -1430,6 +1498,11 @@ type RuleCreate struct {
 	//
 	// Example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f
 	MailboxId *openapi_types.UUID `json:"mailbox_id,omitempty"`
+
+	// Notify Notify by web push about a new mail that matches. Only for the action keep, off when left out.
+	//
+	// Example: false
+	Notify *bool `json:"notify,omitempty"`
 
 	// Place Where a new rule goes in the order.
 	//
@@ -1532,6 +1605,11 @@ type RuleInput struct {
 	// Example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f
 	MailboxId *openapi_types.UUID `json:"mailbox_id,omitempty"`
 
+	// Notify Notify by web push about a new mail that matches. Only for the action keep, off when left out.
+	//
+	// Example: false
+	Notify *bool `json:"notify,omitempty"`
+
 	// Recipient An address or a domain of To or Cc.
 	//
 	// Example: team@example.com
@@ -1629,6 +1707,11 @@ type RulePreviewRequest struct {
 	//
 	// Example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f
 	MailboxId *openapi_types.UUID `json:"mailbox_id,omitempty"`
+
+	// Notify Notify by web push about a new mail that matches. Only for the action keep, off when left out.
+	//
+	// Example: false
+	Notify *bool `json:"notify,omitempty"`
 
 	// Place Where a new rule goes in the order.
 	//
@@ -1866,6 +1949,9 @@ type CreateDraftJSONRequestBody = DraftCreate
 // ProposeReplyJSONRequestBody defines body for ProposeReply for application/json ContentType.
 type ProposeReplyJSONRequestBody = ReplyProposalCreate
 
+// CreatePushSubscriptionJSONRequestBody defines body for CreatePushSubscription for application/json ContentType.
+type CreatePushSubscriptionJSONRequestBody = PushSubscriptionCreate
+
 // CreateRuleJSONRequestBody defines body for CreateRule for application/json ContentType.
 type CreateRuleJSONRequestBody = RuleCreate
 
@@ -1967,6 +2053,15 @@ type ServerInterface interface {
 	// ProposeReply Ask the model for a reply
 	// (POST /v1/messages/{message_id}/reply-proposals)
 	ProposeReply(w http.ResponseWriter, r *http.Request, messageId MessageID)
+	// ListPushSubscriptions The browsers that get notifications
+	// (GET /v1/push-subscriptions)
+	ListPushSubscriptions(w http.ResponseWriter, r *http.Request)
+	// CreatePushSubscription Notify a browser
+	// (POST /v1/push-subscriptions)
+	CreatePushSubscription(w http.ResponseWriter, r *http.Request)
+	// DeletePushSubscription Stop notifying a browser
+	// (DELETE /v1/push-subscriptions/{subscription_id})
+	DeletePushSubscription(w http.ResponseWriter, r *http.Request, subscriptionId openapi_types.UUID)
 	// ListRuleSuggestions Suggested rules
 	// (GET /v1/rule-suggestions)
 	ListRuleSuggestions(w http.ResponseWriter, r *http.Request)
@@ -2764,6 +2859,60 @@ func (siw *ServerInterfaceWrapper) ProposeReply(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// ListPushSubscriptions operation middleware
+func (siw *ServerInterfaceWrapper) ListPushSubscriptions(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPushSubscriptions(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreatePushSubscription operation middleware
+func (siw *ServerInterfaceWrapper) CreatePushSubscription(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreatePushSubscription(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeletePushSubscription operation middleware
+func (siw *ServerInterfaceWrapper) DeletePushSubscription(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "subscription_id" -------------
+	var subscriptionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "subscription_id", r.PathValue("subscription_id"), &subscriptionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "subscription_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeletePushSubscription(w, r, subscriptionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListRuleSuggestions operation middleware
 func (siw *ServerInterfaceWrapper) ListRuleSuggestions(w http.ResponseWriter, r *http.Request) {
 
@@ -3108,6 +3257,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/rules/{rule_id}/move", wrapper.MoveRule)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/rule-suggestions", wrapper.ListRuleSuggestions)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/rule-suggestions/{suggestion_id}/dismiss", wrapper.DismissRuleSuggestion)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/push-subscriptions", wrapper.ListPushSubscriptions)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/push-subscriptions", wrapper.CreatePushSubscription)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/push-subscriptions/{subscription_id}", wrapper.DeletePushSubscription)
 
 	return m
 }
@@ -4225,6 +4377,116 @@ func (response ProposeReplydefaultApplicationProblemPlusJSONResponse) VisitPropo
 	return err
 }
 
+type ListPushSubscriptionsRequestObject struct {
+}
+
+type ListPushSubscriptionsResponseObject interface {
+	VisitListPushSubscriptionsResponse(w http.ResponseWriter) error
+}
+
+type ListPushSubscriptions200JSONResponse PushSubscriptionList
+
+func (response ListPushSubscriptions200JSONResponse) VisitListPushSubscriptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPushSubscriptionsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListPushSubscriptionsdefaultApplicationProblemPlusJSONResponse) VisitListPushSubscriptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePushSubscriptionRequestObject struct {
+	Body *CreatePushSubscriptionJSONRequestBody
+}
+
+type CreatePushSubscriptionResponseObject interface {
+	VisitCreatePushSubscriptionResponse(w http.ResponseWriter) error
+}
+
+type CreatePushSubscription201JSONResponse PushSubscription
+
+func (response CreatePushSubscription201JSONResponse) VisitCreatePushSubscriptionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePushSubscriptiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreatePushSubscriptiondefaultApplicationProblemPlusJSONResponse) VisitCreatePushSubscriptionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeletePushSubscriptionRequestObject struct {
+	SubscriptionId openapi_types.UUID `json:"subscription_id"`
+}
+
+type DeletePushSubscriptionResponseObject interface {
+	VisitDeletePushSubscriptionResponse(w http.ResponseWriter) error
+}
+
+type DeletePushSubscription204Response struct {
+}
+
+func (response DeletePushSubscription204Response) VisitDeletePushSubscriptionResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeletePushSubscriptiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DeletePushSubscriptiondefaultApplicationProblemPlusJSONResponse) VisitDeletePushSubscriptionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListRuleSuggestionsRequestObject struct {
 }
 
@@ -4653,6 +4915,15 @@ type StrictServerInterface interface {
 	// ProposeReply Ask the model for a reply
 	// (POST /v1/messages/{message_id}/reply-proposals)
 	ProposeReply(ctx context.Context, request ProposeReplyRequestObject) (ProposeReplyResponseObject, error)
+	// ListPushSubscriptions The browsers that get notifications
+	// (GET /v1/push-subscriptions)
+	ListPushSubscriptions(ctx context.Context, request ListPushSubscriptionsRequestObject) (ListPushSubscriptionsResponseObject, error)
+	// CreatePushSubscription Notify a browser
+	// (POST /v1/push-subscriptions)
+	CreatePushSubscription(ctx context.Context, request CreatePushSubscriptionRequestObject) (CreatePushSubscriptionResponseObject, error)
+	// DeletePushSubscription Stop notifying a browser
+	// (DELETE /v1/push-subscriptions/{subscription_id})
+	DeletePushSubscription(ctx context.Context, request DeletePushSubscriptionRequestObject) (DeletePushSubscriptionResponseObject, error)
 	// ListRuleSuggestions Suggested rules
 	// (GET /v1/rule-suggestions)
 	ListRuleSuggestions(ctx context.Context, request ListRuleSuggestionsRequestObject) (ListRuleSuggestionsResponseObject, error)
@@ -5533,6 +5804,87 @@ func (sh *strictHandler) ProposeReply(w http.ResponseWriter, r *http.Request, me
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ProposeReplyResponseObject); ok {
 		if err := validResponse.VisitProposeReplyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListPushSubscriptions operation middleware
+func (sh *strictHandler) ListPushSubscriptions(w http.ResponseWriter, r *http.Request) {
+	var request ListPushSubscriptionsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListPushSubscriptions(ctx, request.(ListPushSubscriptionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListPushSubscriptions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListPushSubscriptionsResponseObject); ok {
+		if err := validResponse.VisitListPushSubscriptionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreatePushSubscription operation middleware
+func (sh *strictHandler) CreatePushSubscription(w http.ResponseWriter, r *http.Request) {
+	var request CreatePushSubscriptionRequestObject
+
+	var body CreatePushSubscriptionJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreatePushSubscription(ctx, request.(CreatePushSubscriptionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreatePushSubscription")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreatePushSubscriptionResponseObject); ok {
+		if err := validResponse.VisitCreatePushSubscriptionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeletePushSubscription operation middleware
+func (sh *strictHandler) DeletePushSubscription(w http.ResponseWriter, r *http.Request, subscriptionId openapi_types.UUID) {
+	var request DeletePushSubscriptionRequestObject
+
+	request.SubscriptionId = subscriptionId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeletePushSubscription(ctx, request.(DeletePushSubscriptionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeletePushSubscription")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeletePushSubscriptionResponseObject); ok {
+		if err := validResponse.VisitDeletePushSubscriptionResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

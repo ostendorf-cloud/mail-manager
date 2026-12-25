@@ -105,10 +105,14 @@ func (a *api) me(ctx context.Context) (gen.Me, error) {
 	if err != nil {
 		return gen.Me{}, found(err)
 	}
-	return gen.Me{
+	me := gen.Me{
 		Id: u.ID, Email: u.Email, Name: u.Name, Locale: gen.Locale(u.Locale), TimeZone: u.TimeZone,
 		ModelConfigured: a.s.Triage != nil,
-	}, nil
+	}
+	if a.s.Push != nil {
+		me.PushPublicKey = optional(a.s.Push.PublicKey())
+	}
+	return me, nil
 }
 
 // GetMe implements gen.StrictServerInterface.

@@ -20,7 +20,7 @@ A change to a feature touches each that applies: `api/openapi.yaml`, `internal/`
 
 ## Constraints
 
-- No body of a mail is stored or logged. No log, metric or error holds an address, subject, summary, folder name or secret.
+- No body of a mail is stored or logged. No log, metric or error holds an address, subject, summary, folder name, push subscription address or secret.
 - The output of the model is only ever a proposal.
 - A rule only proposes. A suggestion becomes a rule only after a click.
 - Every table with `user_id` needs a row-level security policy. Only `web_sessions` is global: sign-in reads it before the person is known.

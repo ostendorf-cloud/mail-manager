@@ -141,3 +141,10 @@ tests:
     set: { api.aiBaseUrl: "http://llm.example.com/v1" }
     asserts:
       - failedTemplate: { errorMessage: "set api.aiModel" }
+
+  - it: needs the contact with the VAPID key
+    templates: [templates/deployment-api.yaml]
+    values: [../ci/minimal-values.yaml]
+    set: { api.vapidPrivateKeySecretName: push }
+    asserts:
+      - failedTemplate: { errorMessage: "set api.vapidSubject" }

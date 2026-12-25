@@ -130,6 +130,15 @@ spec:
                   key: {{ $.Values.api.aiApiKeySecretKey | quote }}
             {{- end }}
             {{- end }}
+            {{- with .Values.api.vapidPrivateKeySecretName }}
+            - name: MAIL_MANAGER_VAPID_PRIVATE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ . | quote }}
+                  key: {{ $.Values.api.vapidPrivateKeySecretKey | quote }}
+            - name: MAIL_MANAGER_VAPID_SUBJECT
+              value: {{ required "set api.vapidSubject" $.Values.api.vapidSubject | quote }}
+            {{- end }}
             {{- with .Values.api.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}

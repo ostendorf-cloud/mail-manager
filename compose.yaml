@@ -124,6 +124,9 @@ services:
       # 32 zero bytes. A real installation makes its own with `openssl rand -base64 32`.
       MAIL_MANAGER_SECRETS_ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
       MAIL_MANAGER_PRIVATE_MAIL_HOSTS: mail-stub
+      # The number 1 as a key, for this machine only. Web push goes through the browser vendor.
+      MAIL_MANAGER_VAPID_PRIVATE_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAE=
+      MAIL_MANAGER_VAPID_SUBJECT: mailto:user@example.com
       MAIL_MANAGER_MAIL_CA_FILE: /certs/ca.pem
       # The stub answers like a model. Set the three in your shell to try a real one.
       MAIL_MANAGER_AI_BASE_URL: ${MAIL_MANAGER_AI_BASE_URL:-http://mail-stub:8091/v1}

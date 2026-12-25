@@ -48,6 +48,8 @@ type Rule struct {
 	Action   string
 	// Folder is set exactly for the action move.
 	Folder string
+	// Notify sends a web push for a new mail that matches. Only for the action keep.
+	Notify bool
 }
 
 // Mail is what the conditions look at.
@@ -165,6 +167,8 @@ type Outcome struct {
 	// Action is the proposal, empty without one.
 	Action string
 	Folder string
+	// Notify says that the person gets a notification about the mail.
+	Notify bool
 }
 
 // Decide applies the rule that matched, or nil, to a mail.
@@ -177,6 +181,8 @@ func Decide(rule *Rule, m Mail, box Mailbox) Outcome {
 		return Outcome{State: Pending}
 	}
 	out := Outcome{State: Ruled, Category: rule.Category, RuleID: rule.ID}
+	// A mail that was already read is no news.
+	out.Notify = rule.Notify && rule.Action == Keep && !m.Seen
 	switch {
 	case list && rule.Category == triage.Automated:
 		out.State = Grouped
@@ -241,6 +247,8 @@ func Normalize(r Rule) (Rule, error) {
 		return Rule{}, Invalid("Move needs a folder.")
 	case r.Action == Move && r.MailboxID == uuid.Nil:
 		return Rule{}, Invalid("Move needs a mailbox.")
+	case r.Action != Keep && r.Notify:
+		return Rule{}, Invalid("Only a rule that leaves the mail in the inbox can notify.")
 	}
 	return r, nil
 }
