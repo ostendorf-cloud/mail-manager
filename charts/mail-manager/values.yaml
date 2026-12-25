@@ -170,7 +170,7 @@ api:
   aiBaseUrl: ""
   # -- Name of the model (`MAIL_MANAGER_AI_MODEL`). Required with `api.aiBaseUrl`.
   aiModel: ""
-  # -- Most mails of one person and day that the model sees (`MAIL_MANAGER_AI_DAILY_MESSAGES`), 0 to 100000. Used with `api.aiBaseUrl`.
+  # -- Most mails of one person and day that the model summarizes (`MAIL_MANAGER_AI_DAILY_MESSAGES`), 0 to 100000. Replies a person asks for do not count. Used with `api.aiBaseUrl`.
   aiDailyMessages: 300
   # -- Name of the existing Secret with the key of the model API (`MAIL_MANAGER_AI_API_KEY`). Empty sends no key.
   aiApiKeySecretName: ""
