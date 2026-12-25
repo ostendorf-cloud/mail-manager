@@ -1,0 +1,13 @@
+From: octocat <notifications@github.com>
+To: example/website <website@noreply.github.com>
+Cc: Subscribed <subscribed@noreply.github.com>
+Subject: [example/website] New issue: a broken link
+Date: {{date}}
+Message-ID: <example/website/issues/15@github.com>
+List-Id: example/website <website.example.github.com>
+Precedence: list
+X-GitHub-Reason: subscribed
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+A notification of the repository.

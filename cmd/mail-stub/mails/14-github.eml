@@ -1,0 +1,13 @@
+From: octocat <notifications@github.com>
+To: other-example/tool <tool@noreply.github.com>
+Cc: Subscribed <subscribed@noreply.github.com>
+Subject: [other-example/tool] Release v2.0.0
+Date: {{date}}
+Message-ID: <other-example/tool/releases/14@github.com>
+List-Id: other-example/tool <tool.other-example.github.com>
+Precedence: list
+X-GitHub-Reason: subscribed
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+A notification of the repository.
