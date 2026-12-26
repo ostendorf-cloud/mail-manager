@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
 import { Archive, CheckCheck, ChevronRight, MailOpen } from '@lucide/vue'
-import type { ActionKind, DayList } from '@mail-manager/api-client'
+import type { ActionKind, DayList } from '@inbox-agent/api-client'
 
 // The automatic messages of one mailing list, collapsed until the person opens them.
 const props = defineProps<{ date: string; list: DayList }>()

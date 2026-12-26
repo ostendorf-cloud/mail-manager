@@ -16,8 +16,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ostendorf-cloud/mail-manager/internal/seal"
-	"github.com/ostendorf-cloud/mail-manager/internal/secret"
+	"github.com/ostendorf-cloud/inbox-agent/internal/seal"
+	"github.com/ostendorf-cloud/inbox-agent/internal/secret"
 )
 
 // The defaults of the settings of the service.

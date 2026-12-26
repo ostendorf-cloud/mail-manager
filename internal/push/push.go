@@ -21,8 +21,8 @@ import (
 
 	"github.com/SherClockHolmes/webpush-go"
 
-	"github.com/ostendorf-cloud/mail-manager/internal/mailbox"
-	"github.com/ostendorf-cloud/mail-manager/internal/secret"
+	"github.com/ostendorf-cloud/inbox-agent/internal/mailbox"
+	"github.com/ostendorf-cloud/inbox-agent/internal/secret"
 )
 
 const (

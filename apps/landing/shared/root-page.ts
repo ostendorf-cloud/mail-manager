@@ -31,7 +31,7 @@ export function rootPage(settings: Settings): string {
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>mail-manager</title>
+    <title>Inbox-Agent</title>
     <meta name="robots" content="noindex, follow">
     <link rel="icon" type="image/svg+xml" href="${settings.basePath}/favicon.svg">
     <link rel="stylesheet" href="${settings.basePath}/root.css">
@@ -40,7 +40,7 @@ ${alternates}
   </head>
   <body>
     <main>
-      <h1>mail-manager</h1>
+      <h1>Inbox-Agent</h1>
       <ul>
 ${links}
       </ul>

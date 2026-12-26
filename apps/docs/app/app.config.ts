@@ -6,9 +6,9 @@
 // their address carries the base path of the site.
 export default defineAppConfig({
   duxt: {
-    title: 'mail-manager',
-    organization: { name: 'mail-manager' },
-    logo: { alt: 'mail-manager' },
+    title: 'Inbox-Agent',
+    organization: { name: 'Inbox-Agent' },
+    logo: { alt: 'Inbox-Agent' },
     locales: ['en-US', 'de-DE'],
     sourceOptions: { defaultLocale: 'en-US' },
     sources: [

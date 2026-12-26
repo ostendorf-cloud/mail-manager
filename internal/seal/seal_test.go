@@ -7,7 +7,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/ostendorf-cloud/mail-manager/internal/seal"
+	"github.com/ostendorf-cloud/inbox-agent/internal/seal"
 )
 
 func TestSealAndOpen(t *testing.T) {

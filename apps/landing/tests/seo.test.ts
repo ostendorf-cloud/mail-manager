@@ -67,7 +67,7 @@ describe('structured data', () => {
     })
     expect(software).toMatchObject({
       '@type': 'SoftwareApplication',
-      name: 'mail-manager',
+      name: 'Inbox-Agent',
       description: 'Beschreibung',
       url: 'https://example.com/de-DE/',
       image: image.url,

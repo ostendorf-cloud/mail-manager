@@ -28,10 +28,10 @@ import (
 	"github.com/google/uuid"
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 
-	"github.com/ostendorf-cloud/mail-manager/internal/api/gen"
-	"github.com/ostendorf-cloud/mail-manager/internal/mailbox"
-	"github.com/ostendorf-cloud/mail-manager/internal/mailstub"
-	"github.com/ostendorf-cloud/mail-manager/internal/secret"
+	"github.com/ostendorf-cloud/inbox-agent/internal/api/gen"
+	"github.com/ostendorf-cloud/inbox-agent/internal/mailbox"
+	"github.com/ostendorf-cloud/inbox-agent/internal/mailstub"
+	"github.com/ostendorf-cloud/inbox-agent/internal/secret"
 )
 
 // vapidKey is the number 1, a valid key for tests only.
@@ -442,7 +442,7 @@ func TestFailedNotifications(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !strings.Contains(string(collected), "mail_manager.notifications") {
+			if !strings.Contains(string(collected), "inbox_agent.notifications") {
 				t.Error("no counter of notifications")
 			}
 			keys := e.push.receivers["/send/laptop"]

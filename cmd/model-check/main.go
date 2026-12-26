@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Elastic-2.0
 
 // Command model-check sends the invented mails of internal/triage/testdata/modelcheck to the model
-// of the MAIL_MANAGER_AI_* settings and prints what it says about each, then asks for replies to
+// of the INBOX_AGENT_AI_* settings and prints what it says about each, then asks for replies to
 // those of testdata/replycheck, so a person can judge whether it is good enough. The mails go the way of real ones: through an IMAP server in memory,
 // the reader of the mailbox and the request of the server.
 package main
@@ -23,11 +23,11 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/ostendorf-cloud/mail-manager/internal/ai"
-	"github.com/ostendorf-cloud/mail-manager/internal/config"
-	"github.com/ostendorf-cloud/mail-manager/internal/mailbox"
-	"github.com/ostendorf-cloud/mail-manager/internal/mailstub"
-	"github.com/ostendorf-cloud/mail-manager/internal/triage"
+	"github.com/ostendorf-cloud/inbox-agent/internal/ai"
+	"github.com/ostendorf-cloud/inbox-agent/internal/config"
+	"github.com/ostendorf-cloud/inbox-agent/internal/mailbox"
+	"github.com/ostendorf-cloud/inbox-agent/internal/mailstub"
+	"github.com/ostendorf-cloud/inbox-agent/internal/triage"
 )
 
 const (

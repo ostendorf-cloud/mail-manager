@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
 import { CircleAlert, Trash2 } from '@lucide/vue'
-import type { PushBrowser } from '@mail-manager/api-client'
+import type { PushBrowser } from '@inbox-agent/api-client'
 
 // Switches the notifications of this browser and lists all browsers that get them. It shows only
 // when the server has a key for web push.

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Elastic-2.0
 
-import type { PushBrowser } from '@mail-manager/api-client'
+import type { PushBrowser } from '@inbox-agent/api-client'
 
 // The push subscription of this browser. The service worker is public/sw.js below the base path.
 

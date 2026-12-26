@@ -1,17 +1,17 @@
 # SPDX-License-Identifier: Elastic-2.0
 openapi: 3.0.3
 info:
-  title: mail-manager
+  title: Inbox-Agent
   version: "1"
   description: >-
-    The API of mail-manager, an inbox with AI. The web app signs in through OpenID Connect and
+    The API of Inbox-Agent, an inbox with AI. The web app signs in through OpenID Connect and
     calls the API with its session cookie.
   license:
     name: Elastic License 2.0
     url: https://www.elastic.co/licensing/elastic-license
   contact:
-    name: mail-manager
-    url: https://github.com/ostendorf-cloud/mail-manager
+    name: Inbox-Agent
+    url: https://github.com/ostendorf-cloud/inbox-agent
 servers:
   - url: http://localhost:8080
     description: A local installation.
@@ -1040,7 +1040,7 @@ components:
     session:
       type: apiKey
       in: cookie
-      name: __Host-mail_manager_session
+      name: __Host-inbox_agent_session
       description: The session of the web app.
   parameters:
     MailboxID:
@@ -1135,7 +1135,7 @@ components:
         - run_open
     Locale:
       type: string
-      description: A language of mail-manager.
+      description: A language of Inbox-Agent.
       enum: [en-US, de-DE]
       example: de-DE
     Me:

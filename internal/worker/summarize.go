@@ -10,13 +10,13 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/ostendorf-cloud/mail-manager/internal/ai"
-	"github.com/ostendorf-cloud/mail-manager/internal/db"
-	"github.com/ostendorf-cloud/mail-manager/internal/db/sqlcgen"
-	"github.com/ostendorf-cloud/mail-manager/internal/events"
-	"github.com/ostendorf-cloud/mail-manager/internal/mailbox"
-	"github.com/ostendorf-cloud/mail-manager/internal/rules"
-	"github.com/ostendorf-cloud/mail-manager/internal/triage"
+	"github.com/ostendorf-cloud/inbox-agent/internal/ai"
+	"github.com/ostendorf-cloud/inbox-agent/internal/db"
+	"github.com/ostendorf-cloud/inbox-agent/internal/db/sqlcgen"
+	"github.com/ostendorf-cloud/inbox-agent/internal/events"
+	"github.com/ostendorf-cloud/inbox-agent/internal/mailbox"
+	"github.com/ostendorf-cloud/inbox-agent/internal/rules"
+	"github.com/ostendorf-cloud/inbox-agent/internal/triage"
 )
 
 // retryPause grows from one minute with every failure of the provider, up to an hour.

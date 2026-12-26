@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
-import type { Rule } from '@mail-manager/api-client'
+import type { Rule } from '@inbox-agent/api-client'
 
 // Asks before a rule is let to act by itself, and shows what it would have done lately.
 const props = defineProps<{ rule: Rule | null }>()

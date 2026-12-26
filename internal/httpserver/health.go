@@ -9,7 +9,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/ostendorf-cloud/mail-manager/internal/api/gen"
+	"github.com/ostendorf-cloud/inbox-agent/internal/api/gen"
 )
 
 // healthz says the process lives. It checks nothing else.

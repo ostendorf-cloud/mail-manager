@@ -8,8 +8,8 @@ github-release-draft-until-assets-attach: true
 # The only file that holds the version. The images take it from the tag, so the chart is the
 # one place a release rewrites.
 files:
-  - path: charts/mail-manager/Chart.yaml
+  - path: charts/inbox-agent/Chart.yaml
     updater: helm
-  - path: charts/mail-manager/Chart.yaml
+  - path: charts/inbox-agent/Chart.yaml
     updater: yaml
     key: appVersion

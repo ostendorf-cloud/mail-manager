@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
 import { CircleAlert } from '@lucide/vue'
-import type { Sender } from '@mail-manager/api-client'
+import type { Sender } from '@inbox-agent/api-client'
 
 const { t } = useI18n()
 useHead({ title: () => t('nav.cleanup') })

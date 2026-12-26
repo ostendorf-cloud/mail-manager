@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Elastic-2.0
 
-import type { GitHubKind, Message, Rule, RuleCreate, RuleInput, RuleRun } from '@mail-manager/api-client'
+import type { GitHubKind, Message, Rule, RuleCreate, RuleInput, RuleRun } from '@inbox-agent/api-client'
 import { messageKey } from './message-key'
 
 /** The conditions of a rule, in the order they are shown. */

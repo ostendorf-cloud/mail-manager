@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Elastic-2.0
 
-import type { Folder, Mailbox } from '@mail-manager/api-client'
+import type { Folder, Mailbox } from '@inbox-agent/api-client'
 
 export const maxProposalFolders = 20
 

@@ -14,10 +14,10 @@ import (
 	"github.com/google/uuid"
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 
-	"github.com/ostendorf-cloud/mail-manager/internal/api/gen"
-	"github.com/ostendorf-cloud/mail-manager/internal/mailbox"
-	"github.com/ostendorf-cloud/mail-manager/internal/mailstub"
-	"github.com/ostendorf-cloud/mail-manager/internal/secret"
+	"github.com/ostendorf-cloud/inbox-agent/internal/api/gen"
+	"github.com/ostendorf-cloud/inbox-agent/internal/mailbox"
+	"github.com/ostendorf-cloud/inbox-agent/internal/mailstub"
+	"github.com/ostendorf-cloud/inbox-agent/internal/secret"
 )
 
 // A first look, a second one, and nothing in the mailbox changes without a click.

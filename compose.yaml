@@ -21,7 +21,7 @@ x-hardening: &hardening
 
 x-mail-stub: &mail-stub
   <<: *hardening
-  image: mail-manager-mail-stub:local
+  image: inbox-agent-mail-stub:local
   build:
     context: .
     dockerfile: build/mail-stub/Containerfile
@@ -42,7 +42,7 @@ services:
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: mail_manager
+      POSTGRES_DB: inbox_agent
     ports:
       - "127.0.0.1:${POSTGRES_PORT-5432}:5432"
     volumes:
@@ -51,25 +51,25 @@ services:
       - ./build/postgres/owner.sql:/docker-entrypoint-initdb.d/20-owner.sql:ro,z
     healthcheck:
       # Over TCP: the server that runs the files above listens on the socket only.
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d mail_manager"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d inbox_agent"]
       interval: 2s
       timeout: 3s
       retries: 30
 
   migrate:
     <<: *hardening
-    image: mail-manager-api:local
+    image: inbox-agent-api:local
     build: *api-build
     command: ["migrate"]
     environment:
-      MAIL_MANAGER_MIGRATE_DATABASE_URL: postgres://mail_manager_owner:mail_manager_owner@postgres:5432/mail_manager?sslmode=disable
+      INBOX_AGENT_MIGRATE_DATABASE_URL: postgres://inbox_agent_owner:inbox_agent_owner@postgres:5432/inbox_agent?sslmode=disable
     depends_on:
       postgres:
         condition: service_healthy
 
   oidc-stub:
     <<: *hardening
-    image: mail-manager-oidc-stub:local
+    image: inbox-agent-oidc-stub:local
     build:
       context: .
       dockerfile: build/oidc-stub/Containerfile
@@ -106,39 +106,39 @@ services:
   api:
     <<: *hardening
     profiles: [app]
-    image: mail-manager-api:local
+    image: inbox-agent-api:local
     build: *api-build
     environment:
-      MAIL_MANAGER_DATABASE_URL: postgres://mail_manager_app:mail_manager_app@postgres:5432/mail_manager?sslmode=disable
-      MAIL_MANAGER_LISTEN_ADDR: ":8080"
-      MAIL_MANAGER_METRICS_ADDR: ":9090"
-      MAIL_MANAGER_LOG_LEVEL: info
-      MAIL_MANAGER_PUBLIC_URL: http://localhost:${HTTP_PORT:-8080}
-      MAIL_MANAGER_APP_URL: http://localhost:${WEB_PORT:-3000}
-      MAIL_MANAGER_ALLOWED_HOSTS: 127.0.0.1
+      INBOX_AGENT_DATABASE_URL: postgres://inbox_agent_app:inbox_agent_app@postgres:5432/inbox_agent?sslmode=disable
+      INBOX_AGENT_LISTEN_ADDR: ":8080"
+      INBOX_AGENT_METRICS_ADDR: ":9090"
+      INBOX_AGENT_LOG_LEVEL: info
+      INBOX_AGENT_PUBLIC_URL: http://localhost:${HTTP_PORT:-8080}
+      INBOX_AGENT_APP_URL: http://localhost:${WEB_PORT:-3000}
+      INBOX_AGENT_ALLOWED_HOSTS: 127.0.0.1
       # The server reads this address, the browser is sent to STUB_BROWSER_URL.
-      MAIL_MANAGER_OIDC_ISSUER: http://oidc-stub:8090
-      MAIL_MANAGER_OIDC_CLIENT_ID: mail-manager-local
-      MAIL_MANAGER_OIDC_CLIENT_SECRET: mail-manager-local-secret
-      MAIL_MANAGER_ALLOWED_EMAILS: user@example.com
+      INBOX_AGENT_OIDC_ISSUER: http://oidc-stub:8090
+      INBOX_AGENT_OIDC_CLIENT_ID: inbox-agent-local
+      INBOX_AGENT_OIDC_CLIENT_SECRET: inbox-agent-local-secret
+      INBOX_AGENT_ALLOWED_EMAILS: user@example.com
       # 32 zero bytes. A real installation makes its own with `openssl rand -base64 32`.
-      MAIL_MANAGER_SECRETS_ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
-      MAIL_MANAGER_PRIVATE_MAIL_HOSTS: mail-stub
+      INBOX_AGENT_SECRETS_ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      INBOX_AGENT_PRIVATE_MAIL_HOSTS: mail-stub
       # The number 1 as a key, for this machine only. Web push goes through the browser vendor.
-      MAIL_MANAGER_VAPID_PRIVATE_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAE=
-      MAIL_MANAGER_VAPID_SUBJECT: mailto:user@example.com
-      MAIL_MANAGER_MAIL_CA_FILE: /certs/ca.pem
+      INBOX_AGENT_VAPID_PRIVATE_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAE=
+      INBOX_AGENT_VAPID_SUBJECT: mailto:user@example.com
+      INBOX_AGENT_MAIL_CA_FILE: /certs/ca.pem
       # The stub answers like a model. Set the three in your shell to try a real one.
-      MAIL_MANAGER_AI_BASE_URL: ${MAIL_MANAGER_AI_BASE_URL:-http://mail-stub:8091/v1}
-      MAIL_MANAGER_AI_MODEL: ${MAIL_MANAGER_AI_MODEL:-mail-stub}
-      MAIL_MANAGER_AI_API_KEY: ${MAIL_MANAGER_AI_API_KEY:-}
+      INBOX_AGENT_AI_BASE_URL: ${INBOX_AGENT_AI_BASE_URL:-http://mail-stub:8091/v1}
+      INBOX_AGENT_AI_MODEL: ${INBOX_AGENT_AI_MODEL:-mail-stub}
+      INBOX_AGENT_AI_API_KEY: ${INBOX_AGENT_AI_API_KEY:-}
     volumes:
       - mail-certs:/certs:ro
     ports:
       - "127.0.0.1:${HTTP_PORT:-8080}:8080"
       - "127.0.0.1:${METRICS_PORT:-9090}:9090"
     healthcheck:
-      test: ["CMD", "/mail-manager", "healthcheck"]
+      test: ["CMD", "/inbox-agent", "healthcheck"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -153,7 +153,7 @@ services:
   web:
     <<: *hardening
     profiles: [app]
-    image: mail-manager-web:local
+    image: inbox-agent-web:local
     build:
       context: .
       dockerfile: build/app/Containerfile
@@ -178,7 +178,7 @@ services:
   landing:
     <<: *hardening
     profiles: [app]
-    image: mail-manager-landing:local
+    image: inbox-agent-landing:local
     build:
       context: .
       dockerfile: build/landing/Containerfile

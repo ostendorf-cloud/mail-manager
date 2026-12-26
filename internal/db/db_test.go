@@ -20,9 +20,9 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
 
-	"github.com/ostendorf-cloud/mail-manager/internal/db"
-	"github.com/ostendorf-cloud/mail-manager/internal/db/dbtest"
-	"github.com/ostendorf-cloud/mail-manager/internal/db/sqlcgen"
+	"github.com/ostendorf-cloud/inbox-agent/internal/db"
+	"github.com/ostendorf-cloud/inbox-agent/internal/db/dbtest"
+	"github.com/ostendorf-cloud/inbox-agent/internal/db/sqlcgen"
 )
 
 func TestMain(m *testing.M) { os.Exit(dbtest.Run(m)) }

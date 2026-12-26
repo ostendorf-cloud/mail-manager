@@ -98,7 +98,7 @@ $$;
 
 -- The background work of the cleanup looks across all people with these functions and with no
 -- other means. The claims return ids only.
-CREATE FUNCTION mail_manager_claim_scan(p_now timestamptz, p_lease_until timestamptz)
+CREATE FUNCTION inbox_agent_claim_scan(p_now timestamptz, p_lease_until timestamptz)
 RETURNS TABLE (id uuid, user_id uuid, mailbox_id uuid)
 LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public
 AS $$
@@ -114,7 +114,7 @@ AS $$
     RETURNING s.id, s.user_id, s.mailbox_id
 $$;
 
-CREATE FUNCTION mail_manager_claim_cleanup(p_now timestamptz, p_lease_until timestamptz)
+CREATE FUNCTION inbox_agent_claim_cleanup(p_now timestamptz, p_lease_until timestamptz)
 RETURNS TABLE (id uuid, user_id uuid, mailbox_id uuid)
 LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public
 AS $$
@@ -130,7 +130,7 @@ AS $$
     RETURNING s.id, s.user_id, s.mailbox_id
 $$;
 
-CREATE FUNCTION mail_manager_delete_old_cleanup(p_before timestamptz, p_previews_before timestamptz)
+CREATE FUNCTION inbox_agent_delete_old_cleanup(p_before timestamptz, p_previews_before timestamptz)
 RETURNS bigint
 LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public
 AS $$
@@ -143,17 +143,17 @@ AS $$
     SELECT (SELECT count(*) FROM scans) + (SELECT count(*) FROM jobs)
 $$;
 
-REVOKE ALL ON FUNCTION mail_manager_claim_scan(timestamptz, timestamptz) FROM PUBLIC;
-REVOKE ALL ON FUNCTION mail_manager_claim_cleanup(timestamptz, timestamptz) FROM PUBLIC;
-REVOKE ALL ON FUNCTION mail_manager_delete_old_cleanup(timestamptz, timestamptz) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION mail_manager_claim_scan(timestamptz, timestamptz) TO mail_manager_app;
-GRANT EXECUTE ON FUNCTION mail_manager_claim_cleanup(timestamptz, timestamptz) TO mail_manager_app;
-GRANT EXECUTE ON FUNCTION mail_manager_delete_old_cleanup(timestamptz, timestamptz) TO mail_manager_app;
+REVOKE ALL ON FUNCTION inbox_agent_claim_scan(timestamptz, timestamptz) FROM PUBLIC;
+REVOKE ALL ON FUNCTION inbox_agent_claim_cleanup(timestamptz, timestamptz) FROM PUBLIC;
+REVOKE ALL ON FUNCTION inbox_agent_delete_old_cleanup(timestamptz, timestamptz) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION inbox_agent_claim_scan(timestamptz, timestamptz) TO inbox_agent_app;
+GRANT EXECUTE ON FUNCTION inbox_agent_claim_cleanup(timestamptz, timestamptz) TO inbox_agent_app;
+GRANT EXECUTE ON FUNCTION inbox_agent_delete_old_cleanup(timestamptz, timestamptz) TO inbox_agent_app;
 
 -- +goose Down
-DROP FUNCTION mail_manager_delete_old_cleanup(timestamptz, timestamptz);
-DROP FUNCTION mail_manager_claim_cleanup(timestamptz, timestamptz);
-DROP FUNCTION mail_manager_claim_scan(timestamptz, timestamptz);
+DROP FUNCTION inbox_agent_delete_old_cleanup(timestamptz, timestamptz);
+DROP FUNCTION inbox_agent_claim_cleanup(timestamptz, timestamptz);
+DROP FUNCTION inbox_agent_claim_scan(timestamptz, timestamptz);
 DROP TABLE cleanups;
 DROP TABLE scan_mails;
 DROP TABLE inbox_scans;

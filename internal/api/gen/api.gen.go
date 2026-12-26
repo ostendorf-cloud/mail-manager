@@ -1006,7 +1006,7 @@ type GitHubKind string
 // Example: needs_you
 type Group string
 
-// Locale A language of mail-manager.
+// Locale A language of Inbox-Agent.
 //
 // Example: de-DE
 type Locale string
@@ -1182,7 +1182,7 @@ type Me struct {
 	// Example: 01945c6e-7b3a-7c1e-9d2f-1a2b3c4d5e6f
 	Id openapi_types.UUID `json:"id"`
 
-	// Locale A language of mail-manager.
+	// Locale A language of Inbox-Agent.
 	//
 	// Example: de-DE
 	Locale Locale `json:"locale"`
@@ -1210,7 +1210,7 @@ type Me struct {
 
 // MeUpdate The settings to change.
 type MeUpdate struct {
-	// Locale A language of mail-manager.
+	// Locale A language of Inbox-Agent.
 	//
 	// Example: de-DE
 	Locale *Locale `json:"locale,omitempty"`

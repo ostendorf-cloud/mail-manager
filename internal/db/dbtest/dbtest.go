@@ -2,7 +2,7 @@
 
 // Package dbtest gives tests a real PostgreSQL without a container engine. It starts a private
 // server with initdb and pg_ctl from the PATH (mise install) in a temporary directory, or uses the
-// server at MAIL_MANAGER_TEST_DATABASE_URL, whose user is a superuser.
+// server at INBOX_AGENT_TEST_DATABASE_URL, whose user is a superuser.
 //
 // Every database has the roles of build/postgres/roles.sql, so a test connects as the owner of the
 // schema or as the role of the server, which row-level security binds.
@@ -27,20 +27,20 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/ostendorf-cloud/mail-manager/internal/db"
+	"github.com/ostendorf-cloud/inbox-agent/internal/db"
 )
 
 const (
 	startTimeout = 90 * time.Second
 	stopTimeout  = 60 * time.Second
 
-	urlVariable = "MAIL_MANAGER_TEST_DATABASE_URL"
-	ownerRole   = "mail_manager_owner"
-	appRole     = "mail_manager_app"
+	urlVariable = "INBOX_AGENT_TEST_DATABASE_URL"
+	ownerRole   = "inbox_agent_owner"
+	appRole     = "inbox_agent_app"
 	// rolesLock keeps two test binaries that share one server from creating the roles at once.
 	rolesLock = 7460001
 
-	privatePrefix = "mm-pg-"
+	privatePrefix = "ia-pg-"
 	// The port only names the socket file, the server listens on no address.
 	privatePort = "5432"
 	// maxSocketPath is the longest path of a Unix socket on macOS. Linux allows a few bytes more.
@@ -244,7 +244,7 @@ func (s *server) create(ctx context.Context, database, template string) error {
 }
 
 func (s *server) createTemplate(ctx context.Context) error {
-	template := name("mm_template_")
+	template := name("ia_template_")
 	if err := s.create(ctx, template, ""); err != nil {
 		return err
 	}
@@ -257,7 +257,7 @@ func (s *server) createTemplate(ctx context.Context) error {
 
 func (s *server) database(t testing.TB, template string) DB {
 	t.Helper()
-	database := name("mm_test_")
+	database := name("ia_test_")
 	if err := s.create(t.Context(), database, template); err != nil {
 		t.Fatalf("create a database: %v", err)
 	}

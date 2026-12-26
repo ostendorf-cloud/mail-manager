@@ -6,7 +6,7 @@
 ;(function () {
   try {
     var languages = ['en-US', 'de-DE']
-    var stored = document.cookie.match(/(?:^|; )mail-manager_locale=([^;]+)/)
+    var stored = document.cookie.match(/(?:^|; )inbox-agent_locale=([^;]+)/)
     var target = stored ? decodeURIComponent(stored[1]) : ''
     if (languages.indexOf(target) === -1) {
       target = languages[0]

@@ -16,7 +16,7 @@ import (
 	message "github.com/emersion/go-message/mail"
 	"github.com/google/go-cmp/cmp"
 
-	"github.com/ostendorf-cloud/mail-manager/internal/mailstub"
+	"github.com/ostendorf-cloud/inbox-agent/internal/mailstub"
 )
 
 const me = "me@example.org"

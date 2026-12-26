@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ostendorf-cloud/mail-manager/internal/api/gen"
-	"github.com/ostendorf-cloud/mail-manager/internal/auth"
+	"github.com/ostendorf-cloud/inbox-agent/internal/api/gen"
+	"github.com/ostendorf-cloud/inbox-agent/internal/auth"
 )
 
 // publicRoutes need no session. Every route that is not listed here needs a session.

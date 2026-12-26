@@ -10,7 +10,7 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
-	"github.com/ostendorf-cloud/mail-manager/internal/config"
+	"github.com/ostendorf-cloud/inbox-agent/internal/config"
 )
 
 func env(values map[string]string) config.Getenv {
@@ -40,11 +40,11 @@ func TestLoad(t *testing.T) {
 		{
 			name: "every setting",
 			env: map[string]string{
-				"MAIL_MANAGER_LISTEN_ADDR":          "127.0.0.1:8081",
-				"MAIL_MANAGER_METRICS_ADDR":         "127.0.0.1:9091",
-				"MAIL_MANAGER_LOG_LEVEL":            "DEBUG",
-				"MAIL_MANAGER_SHUTDOWN_TIMEOUT":     "3s",
-				"MAIL_MANAGER_SHUTDOWN_DRAIN_DELAY": "500ms",
+				"INBOX_AGENT_LISTEN_ADDR":          "127.0.0.1:8081",
+				"INBOX_AGENT_METRICS_ADDR":         "127.0.0.1:9091",
+				"INBOX_AGENT_LOG_LEVEL":            "DEBUG",
+				"INBOX_AGENT_SHUTDOWN_TIMEOUT":     "3s",
+				"INBOX_AGENT_SHUTDOWN_DRAIN_DELAY": "500ms",
 			},
 			want: config.Config{
 				ListenAddr:         "127.0.0.1:8081",
@@ -56,7 +56,7 @@ func TestLoad(t *testing.T) {
 		},
 		{
 			name: "empty values use the defaults",
-			env:  map[string]string{"MAIL_MANAGER_LISTEN_ADDR": "", "MAIL_MANAGER_LOG_LEVEL": ""},
+			env:  map[string]string{"INBOX_AGENT_LISTEN_ADDR": "", "INBOX_AGENT_LOG_LEVEL": ""},
 			want: config.Config{
 				ListenAddr:      ":8080",
 				MetricsAddr:     ":9090",
@@ -87,14 +87,14 @@ func TestLoadRejects(t *testing.T) {
 		env  map[string]string
 		want string
 	}{
-		{"listen address without a port", map[string]string{"MAIL_MANAGER_LISTEN_ADDR": "localhost"}, "MAIL_MANAGER_LISTEN_ADDR"},
-		{"metrics address without a port", map[string]string{"MAIL_MANAGER_METRICS_ADDR": "9090"}, "MAIL_MANAGER_METRICS_ADDR"},
-		{"same address twice", map[string]string{"MAIL_MANAGER_LISTEN_ADDR": ":7000", "MAIL_MANAGER_METRICS_ADDR": ":7000"}, "must differ"},
-		{"unknown level", map[string]string{"MAIL_MANAGER_LOG_LEVEL": "loud"}, "MAIL_MANAGER_LOG_LEVEL"},
-		{"timeout that is no duration", map[string]string{"MAIL_MANAGER_SHUTDOWN_TIMEOUT": "soon"}, "MAIL_MANAGER_SHUTDOWN_TIMEOUT"},
-		{"timeout of zero", map[string]string{"MAIL_MANAGER_SHUTDOWN_TIMEOUT": "0s"}, "MAIL_MANAGER_SHUTDOWN_TIMEOUT"},
-		{"drain delay below zero", map[string]string{"MAIL_MANAGER_SHUTDOWN_DRAIN_DELAY": "-1s"}, "MAIL_MANAGER_SHUTDOWN_DRAIN_DELAY"},
-		{"drain delay too long", map[string]string{"MAIL_MANAGER_SHUTDOWN_DRAIN_DELAY": "2h"}, "MAIL_MANAGER_SHUTDOWN_DRAIN_DELAY"},
+		{"listen address without a port", map[string]string{"INBOX_AGENT_LISTEN_ADDR": "localhost"}, "INBOX_AGENT_LISTEN_ADDR"},
+		{"metrics address without a port", map[string]string{"INBOX_AGENT_METRICS_ADDR": "9090"}, "INBOX_AGENT_METRICS_ADDR"},
+		{"same address twice", map[string]string{"INBOX_AGENT_LISTEN_ADDR": ":7000", "INBOX_AGENT_METRICS_ADDR": ":7000"}, "must differ"},
+		{"unknown level", map[string]string{"INBOX_AGENT_LOG_LEVEL": "loud"}, "INBOX_AGENT_LOG_LEVEL"},
+		{"timeout that is no duration", map[string]string{"INBOX_AGENT_SHUTDOWN_TIMEOUT": "soon"}, "INBOX_AGENT_SHUTDOWN_TIMEOUT"},
+		{"timeout of zero", map[string]string{"INBOX_AGENT_SHUTDOWN_TIMEOUT": "0s"}, "INBOX_AGENT_SHUTDOWN_TIMEOUT"},
+		{"drain delay below zero", map[string]string{"INBOX_AGENT_SHUTDOWN_DRAIN_DELAY": "-1s"}, "INBOX_AGENT_SHUTDOWN_DRAIN_DELAY"},
+		{"drain delay too long", map[string]string{"INBOX_AGENT_SHUTDOWN_DRAIN_DELAY": "2h"}, "INBOX_AGENT_SHUTDOWN_DRAIN_DELAY"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -109,8 +109,8 @@ func TestLoadRejects(t *testing.T) {
 
 func TestLoadReportsEveryProblem(t *testing.T) {
 	t.Parallel()
-	_, err := config.Load(env(map[string]string{"MAIL_MANAGER_LOG_LEVEL": "loud", "MAIL_MANAGER_SHUTDOWN_TIMEOUT": "soon"}))
-	if err == nil || !strings.Contains(err.Error(), "MAIL_MANAGER_LOG_LEVEL") || !strings.Contains(err.Error(), "MAIL_MANAGER_SHUTDOWN_TIMEOUT") {
+	_, err := config.Load(env(map[string]string{"INBOX_AGENT_LOG_LEVEL": "loud", "INBOX_AGENT_SHUTDOWN_TIMEOUT": "soon"}))
+	if err == nil || !strings.Contains(err.Error(), "INBOX_AGENT_LOG_LEVEL") || !strings.Contains(err.Error(), "INBOX_AGENT_SHUTDOWN_TIMEOUT") {
 		t.Errorf("Load() error = %v, want both settings named", err)
 	}
 }

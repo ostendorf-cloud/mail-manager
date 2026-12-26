@@ -13,7 +13,7 @@ import (
 )
 
 // Prefix starts the name of every setting.
-const Prefix = "MAIL_MANAGER_"
+const Prefix = "INBOX_AGENT_"
 
 // The defaults. The listen address is above 1024, so the process needs no privilege.
 const (

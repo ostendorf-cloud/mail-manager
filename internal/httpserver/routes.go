@@ -11,7 +11,7 @@ import (
 	"net/url"
 	"time"
 
-	"github.com/ostendorf-cloud/mail-manager/internal/auth"
+	"github.com/ostendorf-cloud/inbox-agent/internal/auth"
 )
 
 // mountByHand registers the routes the generator leaves out: redirects and cookies, and a stream.

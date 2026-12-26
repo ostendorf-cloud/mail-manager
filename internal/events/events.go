@@ -15,10 +15,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/ostendorf-cloud/mail-manager/internal/db/sqlcgen"
+	"github.com/ostendorf-cloud/inbox-agent/internal/db/sqlcgen"
 )
 
-const channel = "mail_manager_events"
+const channel = "inbox_agent_events"
 
 // Topic says what changed.
 type Topic string

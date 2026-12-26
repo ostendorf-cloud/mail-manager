@@ -3,7 +3,7 @@
 import { useQueryCache } from '@pinia/colada'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { ApiError, type Me } from '@mail-manager/api-client'
+import { ApiError, type Me } from '@inbox-agent/api-client'
 
 // The session of the person, filled from GET /v1/me.
 export const useSessionStore = defineStore('session', () => {

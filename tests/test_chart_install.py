@@ -141,15 +141,15 @@ class InstallArgumentsTest(unittest.TestCase):
 
 class SecretsTest(unittest.TestCase):
     def test_the_encryption_key_is_new_in_every_run(self) -> None:
-        first = chart_install.new_secrets()["mail-manager-key"].removeprefix("key=")
-        second = chart_install.new_secrets()["mail-manager-key"].removeprefix("key=")
+        first = chart_install.new_secrets()["inbox-agent-key"].removeprefix("key=")
+        second = chart_install.new_secrets()["inbox-agent-key"].removeprefix("key=")
         self.assertNotEqual(first, second)
         self.assertEqual(len(base64.b64decode(first)), 32)
 
     def test_each_database_url_has_its_own_role(self) -> None:
         secrets = chart_install.new_secrets()
-        self.assertIn("//mail_manager_app:", secrets["mail-manager-database"])
-        self.assertIn("//mail_manager_owner:", secrets["mail-manager-database-owner"])
+        self.assertIn("//inbox_agent_app:", secrets["inbox-agent-database"])
+        self.assertIn("//inbox_agent_owner:", secrets["inbox-agent-database-owner"])
 
 
 class RunInstallTest(unittest.TestCase):
@@ -218,7 +218,7 @@ class RunInstallTest(unittest.TestCase):
             "get events",
             "component=api",
             "component=migrate",
-            "--namespace mail-manager-backing logs",
+            "--namespace inbox-agent-backing logs",
             "get pods,networkpolicies --all-namespaces",
         ):
             self.assertTrue(any(needle in c for c in flat), needle)
@@ -232,7 +232,7 @@ class PolicyTest(unittest.TestCase):
         flat = run.flat()
         allowed = next(c for c in flat if "policy-allowed" in c)
         blocked = next(c for c in flat if "policy-blocked" in c)
-        self.assertIn("--namespace mail-manager ", allowed)
+        self.assertIn("--namespace inbox-agent ", allowed)
         self.assertIn("--namespace default", blocked)
         self.assertIn("healthcheck", blocked)
 
@@ -267,7 +267,7 @@ class PolicyTest(unittest.TestCase):
         run = Recorder()
         run.go()
         flat = run.flat()
-        self.assertIn("--namespace mail-manager ", next(c for c in flat if "database-allowed" in c))
+        self.assertIn("--namespace inbox-agent ", next(c for c in flat if "database-allowed" in c))
         self.assertIn("--namespace default", next(c for c in flat if "database-blocked" in c))
 
 

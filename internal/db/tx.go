@@ -12,7 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/ostendorf-cloud/mail-manager/internal/db/sqlcgen"
+	"github.com/ostendorf-cloud/inbox-agent/internal/db/sqlcgen"
 )
 
 // InTx runs fn in one transaction. It commits when fn returns nil and rolls back otherwise. It sets

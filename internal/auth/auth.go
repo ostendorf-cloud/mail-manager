@@ -20,10 +20,10 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/oauth2"
 
-	"github.com/ostendorf-cloud/mail-manager/internal/db"
-	"github.com/ostendorf-cloud/mail-manager/internal/db/sqlcgen"
-	"github.com/ostendorf-cloud/mail-manager/internal/secret"
-	"github.com/ostendorf-cloud/mail-manager/internal/token"
+	"github.com/ostendorf-cloud/inbox-agent/internal/db"
+	"github.com/ostendorf-cloud/inbox-agent/internal/db/sqlcgen"
+	"github.com/ostendorf-cloud/inbox-agent/internal/secret"
+	"github.com/ostendorf-cloud/inbox-agent/internal/token"
 )
 
 const (
@@ -119,15 +119,15 @@ func (s *Service) oauth(p *oidc.Provider) *oauth2.Config {
 // SessionCookieName is the name of the session cookie.
 func (s *Service) SessionCookieName() string {
 	if s.o.InsecureCookies {
-		return "mail_manager_session"
+		return "inbox_agent_session"
 	}
-	return "__Host-mail_manager_session"
+	return "__Host-inbox_agent_session"
 }
 
 // LoginCookieName is the name of the cookie that binds a sign-in to its browser. Every started
 // sign-in has its own, so that two tabs do not break each other.
 func (s *Service) LoginCookieName(state string) string {
-	name := "mail_manager_login_" + hex.EncodeToString(token.Hash(state)[:4])
+	name := "inbox_agent_login_" + hex.EncodeToString(token.Hash(state)[:4])
 	if s.o.InsecureCookies {
 		return name
 	}

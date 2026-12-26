@@ -9,5 +9,5 @@ Closes #<!-- issue number, or "part of #<issue>" -->
 - [ ] The pull request title is a Conventional Commit, because this repository's release tooling
   parses it.
 - [ ] Every commit carries a DCO `Signed-off-by` trailer (`git commit -s`). See
-  [CONTRIBUTING.md](https://github.com/ostendorf-cloud/mail-manager/blob/main/CONTRIBUTING.md)
+  [CONTRIBUTING.md](https://github.com/ostendorf-cloud/inbox-agent/blob/main/CONTRIBUTING.md)
   for details.

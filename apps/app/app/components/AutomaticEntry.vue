@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
 import { Undo2 } from '@lucide/vue'
-import type { DayAutomatic, Mailbox, Rule } from '@mail-manager/api-client'
+import type { DayAutomatic, Mailbox, Rule } from '@inbox-agent/api-client'
 
 // One rule of a day: how many mails it changed, their list on request and one undo for all.
 const props = defineProps<{

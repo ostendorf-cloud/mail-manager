@@ -181,7 +181,7 @@ func (q *Queries) CountDayLists(ctx context.Context, arg CountDayListsParams) ([
 }
 
 const deleteOldMessages = `-- name: DeleteOldMessages :one
-SELECT mail_manager_delete_old_messages($1::timestamptz)::bigint AS deleted
+SELECT inbox_agent_delete_old_messages($1::timestamptz)::bigint AS deleted
 `
 
 func (q *Queries) DeleteOldMessages(ctx context.Context, before time.Time) (int64, error) {

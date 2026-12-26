@@ -1,9 +1,9 @@
 {
   "app": {
-    "name": "mail-manager"
+    "name": "Inbox-Agent"
   },
   "meta": {
-    "title": "mail-manager, der selbst gehostete Posteingang mit einer Seite pro Tag",
+    "title": "Inbox-Agent sortiert deine Mail auf eine Seite pro Tag",
     "description": "Ein selbst gehosteter Dienst, der deine Postfächer über IMAP liest, jeden Tag auf einer Seite zeigt und ein Modell deiner Wahl die Mail zusammenfassen lässt."
   },
   "a11y": {
@@ -11,7 +11,7 @@
   },
   "nav": {
     "label": "Hauptnavigation",
-    "home": "mail-manager, Startseite",
+    "home": "Inbox-Agent, Startseite",
     "docs": "Dokumentation",
     "repository": "Quellcode auf GitHub"
   },
@@ -26,15 +26,15 @@
     "system": "System"
   },
   "hero": {
-    "eyebrow": "Selbst gehosteter Posteingang mit KI",
+    "eyebrow": "Selbst gehosteter Mail-Assistent mit KI",
     "title": "Dein Posteingang, eine Seite pro Tag",
-    "lead": "mail-manager liest deine vorhandenen Postfächer über IMAP und sortiert die Mail jedes Tages auf eine Seite. Ein Modell, das du wählst, fasst eine Mail zusammen und schlägt vor, was du mit ihr machst.",
+    "lead": "Inbox-Agent liest deine vorhandenen Postfächer über IMAP und sortiert die Mail jedes Tages auf eine Seite. Ein Modell, das du wählst, fasst eine Mail zusammen und schlägt vor, was du mit ihr machst.",
     "start": "Dokumentation lesen",
     "source": "Quellcode ansehen",
-    "screenshot": "Die Tagesseite von mail-manager mit erfundener Mail: die Gruppen „Braucht dich“ und „Gut zu wissen“, jede Mail mit Absender, Betreff und Zusammenfassung, manche mit einem Vorschlag."
+    "screenshot": "Die Tagesseite von Inbox-Agent mit erfundener Mail: die Gruppen „Braucht dich“ und „Gut zu wissen“, jede Mail mit Absender, Betreff und Zusammenfassung, manche mit einem Vorschlag."
   },
   "run": {
-    "label": "Wege, mail-manager zu starten",
+    "label": "Wege, Inbox-Agent zu starten",
     "compose": "Compose",
     "helm": "Helm",
     "composeNote": "Startet mit erfundener Mail und mit Stubs für Anmeldung, Mailserver und Modell. Du brauchst mise und Podman oder Docker. Mit Docker hängst du COMPOSE=\"docker compose\" an den letzten Befehl an.",
@@ -43,7 +43,7 @@
   "features": {
     "eyebrow": "Funktionen",
     "title": "Die Mail finden, die dich braucht",
-    "intro": "mail-manager arbeitet neben deinem Mailprogramm, in dem du weiterhin liest und schreibst.",
+    "intro": "Inbox-Agent arbeitet neben deinem Mailprogramm, in dem du weiterhin liest und schreibst.",
     "day": {
       "title": "Die Tagesseite",
       "text": "Jeder Tag hat die Gruppen „Braucht dich“, „Gut zu wissen“, „Newsletter und Werbung“ und „Automatische Nachrichten“. Die Mail einer Mailingliste steht als eine Gruppe mit ihrer Anzahl da."
@@ -54,7 +54,7 @@
     },
     "rules": {
       "title": "Regeln",
-      "text": "Du schreibst Regeln mit festen Bedingungen, und eine passende Mail bekommt Kategorie und Vorschlag ohne Modell. Eine Regel, die du einschaltest, archiviert oder verschiebt neue Mail oder markiert sie ohne Klick als gelesen, und du kannst das rückgängig machen. Nach fünf gleichen Entscheidungen zu ähnlicher Mail schlägt mail-manager dir eine Regel vor. Eine Regel kann dich auch im Browser über eine neue Mail benachrichtigen, die im Posteingang bleibt."
+      "text": "Du schreibst Regeln mit festen Bedingungen, und eine passende Mail bekommt Kategorie und Vorschlag ohne Modell. Eine Regel, die du einschaltest, archiviert oder verschiebt neue Mail oder markiert sie ohne Klick als gelesen, und du kannst das rückgängig machen. Nach fünf gleichen Entscheidungen zu ähnlicher Mail schlägt Inbox-Agent dir eine Regel vor. Eine Regel kann dich auch im Browser über eine neue Mail benachrichtigen, die im Posteingang bleibt."
     },
     "cleanup": {
       "title": "Aufräumen",
@@ -62,7 +62,7 @@
     },
     "replies": {
       "title": "Antworten",
-      "text": "Auf Wunsch schlägt das Modell eine Antwort vor. Du bearbeitest sie und speicherst sie als Entwurf in deinem Postfach. mail-manager versendet keine Mail."
+      "text": "Auf Wunsch schlägt das Modell eine Antwort vor. Du bearbeitest sie und speicherst sie als Entwurf in deinem Postfach. Inbox-Agent versendet keine Mail."
     },
     "model": {
       "title": "Dein Modell",
@@ -79,7 +79,7 @@
     },
     "open": {
       "title": "Tag öffnen",
-      "text": "mail-manager sucht alle 15 Minuten nach neuer Mail, wenn der Betreiber nichts anderes einstellt. Dabei wird keine Mail als gelesen markiert."
+      "text": "Inbox-Agent sucht alle 15 Minuten nach neuer Mail, wenn der Betreiber nichts anderes einstellt. Dabei wird keine Mail als gelesen markiert."
     },
     "decide": {
       "title": "Über Vorschläge entscheiden",
@@ -89,13 +89,13 @@
   "hosting": {
     "eyebrow": "Selbst betreiben",
     "title": "Du betreibst es selbst",
-    "intro": "Deine Mail bleibt auf deinem Mailserver, und mail-manager speichert keinen Mailtext. Absender, Empfänger, Betreff und Zusammenfassung stehen 90 Tage in deiner Datenbank, Regeln so lange, bis du sie löschst. Wenn du ein Modell einstellst, bekommt es den Text der Mail, die es zusammenfasst oder beantwortet.",
+    "intro": "Deine Mail bleibt auf deinem Mailserver, und Inbox-Agent speichert keinen Mailtext. Absender, Empfänger, Betreff und Zusammenfassung stehen 90 Tage in deiner Datenbank, Regeln so lange, bis du sie löschst. Wenn du ein Modell einstellst, bekommt es den Text der Mail, die es zusammenfasst oder beantwortet.",
     "security": "Anmelden können sich nur die E-Mail-Adressen, die du einträgst, und zwar über deinen OpenID-Connect-Anbieter. Die Passwörter der Postfächer sind verschlüsselt, und die Datenbank trennt die Daten der einzelnen Personen.",
     "license": "Der Quellcode ist unter der Elastic License 2.0 verfügbar"
   },
   "cta": {
     "title": "Mit erfundener Mail ausprobieren",
-    "text": "Mit der ersten Anleitung startest du mail-manager auf deinem Rechner und siehst einen Tag mit erfundener Mail."
+    "text": "Mit der ersten Anleitung startest du Inbox-Agent auf deinem Rechner und siehst einen Tag mit erfundener Mail."
   },
   "footer": {
     "text": "Quellcode und Lizenz liegen im Repository.",

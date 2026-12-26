@@ -6,7 +6,7 @@
 // prerendered page with a meta refresh and a link, which needs no script.
 const localeLink = useDuxtLink()
 
-await navigateTo(localeLink('/getting-started/run-mail-manager'), { redirectCode: 301 })
+await navigateTo(localeLink('/getting-started/run-inbox-agent'), { redirectCode: 301 })
 </script>
 
 <template>

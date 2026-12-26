@@ -13,7 +13,7 @@ RUN npm install --global pnpm@12.29.0
 WORKDIR /src
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
 COPY apps/docs/package.json apps/docs/package.json
-RUN --mount=type=cache,target=/root/.local/share/pnpm/store pnpm install --frozen-lockfile --filter @mail-manager/docs...
+RUN --mount=type=cache,target=/root/.local/share/pnpm/store pnpm install --frozen-lockfile --filter @inbox-agent/docs...
 
 # The pages, the API contract and the app of the site.
 COPY docs ./docs
@@ -29,7 +29,7 @@ COPY build/docs/build.env /tmp/build.env
 # The result is in apps/docs/.output/public.
 # A module that logs an error line fails the build, as the exit code does not show it.
 RUN mkdir .git && set -a && . /tmp/build.env && set +a && \
-    pnpm --filter @mail-manager/docs exec nuxt generate > /tmp/generate.log 2>&1; status=$?; \
+    pnpm --filter @inbox-agent/docs exec nuxt generate > /tmp/generate.log 2>&1; status=$?; \
     cat /tmp/generate.log; \
     test "$status" -eq 0 && ! grep -Eq '^(\[[^]]+\])?[[:space:]]*ERROR' /tmp/generate.log
 
@@ -38,9 +38,9 @@ FROM ${BASE}
 ARG VERSION=dev
 ARG REVISION=unknown
 
-LABEL org.opencontainers.image.title="mail-manager docs" \
-      org.opencontainers.image.description="The mail-manager documentation, served by static-server" \
-      org.opencontainers.image.source="https://github.com/ostendorf-cloud/mail-manager" \
+LABEL org.opencontainers.image.title="Inbox-Agent docs" \
+      org.opencontainers.image.description="The Inbox-Agent documentation, served by static-server" \
+      org.opencontainers.image.source="https://github.com/ostendorf-cloud/inbox-agent" \
       org.opencontainers.image.licenses="Elastic-2.0" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.revision="${REVISION}"

@@ -154,11 +154,11 @@ WHERE user_id = @user_id AND id = @id AND state = 'running';
 
 -- name: ClaimScan :many
 SELECT id::uuid AS id, user_id::uuid AS user_id, mailbox_id::uuid AS mailbox_id
-FROM mail_manager_claim_scan(@now::timestamptz, @lease_until::timestamptz);
+FROM inbox_agent_claim_scan(@now::timestamptz, @lease_until::timestamptz);
 
 -- name: ClaimCleanup :many
 SELECT id::uuid AS id, user_id::uuid AS user_id, mailbox_id::uuid AS mailbox_id
-FROM mail_manager_claim_cleanup(@now::timestamptz, @lease_until::timestamptz);
+FROM inbox_agent_claim_cleanup(@now::timestamptz, @lease_until::timestamptz);
 
 -- name: DeleteOldCleanup :one
-SELECT mail_manager_delete_old_cleanup(@before::timestamptz, @previews_before::timestamptz);
+SELECT inbox_agent_delete_old_cleanup(@before::timestamptz, @previews_before::timestamptz);

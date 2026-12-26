@@ -15,7 +15,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/ostendorf-cloud/mail-manager/internal/ai"
+	"github.com/ostendorf-cloud/inbox-agent/internal/ai"
 )
 
 // The size limits of a request. Ollama gives a card with less than 24 GiB 4k tokens of context,

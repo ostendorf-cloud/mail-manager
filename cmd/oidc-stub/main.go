@@ -14,7 +14,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/ostendorf-cloud/mail-manager/internal/oidcstub"
+	"github.com/ostendorf-cloud/inbox-agent/internal/oidcstub"
 )
 
 func env(name, fallback string) string {
@@ -35,8 +35,8 @@ func main() {
 	stub, err := oidcstub.New(oidcstub.Options{
 		Issuer:       env("STUB_ISSUER", "http://127.0.0.1:8090"),
 		BrowserURL:   env("STUB_BROWSER_URL", ""),
-		ClientID:     env("STUB_CLIENT_ID", "mail-manager-local"),
-		ClientSecret: env("STUB_CLIENT_SECRET", "mail-manager-local-secret"),
+		ClientID:     env("STUB_CLIENT_ID", "inbox-agent-local"),
+		ClientSecret: env("STUB_CLIENT_SECRET", "inbox-agent-local-secret"),
 		RedirectURLs: strings.Split(env("STUB_REDIRECT_URLS", "http://localhost:8080/v1/auth/callback"), ","),
 		Claims: map[string]any{
 			"sub": "local-user", "email": env("STUB_EMAIL", "user@example.com"),

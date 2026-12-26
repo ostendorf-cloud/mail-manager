@@ -6,7 +6,7 @@ import {
   type CleanupKind,
   type Mailbox,
   type Sender,
-} from '@mail-manager/api-client'
+} from '@inbox-agent/api-client'
 
 // A cleanup in two steps: choose what happens to which mails, then see their number and a sample
 // and confirm. Without a sender it is about all mail older than a date.

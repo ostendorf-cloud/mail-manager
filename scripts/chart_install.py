@@ -48,11 +48,11 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-CHART = ROOT / "charts" / "mail-manager"
+CHART = ROOT / "charts" / "inbox-agent"
 POSTGRES_INIT = ROOT / "build" / "postgres"
-NAMESPACE = "mail-manager"
-BACKING = "mail-manager-backing"
-RELEASE = "mail-manager"
+NAMESPACE = "inbox-agent"
+BACKING = "inbox-agent-backing"
+RELEASE = "inbox-agent"
 API = f"{RELEASE}-api"
 WEB = f"{RELEASE}-app"
 # The cluster image, by tag and digest. The tag is the Kubernetes version of `kubectl` in mise.toml.
@@ -63,10 +63,10 @@ K3S_IMAGE = (
 # Compose builds these images. The engines name them differently (Podman adds localhost/), so the
 # check tags each as localhost/<name>:local and loads that name into the cluster.
 BUILT_IMAGES = (
-    "mail-manager-api:local",
-    "mail-manager-web:local",
-    "mail-manager-oidc-stub:local",
-    "mail-manager-mail-stub:local",
+    "inbox-agent-api:local",
+    "inbox-agent-web:local",
+    "inbox-agent-oidc-stub:local",
+    "inbox-agent-mail-stub:local",
 )
 IMAGE, WEB_IMAGE, STUB_IMAGE, MAIL_IMAGE = (f"localhost/{built}" for built in BUILT_IMAGES)
 # The other images of the cluster, pinned: the database of compose.yaml and a client with curl.
@@ -74,12 +74,12 @@ POSTGRES_SOURCE = (
     "docker.io/library/postgres:18.7-alpine3.25@sha256:"
     "5a7b763f3942d5a6fb42d1d966db8b86de69dfb6ebe7a95670231bc110622a9d"
 )
-POSTGRES_IMAGE = "localhost/mail-manager-ci-postgres:local"
+POSTGRES_IMAGE = "localhost/inbox-agent-ci-postgres:local"
 CURL_SOURCE = (
     "docker.io/curlimages/curl:8.24.0@sha256:"
     "7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c"
 )
-CURL_IMAGE = "localhost/mail-manager-ci-curl:local"
+CURL_IMAGE = "localhost/inbox-agent-ci-curl:local"
 # The public address of the API in this installation. The server answers requests for its host only.
 PUBLIC_HOST = "localhost:8080"
 APP_URL = "http://localhost:3000"
@@ -163,17 +163,17 @@ exit 1
 
 def database_url(role: str) -> str:
     """The roles and passwords of build/postgres/roles.sql, which every checkout knows."""
-    return f"postgres://{role}:{role}@postgres.{BACKING}:5432/mail_manager?sslmode=disable"
+    return f"postgres://{role}:{role}@postgres.{BACKING}:5432/inbox_agent?sslmode=disable"
 
 
 def new_secrets() -> dict[str, str]:
     """The Secrets of the throwaway installation. The encryption key is new in every run."""
     key = base64.b64encode(secrets.token_bytes(32)).decode("ascii")
     return {
-        "mail-manager-database": f"url={database_url('mail_manager_app')}",
-        "mail-manager-database-owner": f"url={database_url('mail_manager_owner')}",
-        "mail-manager-oidc": "clientSecret=mail-manager-local-secret",
-        "mail-manager-key": f"key={key}",
+        "inbox-agent-database": f"url={database_url('inbox_agent_app')}",
+        "inbox-agent-database-owner": f"url={database_url('inbox_agent_owner')}",
+        "inbox-agent-oidc": "clientSecret=inbox-agent-local-secret",
+        "inbox-agent-key": f"key={key}",
     }
 
 
@@ -254,12 +254,12 @@ def install_arguments() -> list[str]:
         "publicUrl": f"http://{PUBLIC_HOST}",
         "appUrl": APP_URL,
         "api.oidcIssuer": ISSUER,
-        "api.oidcClientId": "mail-manager-local",
+        "api.oidcClientId": "inbox-agent-local",
         "api.allowedEmails[0]": "user@example.com",
-        "api.databaseUrlSecretName": "mail-manager-database",
-        "api.oidcClientSecretName": "mail-manager-oidc",
-        "api.encryptionKeySecretName": "mail-manager-key",
-        "migrate.databaseUrlSecretName": "mail-manager-database-owner",
+        "api.databaseUrlSecretName": "inbox-agent-database",
+        "api.oidcClientSecretName": "inbox-agent-oidc",
+        "api.encryptionKeySecretName": "inbox-agent-key",
+        "migrate.databaseUrlSecretName": "inbox-agent-database-owner",
         "api.privateMailHosts[0]": MAIL_HOST,
         "api.mailCaConfigMapName": "mail-ca",
         "api.aiBaseUrl": MODEL_URL,
@@ -297,9 +297,9 @@ def probe_command(kubeconfig: str, name: str, namespace: str) -> list[str]:
     return [
         "kubectl", "--kubeconfig", kubeconfig, "run", name, "--namespace", namespace,
         "--rm", "--stdin", "--restart=Never", "--image", IMAGE, "--image-pull-policy=Never",
-        "--env", f"MAIL_MANAGER_LISTEN_ADDR={API}.{NAMESPACE}:8080",
+        "--env", f"INBOX_AGENT_LISTEN_ADDR={API}.{NAMESPACE}:8080",
         # A new pod waits a moment before the policy lets it through, so the check tries again.
-        "--env", "MAIL_MANAGER_HEALTHCHECK_WAIT=20s", "--", "healthcheck",
+        "--env", "INBOX_AGENT_HEALTHCHECK_WAIT=20s", "--", "healthcheck",
     ]  # fmt: skip
 
 

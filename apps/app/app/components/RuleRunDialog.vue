@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
-import type { Rule } from '@mail-manager/api-client'
+import type { Rule } from '@inbox-agent/api-client'
 
 // A rule over an inbox in two steps: count, then see the number and some of the mails and confirm.
 const props = defineProps<{ rule: Rule | null }>()

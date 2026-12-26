@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Elastic-2.0
 
-import type { Schemas, Security } from '@mail-manager/api-client'
+import type { Schemas, Security } from '@inbox-agent/api-client'
 import { messageKey } from './message-key'
 
 /** The port that belongs to each kind of encryption. */

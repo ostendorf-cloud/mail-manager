@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
 import { CircleAlert } from '@lucide/vue'
-import type { RuleCreate } from '@mail-manager/api-client'
+import type { RuleCreate } from '@inbox-agent/api-client'
 
 // The ready-made rules for GitHub mail. They are shown before they are added, one after the other.
 const open = defineModel<boolean>('open', { required: true })

@@ -1,0 +1,90 @@
+{{- /* SPDX-License-Identifier: Elastic-2.0 */ -}}
+{{- if .Values.networkPolicyEnabled }}
+{{- $ctx := dict "root" . "component" "api" "values" .Values.api }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "inbox-agent.componentName" $ctx }}
+  labels:
+    {{- include "inbox-agent.labels" $ctx | nindent 4 }}
+  {{- with include "inbox-agent.annotations" (dict "root" .) }}
+  annotations:
+    {{- . | nindent 4 }}
+  {{- end }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "inbox-agent.selectorLabels" $ctx | nindent 6 }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    # The pod of `helm test` reaches the HTTP port.
+    - ports:
+        - port: http
+          protocol: TCP
+      from:
+        - podSelector:
+            matchLabels:
+              {{- include "inbox-agent.selectorLabels" (dict "root" . "component" "test") | nindent 14 }}
+    - ports:
+        - port: http
+          protocol: TCP
+      {{- with .Values.networkPolicyIngressFrom }}
+      from:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    {{- with .Values.networkPolicyMetricsFrom }}
+    - ports:
+        - port: metrics
+          protocol: TCP
+      from:
+        {{- toYaml . | nindent 8 }}
+    {{- end }}
+  egress:
+    # Name resolution.
+    {{- include "inbox-agent.egressDns" . | nindent 4 }}
+    # PostgreSQL.
+    {{- include "inbox-agent.egressDatabase" . | nindent 4 }}
+    # The mail servers.
+    - ports:
+        - port: 993
+          protocol: TCP
+        - port: 143
+          protocol: TCP
+      {{- with .Values.networkPolicyMailTo }}
+      to:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    # The sign-in provider.
+    - ports:
+        - port: {{ include "inbox-agent.urlPort" (required "set api.oidcIssuer" .Values.api.oidcIssuer) }}
+          protocol: TCP
+      {{- with .Values.networkPolicyOidcTo }}
+      to:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    {{- if .Values.api.aiBaseUrl }}
+    # The model.
+    - ports:
+        - port: {{ include "inbox-agent.urlPort" .Values.api.aiBaseUrl }}
+          protocol: TCP
+      {{- with .Values.networkPolicyAiTo }}
+      to:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    {{- end }}
+    {{- if .Values.api.vapidPrivateKeySecretName }}
+    # The push services of the browser vendors.
+    - ports:
+        - port: 443
+          protocol: TCP
+      {{- with .Values.networkPolicyPushTo }}
+      to:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    {{- end }}
+    {{- with .Values.networkPolicyExtraEgress }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+{{- end }}

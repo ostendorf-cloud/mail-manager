@@ -13,7 +13,7 @@ RUN npm install --global pnpm@12.29.0
 WORKDIR /src
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
 COPY apps/landing/package.json apps/landing/package.json
-RUN --mount=type=cache,target=/root/.local/share/pnpm/store pnpm install --frozen-lockfile --filter @mail-manager/landing...
+RUN --mount=type=cache,target=/root/.local/share/pnpm/store pnpm install --frozen-lockfile --filter @inbox-agent/landing...
 
 COPY apps/landing ./apps/landing
 # The site is built once. Every address and the base path are placeholders of static-server, which
@@ -22,16 +22,16 @@ COPY apps/landing ./apps/landing
 # and the task build:landing reads the same file.
 COPY build/landing/build.env /tmp/build.env
 # The result is in apps/landing/.output/public.
-RUN set -a && . /tmp/build.env && set +a && pnpm --filter @mail-manager/landing exec nuxt generate
+RUN set -a && . /tmp/build.env && set +a && pnpm --filter @inbox-agent/landing exec nuxt generate
 
 FROM ${BASE}
 
 ARG VERSION=dev
 ARG REVISION=unknown
 
-LABEL org.opencontainers.image.title="mail-manager landing page" \
-      org.opencontainers.image.description="The mail-manager landing page, served by static-server" \
-      org.opencontainers.image.source="https://github.com/ostendorf-cloud/mail-manager" \
+LABEL org.opencontainers.image.title="Inbox-Agent landing page" \
+      org.opencontainers.image.description="The Inbox-Agent landing page, served by static-server" \
+      org.opencontainers.image.source="https://github.com/ostendorf-cloud/inbox-agent" \
       org.opencontainers.image.licenses="Elastic-2.0" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.revision="${REVISION}"
@@ -41,9 +41,9 @@ COPY build/landing/static-server.yaml /static-server.yaml
 
 # The defaults make a plain run show the public addresses. Set the variables to change them. The
 # app and the legal addresses have no default: without them the page shows no such link.
-ENV STATIC_SERVER_PUBLIC_URL=https://mail-manager.dev \
-    STATIC_SERVER_VAR_DOCS_URL=https://docs.mail-manager.dev \
-    STATIC_SERVER_VAR_REPOSITORY_URL=https://github.com/ostendorf-cloud/mail-manager
+ENV STATIC_SERVER_PUBLIC_URL=https://inbox-agent.de \
+    STATIC_SERVER_VAR_DOCS_URL=https://docs.inbox-agent.de \
+    STATIC_SERVER_VAR_REPOSITORY_URL=https://github.com/ostendorf-cloud/inbox-agent
 
 # Fail the build when the manifest or a file is wrong, or when the site ships a source map.
 RUN ["/static-server", "check", "--deny-source-maps"]

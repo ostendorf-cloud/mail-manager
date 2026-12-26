@@ -28,9 +28,9 @@ export interface Settings {
 }
 
 const defaults: Settings = {
-  siteUrl: 'https://mail-manager.dev',
-  docsUrl: 'https://docs.mail-manager.dev',
-  repositoryUrl: 'https://github.com/ostendorf-cloud/mail-manager',
+  siteUrl: 'https://inbox-agent.de',
+  docsUrl: 'https://docs.inbox-agent.de',
+  repositoryUrl: 'https://github.com/ostendorf-cloud/inbox-agent',
   appUrl: '',
   imprintUrl: '',
   privacyUrl: '',

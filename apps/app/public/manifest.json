@@ -1,6 +1,6 @@
 {
-  "name": "mail-manager",
-  "short_name": "mail-manager",
+  "name": "Inbox-Agent",
+  "short_name": "Inbox-Agent",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

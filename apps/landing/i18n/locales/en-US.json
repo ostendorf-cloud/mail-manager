@@ -1,9 +1,9 @@
 {
   "app": {
-    "name": "mail-manager"
+    "name": "Inbox-Agent"
   },
   "meta": {
-    "title": "mail-manager, a self-hosted inbox with one page per day",
+    "title": "Inbox-Agent sorts your mail onto one page per day",
     "description": "A self-hosted service that reads your mailboxes by IMAP, shows each day as one page and lets a model you choose summarize the mail and propose what to do with it."
   },
   "a11y": {
@@ -11,7 +11,7 @@
   },
   "nav": {
     "label": "Main",
-    "home": "mail-manager, start page",
+    "home": "Inbox-Agent, start page",
     "docs": "Documentation",
     "repository": "Source code on GitHub"
   },
@@ -26,15 +26,15 @@
     "system": "System"
   },
   "hero": {
-    "eyebrow": "Self-hosted inbox with AI",
+    "eyebrow": "Self-hosted mail assistant with AI",
     "title": "Your inbox, one page per day",
-    "lead": "mail-manager reads your existing mailboxes by IMAP and sorts the mail of each day onto one page. A model you choose summarizes a mail and proposes what to do with it.",
+    "lead": "Inbox-Agent reads your existing mailboxes by IMAP and sorts the mail of each day onto one page. A model you choose summarizes a mail and proposes what to do with it.",
     "start": "Read the documentation",
     "source": "View the source",
-    "screenshot": "The day page of mail-manager with invented mail: the groups \"Needs you\" and \"Good to know\", each mail with sender, subject and summary, some with a proposal."
+    "screenshot": "The day page of Inbox-Agent with invented mail: the groups \"Needs you\" and \"Good to know\", each mail with sender, subject and summary, some with a proposal."
   },
   "run": {
-    "label": "Ways to run mail-manager",
+    "label": "Ways to run Inbox-Agent",
     "compose": "Compose",
     "helm": "Helm",
     "composeNote": "Runs with invented mail and stubs for sign-in, mail server and model. You need mise and Podman or Docker. With Docker, add COMPOSE=\"docker compose\" to the last command.",
@@ -43,7 +43,7 @@
   "features": {
     "eyebrow": "What it does",
     "title": "Find the mail that needs you",
-    "intro": "mail-manager works beside your mail client. You keep writing and reading your mail there.",
+    "intro": "Inbox-Agent works beside your mail client. You keep writing and reading your mail there.",
     "day": {
       "title": "The day page",
       "text": "Each day has the groups \"Needs you\", \"Good to know\", \"Newsletters and advertising\" and \"Automatic messages\". The mail of one mailing list is one group with its number."
@@ -54,7 +54,7 @@
     },
     "rules": {
       "title": "Rules",
-      "text": "You write fixed conditions, and a matching mail needs no model to get its category and proposal. A rule you switch on archives, moves or marks new mail as read without a click, and you can undo it. After five equal decisions about similar mail, mail-manager suggests a rule. A rule can also notify your browser about a new mail that stays in the inbox."
+      "text": "You write fixed conditions, and a matching mail needs no model to get its category and proposal. A rule you switch on archives, moves or marks new mail as read without a click, and you can undo it. After five equal decisions about similar mail, Inbox-Agent suggests a rule. A rule can also notify your browser about a new mail that stays in the inbox."
     },
     "cleanup": {
       "title": "Cleanup",
@@ -62,7 +62,7 @@
     },
     "replies": {
       "title": "Replies",
-      "text": "The model proposes a reply when you ask. You edit it and save it as a draft in your mailbox. mail-manager sends no mail."
+      "text": "The model proposes a reply when you ask. You edit it and save it as a draft in your mailbox. Inbox-Agent sends no mail."
     },
     "model": {
       "title": "Your model",
@@ -79,7 +79,7 @@
     },
     "open": {
       "title": "Open the day",
-      "text": "mail-manager looks for new mail every 15 minutes, unless the operator sets another time. Reading it does not mark it as read."
+      "text": "Inbox-Agent looks for new mail every 15 minutes, unless the operator sets another time. Reading it does not mark it as read."
     },
     "decide": {
       "title": "Decide on the proposals",
@@ -89,13 +89,13 @@
   "hosting": {
     "eyebrow": "Self hosting",
     "title": "You run it yourself",
-    "intro": "Your mail stays on your mail server, and mail-manager stores no body of it. Sender, recipients, subject and summary stay in your database for 90 days, rules until you delete them. If you set a model, it gets the text of the mail that it summarizes or answers.",
+    "intro": "Your mail stays on your mail server, and Inbox-Agent stores no body of it. Sender, recipients, subject and summary stay in your database for 90 days, rules until you delete them. If you set a model, it gets the text of the mail that it summarizes or answers.",
     "security": "Only the e-mail addresses you list can sign in, through your OpenID Connect provider. Mailbox passwords are encrypted, and the database keeps the data of each person apart.",
     "license": "The source is available under the Elastic License 2.0"
   },
   "cta": {
     "title": "Try it with invented mail",
-    "text": "The first guide runs mail-manager on your machine and shows a day of invented mail."
+    "text": "The first guide runs Inbox-Agent on your machine and shows a day of invented mail."
   },
   "footer": {
     "text": "The source and the license are in the repository.",

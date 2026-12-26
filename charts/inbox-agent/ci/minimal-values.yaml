@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: Elastic-2.0
+# The least an install needs: the addresses, the sign-in and the names of the Secrets.
+publicUrl: "https://api.example.com"
+appUrl: "https://app.example.com"
+api:
+  oidcIssuer: "https://id.example.com"
+  oidcClientId: "inbox-agent"
+  allowedEmails:
+    - user@example.com
+  databaseUrlSecretName: "inbox-agent-database"
+  oidcClientSecretName: "inbox-agent-oidc"
+  encryptionKeySecretName: "inbox-agent-key"
+migrate:
+  databaseUrlSecretName: "inbox-agent-database-owner"

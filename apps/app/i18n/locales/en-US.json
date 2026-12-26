@@ -1,6 +1,6 @@
 {
   "app": {
-    "name": "mail-manager"
+    "name": "Inbox-Agent"
   },
   "a11y": {
     "skip": "Skip to content"
@@ -138,7 +138,7 @@
       "label": "Reading of the inbox",
       "empty": {
         "title": "The inbox is not read yet",
-        "text": "mail-manager reads the sender, arrival and read state of every mail in the inbox. No model gets them."
+        "text": "Inbox-Agent reads the sender, arrival and read state of every mail in the inbox. No model gets them."
       },
       "start": "Read inbox",
       "stop": "Stop reading",
@@ -316,7 +316,7 @@
     "syncStarted": "Looking for new mail in {name}.",
     "connect": {
       "title": "Connect a mailbox",
-      "text": "mail-manager signs in once to check the data, then stores it.",
+      "text": "Inbox-Agent signs in once to check the data, then stores it.",
       "action": "Connect mailbox",
       "done": "The mailbox is connected."
     },
@@ -333,7 +333,7 @@
     },
     "password": {
       "title": "New password for {name}",
-      "text": "mail-manager tries the password at the server before it stores it.",
+      "text": "Inbox-Agent tries the password at the server before it stores it.",
       "field": "New password",
       "action": "Change password",
       "done": "The password is changed."
@@ -351,7 +351,7 @@
     "remove": {
       "action": "Remove mailbox",
       "title": "Remove the mailbox {name}?",
-      "text": "mail-manager deletes its stored messages, summaries and actions, and the rules of this mailbox. The mail at your provider stays as it is.",
+      "text": "Inbox-Agent deletes its stored messages, summaries and actions, and the rules of this mailbox. The mail at your provider stays as it is.",
       "done": "The mailbox is removed."
     },
     "senderAddress": "Sender address",
@@ -416,7 +416,7 @@
     },
     "delete": {
       "title": "Delete account",
-      "text": "mail-manager deletes your account, your mailboxes, your rules, the stored messages, the browsers that get notifications and every session. The mail at your provider stays as it is.",
+      "text": "Inbox-Agent deletes your account, your mailboxes, your rules, the stored messages, the browsers that get notifications and every session. The mail at your provider stays as it is.",
       "action": "Delete account",
       "confirmTitle": "Delete your account for good?"
     }
@@ -609,7 +609,7 @@
       "action": "Apply to the inbox",
       "named": "Apply to the inbox, rule {number}",
       "title": "Apply this rule to the inbox",
-      "text": "mail-manager counts the mails of the inbox that this rule decides. Nothing changes before you confirm the number.",
+      "text": "Inbox-Agent counts the mails of the inbox that this rule decides. Nothing changes before you confirm the number.",
       "count": "Count mails",
       "counting": "{done} of {total} mails read",
       "countingLabel": "Counting the mails",

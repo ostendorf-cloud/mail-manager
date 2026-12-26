@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Elastic-2.0
 
-import type { ActionKind } from '@mail-manager/api-client'
+import type { ActionKind } from '@inbox-agent/api-client'
 
 /** What a bulk action does, once its messages are counted. */
 export interface BulkPlan {

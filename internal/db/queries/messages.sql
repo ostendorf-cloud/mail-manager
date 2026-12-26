@@ -154,7 +154,7 @@ LEFT JOIN LATERAL (
 WHERE m.user_id = @user_id AND m.id = @id;
 
 -- name: DeleteOldMessages :one
-SELECT mail_manager_delete_old_messages(@before::timestamptz)::bigint AS deleted;
+SELECT inbox_agent_delete_old_messages(@before::timestamptz)::bigint AS deleted;
 
 -- name: ReviveMessage :execrows
 -- A mail that was moved back into the inbox has a new UID. It does not appear twice.

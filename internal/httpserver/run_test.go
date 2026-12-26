@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ostendorf-cloud/mail-manager/internal/httpserver"
+	"github.com/ostendorf-cloud/inbox-agent/internal/httpserver"
 )
 
 // client opens a new connection for every request, so no kept connection holds the shutdown back.
