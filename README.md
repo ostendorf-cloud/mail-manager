@@ -17,7 +17,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="apps/landing/public/day-en-US-dark.png">
-  <img src="apps/landing/public/day-en-US-light.png" alt="Inbox Agent day view with unread mail, summaries and proposed actions grouped by priority">
+  <img src="apps/landing/public/day-en-US-light.png" alt="Inbox Agent day view with unread mail, summaries and Done buttons, grouped by priority">
 </picture>
 
 </div>

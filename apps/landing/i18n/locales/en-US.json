@@ -31,7 +31,7 @@
     "lead": "@:app.name reads your existing mailboxes by IMAP and sorts the mail of each day onto one page. A model you choose summarizes a mail and proposes what to do with it.",
     "start": "Read the documentation",
     "source": "View the source",
-    "screenshot": "The day page of @:app.name with invented mail: the groups \"Needs you\" and \"Good to know\", each mail with sender, subject and summary, some with a proposal."
+    "screenshot": "The day page of @:app.name with invented mail: the groups \"Needs you\" and \"Good to know\", each mail with sender, subject, summary and the button \"Done, into Archive\"."
   },
   "run": {
     "copy": "Copy Helm command",
@@ -89,7 +89,7 @@
     "eyebrow": "Self hosting",
     "title": "You run it yourself",
     "intro": "Your mail stays on your mail server, and @:app.name stores no body of it. Sender, recipients, subject and summary stay in your database for 90 days, rules until you delete them. Service sorting can use an approved model to name folders from domains and display names. If you set a model, it gets the text of the mail that it summarizes or answers.",
-    "security": "Only the e-mail addresses you list can sign in, through your OpenID Connect provider. Mailbox passwords are encrypted, and the database keeps the data of each person apart.",
+    "security": "Only the e-mail addresses you list can sign in, the first time through your OpenID Connect provider. Mailbox passwords are encrypted, and the database keeps the data of each person apart.",
     "license": "The source is available under the Elastic License 2.0"
   },
   "cta": {

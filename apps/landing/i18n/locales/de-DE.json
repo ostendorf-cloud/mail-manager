@@ -31,7 +31,7 @@
     "lead": "@:app.name liest deine vorhandenen Postfächer über IMAP und sortiert die Mail jedes Tages auf eine Seite. Ein Modell, das du wählst, fasst eine Mail zusammen und schlägt vor, was du mit ihr machst.",
     "start": "Dokumentation lesen",
     "source": "Quellcode ansehen",
-    "screenshot": "Die Tagesseite von @:app.name mit erfundener Mail: die Gruppen „Braucht dich“ und „Gut zu wissen“, jede Mail mit Absender, Betreff und Zusammenfassung, manche mit einem Vorschlag."
+    "screenshot": "Die Tagesseite von @:app.name mit erfundener Mail: die Gruppen „Braucht dich“ und „Gut zu wissen“, jede Mail mit Absender, Betreff, Zusammenfassung und dem Knopf „Erledigt, nach Archiv“."
   },
   "run": {
     "copy": "Helm-Befehl kopieren",
@@ -89,7 +89,7 @@
     "eyebrow": "Selbst betreiben",
     "title": "Du betreibst es selbst",
     "intro": "Deine Mail bleibt auf deinem Mailserver, und @:app.name speichert keinen Mailtext. Absender, Empfänger, Betreff und Zusammenfassung stehen 90 Tage in deiner Datenbank, Regeln so lange, bis du sie löschst. Beim Sortieren nach Dienst kann ein freigegebenes Modell aus Domains und Anzeigenamen Ordnernamen vorschlagen. Wenn du ein Modell einstellst, bekommt es den Text der Mail, die es zusammenfasst oder beantwortet.",
-    "security": "Anmelden können sich nur die E-Mail-Adressen, die du einträgst, und zwar über deinen OpenID-Connect-Anbieter. Die Passwörter der Postfächer sind verschlüsselt, und die Datenbank trennt die Daten der einzelnen Personen.",
+    "security": "Anmelden können sich nur die E-Mail-Adressen, die du einträgst, beim ersten Mal über deinen OpenID-Connect-Anbieter. Die Passwörter der Postfächer sind verschlüsselt, und die Datenbank trennt die Daten der einzelnen Personen.",
     "license": "Der Quellcode ist unter der Elastic License 2.0 verfügbar"
   },
   "cta": {
