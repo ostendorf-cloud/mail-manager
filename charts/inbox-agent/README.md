@@ -74,7 +74,7 @@ Kubernetes: `>=1.30.0-0`
 | api.databaseUrlSecretName | string | `""` | Name of the existing Secret with the PostgreSQL connection string of the role `inbox_agent_app` (`INBOX_AGENT_DATABASE_URL`). Required. |
 | api.databaseWait | string | `""` | How long the start waits for the database (`INBOX_AGENT_DB_WAIT`), for example `30s`. Empty uses the default of the server. |
 | api.encryptionKeySecretKey | string | `"key"` | Key in that Secret. |
-| api.encryptionKeySecretName | string | `""` | Name of the existing Secret with the key that encrypts the mailbox passwords (`INBOX_AGENT_SECRETS_ENCRYPTION_KEY`), 32 random bytes in base64. Required. Keep the key: a restore needs it. |
+| api.encryptionKeySecretName | string | `""` | Name of the existing Secret with the key that encrypts the mailbox passwords, the keys of personal models and the secrets of authenticator apps (`INBOX_AGENT_SECRETS_ENCRYPTION_KEY`), 32 random bytes in base64. Required. Keep the key: a restore needs it. |
 | api.extraEnv | list | `[]` | More environment variables of the container, in the form of a container `env` list. An entry may use `valueFrom`. |
 | api.extraVolumeMounts | list | `[]` | More volume mounts of the container, in the form of a container `volumeMounts` list. |
 | api.extraVolumes | list | `[]` | More volumes of the pod, in the form of a pod `volumes` list. |
@@ -242,7 +242,7 @@ Kubernetes: `>=1.30.0-0`
 | migrate.databaseUrlSecretKey | string | `"url"` | Key in that Secret. |
 | migrate.databaseUrlSecretName | string | `""` | Name of the existing Secret with the PostgreSQL connection string of the role `inbox_agent_owner` (`INBOX_AGENT_MIGRATE_DATABASE_URL`). Required. |
 | migrate.databaseWait | string | `""` | How long the migration waits for the database (`INBOX_AGENT_DB_WAIT`). Empty uses the default of the server. |
-| migrate.deadlineSeconds | int | `240` |  |
+| migrate.deadlineSeconds | int | `240` | Seconds the Job may run. Keep it below the time that `helm install` and `helm upgrade` wait for the Job, 5 minutes by default. |
 | migrate.extraEnv | list | `[]` | More environment variables of the migration container, in the form of a container `env` list. |
 | migrate.resources | object | `{}` | Resources of the migration container. |
 | modelProvider.country | string | `""` | With a provider name, show literal text in both languages or translate an ordered list of ISO 3166-1 alpha-2 codes such as `["DE", "FI"]`. Each phrase can have up to 200 ASCII characters. Empty hides the country. |

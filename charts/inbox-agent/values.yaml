@@ -214,7 +214,7 @@ api:
   oidcClientSecretName: ""
   # -- Key in that Secret.
   oidcClientSecretKey: "clientSecret"
-  # -- Name of the existing Secret with the key that encrypts the mailbox passwords (`INBOX_AGENT_SECRETS_ENCRYPTION_KEY`), 32 random bytes in base64. Required. Keep the key: a restore needs it.
+  # -- Name of the existing Secret with the key that encrypts the mailbox passwords, the keys of personal models and the secrets of authenticator apps (`INBOX_AGENT_SECRETS_ENCRYPTION_KEY`), 32 random bytes in base64. Required. Keep the key: a restore needs it.
   encryptionKeySecretName: ""
   # -- Key in that Secret.
   encryptionKeySecretKey: "key"
@@ -522,7 +522,7 @@ migrate:
   databaseUrlSecretKey: "url"
   # -- How long the migration waits for the database (`INBOX_AGENT_DB_WAIT`). Empty uses the default of the server.
   databaseWait: ""
-  # -- Seconds the Job may run. Keep it below the timeout of `helm install --wait`, which is 5 minutes by default.
+  # -- Seconds the Job may run. Keep it below the time that `helm install` and `helm upgrade` wait for the Job, 5 minutes by default.
   deadlineSeconds: 240
   # -- Resources of the migration container.
   resources: {}
