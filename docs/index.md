@@ -11,6 +11,7 @@ Inbox Agent reads your mailboxes by IMAP and shows each day sorted: what needs y
 - [Connect a mailbox](/guides/connect-a-mailbox) and [choose a model](/guides/choose-a-model), then [reply to a mail](/guides/reply-to-a-mail).
 - [Clean up a mailbox](/guides/clean-up-a-mailbox) that is full of old mail and newsletters.
 - [Sort mail with rules](/guides/sort-mail-with-rules). A rule proposes, or acts by itself after you switch it on, and Inbox Agent suggests rules from your decisions.
+- [Sort the archive by service](/guides/sort-the-archive-by-service), so that mail of GitHub goes to a folder of its own.
 - [Get notified about a mail](/guides/get-notified-about-a-mail) by web push, when a rule chooses it.
 - [Manage your account](/guides/manage-your-account): name, picture, password, passkeys, API keys, download and deletion.
 - [How a day is made](/concepts/how-a-day-is-made) and [what is stored](/concepts/what-is-stored).
