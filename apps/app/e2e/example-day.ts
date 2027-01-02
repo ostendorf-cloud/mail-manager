@@ -131,6 +131,7 @@ export function exampleDay(locale: Locale): State {
   const state = seed()
   const german = locale === 'de-DE'
   const folder = german ? 'Rechnungen' : 'Invoices'
+  const archive = german ? 'Archiv' : 'Archive'
   const mailbox = state.mailboxes[0]!
   const base = (number: number, time: string) => ({
     id: id(number),
@@ -139,6 +140,15 @@ export function exampleDay(locale: Locale): State {
     seen: false,
     in_inbox: true,
     recipients: [],
+  })
+  // Done files into the archive, as the server answers without a rule or a remembered folder.
+  const done = (warning: boolean): NonNullable<StoredMessage['done']> => ({
+    move_supported: true,
+    archive_folder: archive,
+    folder: archive,
+    source: 'archive',
+    available: true,
+    warning,
   })
   const day: StoredMessage[] = mails.map((mail, index) => ({
     ...base(200 + index, mail.time),
@@ -149,6 +159,7 @@ export function exampleDay(locale: Locale): State {
     state: 'summarized',
     group: mail.group,
     category: mail.group as StoredMessage['category'],
+    done: done(mail.group === 'needs_you'),
     ...(mail.proposal
       ? {
           action: {
@@ -170,6 +181,7 @@ export function exampleDay(locale: Locale): State {
       list_id: list,
       state: 'grouped',
       group: 'automated',
+      done: done(false),
     })
   })
   return {
@@ -181,10 +193,11 @@ export function exampleDay(locale: Locale): State {
         name: german ? 'Privat' : 'Private',
         username: 'sam@example.com',
         sender_address: 'sam@example.com',
+        archive_folder: archive,
         proposal_folders: [folder],
       },
     ],
-    folders: ['Archive', 'Drafts', folder, 'Trash'],
+    folders: [archive, 'Drafts', folder, 'Trash'],
     messages: day,
   }
 }

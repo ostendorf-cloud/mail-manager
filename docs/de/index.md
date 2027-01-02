@@ -11,6 +11,7 @@ Inbox Agent liest deine Postfächer per IMAP und zeigt jeden Tag sortiert: was d
 - [Postfach verbinden](/guides/connect-a-mailbox) und [Modell wählen](/guides/choose-a-model), dann [auf eine Mail antworten](/guides/reply-to-a-mail).
 - [Postfach aufräumen](/guides/clean-up-a-mailbox), wenn es voll von alter Mail und Newslettern ist.
 - [Mail mit Regeln sortieren](/guides/sort-mail-with-rules). Eine Regel schlägt vor oder handelt selbst, wenn du sie einschaltest, und Inbox Agent schlägt aus deinen Entscheidungen Regeln vor.
+- [Archiv nach Diensten sortieren](/guides/sort-the-archive-by-service), damit zum Beispiel Mail von GitHub einen eigenen Ordner bekommt.
 - [Über eine Mail benachrichtigt werden](/guides/get-notified-about-a-mail) per Web Push, wenn eine Regel sie auswählt.
 - [Konto verwalten](/guides/manage-your-account): Name, Bild, Passwort, Passkeys, API-Schlüssel, Download und Löschen.
 - [Wie ein Tag entsteht](/concepts/how-a-day-is-made) und [was gespeichert wird](/concepts/what-is-stored).
